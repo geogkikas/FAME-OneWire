@@ -400,13 +400,7 @@ struct MissionTabView: View {
                             Divider()
                             statusRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
                             Divider()
-                            statusRow(
-                                "Rollover",
-                                status.rolloverEnabled
-                                    ? (status.rolloverOccurred ? "Enabled (occurred)" : "Enabled")
-                                    : "Disabled",
-                                highlight: status.rolloverOccurred ? .red : nil
-                            )
+                            rolloverStatusRow(status: status)
                             Divider()
                             statusRow("Trigger", status.sutaEnabled ? (status.isWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate")
                         }
@@ -420,7 +414,11 @@ struct MissionTabView: View {
                                 icon: "thermometer.medium",
                                 title: "Temp",
                                 tint: .red,
-                                resolution: status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 °C" : "0.5 °C") : "Off",
+                                resolution: status.tempLoggingEnabled
+                                    ? (status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit")
+                                    : "Disabled",
+                                qualityLabel: status.tempLoggingEnabled ? (status.tempHighResolution ? "High" : "Low") : "Off",
+                                qualityColor: status.tempLoggingEnabled ? (status.tempHighResolution ? Color.green : Color.orange) : Color.secondary,
                                 alarms: alarmRangeText(
                                     low: status.tempAlarmLow.map { String(format: "%.0f%@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) },
                                     high: status.tempAlarmHigh.map { String(format: "%.0f%@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) }
@@ -430,7 +428,11 @@ struct MissionTabView: View {
                                 icon: "humidity.fill",
                                 title: "Humidity",
                                 tint: .blue,
-                                resolution: status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "Off",
+                                resolution: status.humidityLoggingEnabled
+                                    ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
+                                    : "Disabled",
+                                qualityLabel: status.humidityLoggingEnabled ? (status.humidityHighResolution ? "High" : "Low") : "Off",
+                                qualityColor: status.humidityLoggingEnabled ? (status.humidityHighResolution ? Color.green : Color.orange) : Color.secondary,
                                 alarms: alarmRangeText(
                                     low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
                                     high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
@@ -475,11 +477,63 @@ struct MissionTabView: View {
         }
     }
 
-    private func channelMiniCard(icon: String, title: String, tint: Color, resolution: String, alarms: String) -> some View {
+    private func rolloverStatusRow(status: DS1923Status) -> some View {
+        let labelText: String
+        let iconName: String
+        let badgeColor: Color
+        if status.rolloverOccurred {
+            labelText = "Occurred"
+            iconName = "arrow.triangle.2.circlepath"
+            badgeColor = Color.red
+        } else if status.rolloverEnabled {
+            labelText = "On"
+            iconName = "arrow.triangle.2.circlepath"
+            badgeColor = Color.orange
+        } else {
+            labelText = "Off"
+            iconName = "lock.shield"
+            badgeColor = Color.green
+        }
+        return HStack(alignment: .center, spacing: 8) {
+            Text("Rollover")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Label(labelText, systemImage: iconName)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(badgeColor)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(badgeColor.opacity(status.rolloverEnabled ? 0.16 : 0.14), in: Capsule())
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func channelMiniCard(
+        icon: String,
+        title: String,
+        tint: Color,
+        resolution: String,
+        qualityLabel: String,
+        qualityColor: Color,
+        alarms: String
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(tint)
+            HStack(spacing: 4) {
+                Label(title, systemImage: icon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+                Spacer(minLength: 4)
+                Text(qualityLabel)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(qualityColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(qualityColor.opacity(0.15), in: Capsule())
+                    .fixedSize()
+            }
             Text(resolution)
                 .font(.caption.monospacedDigit().weight(.medium))
             Text("Alarms: \(alarms)")
