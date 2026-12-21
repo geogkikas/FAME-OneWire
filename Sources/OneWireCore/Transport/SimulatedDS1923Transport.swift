@@ -174,6 +174,24 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
             memory[0x0240 + i] = calBytes[i]
             memory[0x0260 + i] = calBytes[i] // Page 19 mirror
         }
+        // Seed identity humidity calibration (Hr1=Hc1=20, Hr2=Hc2=60, Hr3=Hc3=90) at 0x0248..0x0253
+        func encodeRHCal(_ rh: Double) -> (UInt8, UInt8) {
+            let adval = rh * 0.0307 + 0.958
+            let word = UInt16((adval * 65536.0) / 5.02) & 0xFFF0
+            return (UInt8((word >> 8) & 0xFF), UInt8(word & 0xFF))
+        }
+        let (h20hi, h20lo) = encodeRHCal(20.0)
+        let (h60hi, h60lo) = encodeRHCal(60.0)
+        let (h90hi, h90lo) = encodeRHCal(90.0)
+        let rhCalBytes: [UInt8] = [
+            h20hi, h20lo, h20hi, h20lo,
+            h60hi, h60lo, h60hi, h60lo,
+            h90hi, h90lo, h90hi, h90lo,
+        ]
+        for i in 0..<rhCalBytes.count {
+            memory[0x0248 + i] = rhCalBytes[i]
+            memory[0x0268 + i] = rhCalBytes[i]
+        }
 
         // Seed RTC to current date/time, EOSC=1
         let now = Date()

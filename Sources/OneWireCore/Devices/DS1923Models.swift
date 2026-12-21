@@ -178,13 +178,19 @@ public struct DS1923MissionData: Sendable, Equatable {
     public let calibration: DS1923CalibrationData
     public let samples: [DS1923Sample]
 
-    public func humidityValues(tempCompensated: Bool, limitSaturationDrift: Bool) -> [Double?] {
+    public func humidityValues(
+        factoryCalibrated: Bool = true,
+        tempCompensated: Bool,
+        saturationDriftCompensated: Bool = false,
+        limitSaturationDrift: Bool
+    ) -> [Double?] {
         let rawList: [Double?] = samples.map { sample in
-            guard let rh = sample.rawHumidityPercent else { return nil }
+            guard let rawRH = sample.rawHumidityPercent else { return nil }
+            let hCorr = factoryCalibrated ? calibration.correctHumidity(rawRH) : rawRH
             if tempCompensated, let t = sample.calibratedTemperatureC {
-                return DS1923Calibration.temperatureCompensateHumidity(correctedRH: rh, temperatureC: t)
+                return DS1923Calibration.temperatureCompensateHumidity(correctedRH: hCorr, temperatureC: t)
             }
-            return rh
+            return hCorr
         }
 
         let validIndices = rawList.indices.filter { rawList[$0] != nil }
@@ -194,7 +200,8 @@ public struct DS1923MissionData: Sendable, Equatable {
             humiditySeries: validRH,
             temperaturesC: validT,
             sampleRateSeconds: status.sampleRateSeconds,
-            limitTo100Percent: limitSaturationDrift
+            applySaturationDrift: saturationDriftCompensated,
+            limitTo0And100Percent: limitSaturationDrift
         )
 
         var output = rawList

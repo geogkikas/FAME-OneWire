@@ -33,12 +33,16 @@ public enum CSVExporter {
     /// Exact Windows OneWireViewer Humidity CSV export format (`Save data to .csv file`).
     public static func exportHumidityCSV(
         data: DS1923MissionData,
+        factoryCalibrated: Bool = true,
         tempCompensated: Bool,
+        saturationDriftCompensated: Bool = false,
         limitSaturationDrift: Bool
     ) -> String {
         let df = windowsDateFormatter()
         let rhValues = data.humidityValues(
+            factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
+            saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         )
         var lines: [String] = [
@@ -57,20 +61,26 @@ public enum CSVExporter {
     public static func exportCombinedCSV(
         data: DS1923MissionData,
         unit: TemperatureUnit,
+        factoryCalibrated: Bool = true,
         tempCompensated: Bool,
+        saturationDriftCompensated: Bool = false,
         limitSaturationDrift: Bool
     ) -> String {
         let iso = isoDateFormatter()
         let rhValues = data.humidityValues(
+            factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
+            saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         )
         var lines: [String] = [
             "# Part Number: \(data.rom.partName)",
             "# Registration Number: \(data.rom.hexString)",
             "# Sample Rate (s): \(data.status.sampleRateSeconds)",
+            "# Factory Humidity Calibration (Page 18): \(factoryCalibrated)",
             "# Temp Compensated Humidity: \(tempCompensated)",
-            "# Limit Saturation Drift to 100%RH: \(limitSaturationDrift)",
+            "# Saturation Drift Compensated: \(saturationDriftCompensated)",
+            "# Limit %RH to 0% and 100%: \(limitSaturationDrift)",
             "Timestamp (ISO-8601),Temperature (\(unit.label)),Humidity (%RH)"
         ]
         for (idx, sample) in data.samples.enumerated() {

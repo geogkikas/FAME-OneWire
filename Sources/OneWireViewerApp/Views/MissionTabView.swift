@@ -51,8 +51,10 @@ struct MissionTabView: View {
                     }
                     GroupBox("Humidity") {
                         VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Factory Humidity Calibration (Page 18)", isOn: $vm.factoryHumidityCalibration)
                             Toggle("%RH Temperature Compensation", isOn: $vm.tempCompensatedHumidity)
-                            Toggle("Limit %RH Saturation Drift to 0% and 100%", isOn: $vm.limitSaturationDrift)
+                            Toggle("Software Saturation Drift Compensation", isOn: $vm.saturationDriftCompensated)
+                            Toggle("Limit %RH to 0% and 100%", isOn: $vm.limitSaturationDrift)
                         }
                         .padding(4)
                     }
@@ -192,7 +194,9 @@ struct MissionTabView: View {
         let points: [MissionChartPoint] = {
             guard let data = vm.missionData else { return [] }
             let rhs = data.humidityValues(
+                factoryCalibrated: vm.factoryHumidityCalibration,
                 tempCompensated: vm.tempCompensatedHumidity,
+                saturationDriftCompensated: vm.saturationDriftCompensated,
                 limitSaturationDrift: vm.limitSaturationDrift
             )
             return data.samples.enumerated().compactMap { idx, sample in

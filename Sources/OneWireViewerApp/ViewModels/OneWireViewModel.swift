@@ -99,9 +99,11 @@ final class OneWireViewModel: ObservableObject {
     @Published var memoryPages: [(page: Int, bytes: [UInt8])] = []
     @Published var selectedMemoryBank: MemoryBank = .registerControl
 
-    // Mission view controls (matching Windows Section C)
+    // Mission view controls (matching Windows Section C + DS1923.pdf 3-stage calibration)
     @Published var temperatureUnit: TemperatureUnit = .celsius
+    @Published var factoryHumidityCalibration: Bool = true
     @Published var tempCompensatedHumidity: Bool = true
+    @Published var saturationDriftCompensated: Bool = false
     @Published var limitSaturationDrift: Bool = true
 
     // UI state
@@ -423,7 +425,9 @@ final class OneWireViewModel: ObservableObject {
             suffix = "humidity"
             csvContent = CSVExporter.exportHumidityCSV(
                 data: data,
+                factoryCalibrated: factoryHumidityCalibration,
                 tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             )
         case .combined:
@@ -431,7 +435,9 @@ final class OneWireViewModel: ObservableObject {
             csvContent = CSVExporter.exportCombinedCSV(
                 data: data,
                 unit: temperatureUnit,
+                factoryCalibrated: factoryHumidityCalibration,
                 tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             )
         }
