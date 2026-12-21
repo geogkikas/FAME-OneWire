@@ -33,38 +33,50 @@ struct MainWindowView: View {
                 // Section B — Selected Device Tabs
                 VStack(spacing: 0) {
                     if let rom = vm.selectedROM {
-                        Picker("Device Tab", selection: $vm.selectedMainTab) {
-                            ForEach(vm.availableTabs(for: rom)) { tab in
-                                Text(tab.rawValue).tag(tab)
+                        let tabs = vm.availableTabs(for: rom)
+                        if tabs.count > 1 {
+                            Picker("Device Tab", selection: $vm.selectedMainTab) {
+                                ForEach(tabs) { tab in
+                                    Text(tab.rawValue).tag(tab)
+                                }
                             }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 640)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity)
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: 640)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity)
 
-                        Divider()
+                            Divider()
+                        }
 
                         Group {
-                            switch vm.selectedMainTab {
-                            case .description:
-                                DescriptionTabView(rom: rom)
-                            case .realTimeTemperature:
-                                RealTimeTemperatureTabView(vm: vm)
-                            case .realTimeHumidity:
-                                RealTimeHumidityTabView(vm: vm)
-                            case .clock:
-                                ClockTabView(vm: vm)
-                            case .memory:
-                                MemoryTabView(vm: vm)
-                            case .file:
-                                FileTabView(vm: vm)
-                            case .password:
-                                PasswordTabView(vm: vm)
-                            case .mission:
-                                MissionTabView(vm: vm)
+                            if vm.isMinimalMode && rom.familyCode == 0x41 {
+                                VStack(spacing: 0) {
+                                    ClockBannerView(vm: vm)
+                                        .padding(.horizontal, 14)
+                                        .padding(.top, 10)
+                                    MissionTabView(vm: vm)
+                                }
+                            } else {
+                                switch vm.selectedMainTab {
+                                case .description:
+                                    DescriptionTabView(rom: rom)
+                                case .realTimeTemperature:
+                                    RealTimeTemperatureTabView(vm: vm)
+                                case .realTimeHumidity:
+                                    RealTimeHumidityTabView(vm: vm)
+                                case .clock:
+                                    ClockTabView(vm: vm)
+                                case .memory:
+                                    MemoryTabView(vm: vm)
+                                case .file:
+                                    FileTabView(vm: vm)
+                                case .password:
+                                    PasswordTabView(vm: vm)
+                                case .mission:
+                                    MissionTabView(vm: vm)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -108,7 +120,7 @@ struct MainWindowView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 150)
-                .help("Classic: all 8 Windows tabs. Minimal: Mission, Clock, and Real-Time only.")
+                .help("Classic: all 8 Windows tabs. Minimal: single-page Clock & Mission view.")
             }
         }
     }

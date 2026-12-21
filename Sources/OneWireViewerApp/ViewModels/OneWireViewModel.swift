@@ -193,7 +193,7 @@ final class OneWireViewModel: ObservableObject {
     func availableTabs(for rom: ROMAddress) -> [MainTab] {
         if rom.familyCode == 0x41 {
             if isMinimalMode {
-                return [.mission, .clock, .realTimeTemperature, .realTimeHumidity]
+                return [.mission]
             }
             return MainTab.allCases
         }
