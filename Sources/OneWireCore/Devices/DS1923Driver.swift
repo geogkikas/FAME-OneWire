@@ -53,33 +53,76 @@ public final class DS1923Driver: Sendable {
         let rawRate = Int(regs[0x06]) | (Int(regs[0x07] & 0x3F) << 8)
         let ctrl1 = regs[0x12]
         let missionCtrl = regs[0x13]
+        let alarmCtrl = regs[0x14]
         let statusReg = regs[0x15]
         let ehss = (ctrl1 & 0x02) != 0
         let sampleRateSeconds = max(1, ehss ? rawRate : rawRate * 60)
 
+        let tempLoggingEnabled = (missionCtrl & 0x01) != 0
+        let humidityLoggingEnabled = (missionCtrl & 0x02) != 0
+        let tempHighResolution = (missionCtrl & 0x04) != 0
+        let humidityHighResolution = (missionCtrl & 0x08) != 0
+        let rolloverEnabled = (missionCtrl & 0x10) != 0
+
         let startDelay = Int(regs[0x16]) | (Int(regs[0x17]) << 8) | (Int(regs[0x18]) << 16)
         let missionStart = decodeBCDDate(Array(regs[0x19..<0x1F]))
         let sampleCount = Int(regs[0x20]) | (Int(regs[0x21]) << 8) | (Int(regs[0x22]) << 16)
+        let totalDeviceSamples = Int(regs[0x23]) | (Int(regs[0x24]) << 8) | (Int(regs[0x25]) << 16)
+
+        let capacitySamples: Int = {
+            switch (tempLoggingEnabled, humidityLoggingEnabled, tempHighResolution, humidityHighResolution) {
+            case (true, false, false, _), (false, true, _, false): return 8192
+            case (true, false, true, _), (false, true, _, true): return 4096
+            case (true, true, false, false): return 4096
+            case (true, true, true, true): return 2048
+            case (true, true, _, _): return 2560
+            case (false, false, _, _): return 0
+            }
+        }()
+        let rolloverOccurred = rolloverEnabled && capacitySamples > 0 && sampleCount > capacitySamples
+        let firstSampleTimestamp: Date? = {
+            guard let missionStart else { return nil }
+            if rolloverOccurred {
+                return missionStart.addingTimeInterval(Double((sampleCount - capacitySamples) * sampleRateSeconds))
+            }
+            return missionStart
+        }()
+
+        let tempLowAlarm: Double? = (alarmCtrl & 0x01) != 0
+            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x08], highResolution: false)
+            : nil
+        let tempHighAlarm: Double? = (alarmCtrl & 0x02) != 0
+            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x09], highResolution: false)
+            : nil
+        let rhLowAlarm: Double? = (alarmCtrl & 0x04) != 0
+            ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0A], highResolution: false)
+            : nil
+        let rhHighAlarm: Double? = (alarmCtrl & 0x08) != 0
+            ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0B], highResolution: false)
+            : nil
 
         return DS1923Status(
             isMissionActive: (statusReg & 0x02) != 0,
             isWaitingForTemperatureAlarm: (statusReg & 0x04) != 0,
             isOscillatorEnabled: (ctrl1 & 0x01) != 0,
             isMemoryCleared: (statusReg & 0x08) != 0,
-            rolloverEnabled: (missionCtrl & 0x10) != 0,
+            rolloverEnabled: rolloverEnabled,
             sutaEnabled: (missionCtrl & 0x20) != 0,
-            tempLoggingEnabled: (missionCtrl & 0x01) != 0,
-            humidityLoggingEnabled: (missionCtrl & 0x02) != 0,
-            tempHighResolution: (missionCtrl & 0x04) != 0,
-            humidityHighResolution: (missionCtrl & 0x08) != 0,
+            tempLoggingEnabled: tempLoggingEnabled,
+            humidityLoggingEnabled: humidityLoggingEnabled,
+            tempHighResolution: tempHighResolution,
+            humidityHighResolution: humidityHighResolution,
             sampleRateSeconds: sampleRateSeconds,
             startDelayMinutes: startDelay,
             missionStartDate: missionStart,
+            firstSampleTimestamp: firstSampleTimestamp,
             sampleCount: sampleCount,
-            tempAlarmLow: nil,
-            tempAlarmHigh: nil,
-            humidityAlarmLow: nil,
-            humidityAlarmHigh: nil
+            totalDeviceSamples: totalDeviceSamples,
+            rolloverOccurred: rolloverOccurred,
+            tempAlarmLow: tempLowAlarm,
+            tempAlarmHigh: tempHighAlarm,
+            humidityAlarmLow: rhLowAlarm,
+            humidityAlarmHigh: rhHighAlarm
         )
     }
 

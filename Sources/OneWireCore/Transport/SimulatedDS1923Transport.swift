@@ -212,6 +212,10 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         memory[0x0220] = UInt8(sampleCount & 0xFF)
         memory[0x0221] = UInt8((sampleCount >> 8) & 0xFF)
         memory[0x0222] = 0x00
+        // Total device samples (0x0223..0x0225) = 1240
+        memory[0x0223] = UInt8(1240 & 0xFF)
+        memory[0x0224] = UInt8((1240 >> 8) & 0xFF)
+        memory[0x0225] = 0x00
 
         // Write 24 16-bit Temp (0x1000+, Big-Endian) + 16-bit RH (0x2000+, Big-Endian)
         for idx in 0..<sampleCount {

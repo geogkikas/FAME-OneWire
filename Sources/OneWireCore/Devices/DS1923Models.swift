@@ -59,11 +59,60 @@ public struct DS1923Status: Sendable, Equatable {
     public let sampleRateSeconds: Int
     public let startDelayMinutes: Int
     public let missionStartDate: Date?
+    public let firstSampleTimestamp: Date?
     public let sampleCount: Int
+    public let totalDeviceSamples: Int
+    public let rolloverOccurred: Bool
     public let tempAlarmLow: Double?
     public let tempAlarmHigh: Double?
     public let humidityAlarmLow: Double?
     public let humidityAlarmHigh: Double?
+
+    public init(
+        isMissionActive: Bool,
+        isWaitingForTemperatureAlarm: Bool,
+        isOscillatorEnabled: Bool,
+        isMemoryCleared: Bool,
+        rolloverEnabled: Bool,
+        sutaEnabled: Bool,
+        tempLoggingEnabled: Bool,
+        humidityLoggingEnabled: Bool,
+        tempHighResolution: Bool,
+        humidityHighResolution: Bool,
+        sampleRateSeconds: Int,
+        startDelayMinutes: Int,
+        missionStartDate: Date?,
+        firstSampleTimestamp: Date? = nil,
+        sampleCount: Int,
+        totalDeviceSamples: Int = 0,
+        rolloverOccurred: Bool = false,
+        tempAlarmLow: Double?,
+        tempAlarmHigh: Double?,
+        humidityAlarmLow: Double?,
+        humidityAlarmHigh: Double?
+    ) {
+        self.isMissionActive = isMissionActive
+        self.isWaitingForTemperatureAlarm = isWaitingForTemperatureAlarm
+        self.isOscillatorEnabled = isOscillatorEnabled
+        self.isMemoryCleared = isMemoryCleared
+        self.rolloverEnabled = rolloverEnabled
+        self.sutaEnabled = sutaEnabled
+        self.tempLoggingEnabled = tempLoggingEnabled
+        self.humidityLoggingEnabled = humidityLoggingEnabled
+        self.tempHighResolution = tempHighResolution
+        self.humidityHighResolution = humidityHighResolution
+        self.sampleRateSeconds = sampleRateSeconds
+        self.startDelayMinutes = startDelayMinutes
+        self.missionStartDate = missionStartDate
+        self.firstSampleTimestamp = firstSampleTimestamp ?? missionStartDate
+        self.sampleCount = sampleCount
+        self.totalDeviceSamples = totalDeviceSamples
+        self.rolloverOccurred = rolloverOccurred
+        self.tempAlarmLow = tempAlarmLow
+        self.tempAlarmHigh = tempAlarmHigh
+        self.humidityAlarmLow = humidityAlarmLow
+        self.humidityAlarmHigh = humidityAlarmHigh
+    }
 }
 
 public struct DS1923MissionConfig: Sendable, Equatable {

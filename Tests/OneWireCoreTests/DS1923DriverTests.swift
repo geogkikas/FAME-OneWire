@@ -10,8 +10,11 @@ final class DS1923DriverTests: XCTestCase {
         let status = try await driver.readStatus()
         XCTAssertFalse(status.isMissionActive)
         XCTAssertEqual(status.sampleCount, 24)
+        XCTAssertEqual(status.totalDeviceSamples, 1240)
         XCTAssertEqual(status.sampleRateSeconds, 600)
         XCTAssertTrue(status.isOscillatorEnabled)
+        XCTAssertFalse(status.rolloverOccurred)
+        XCTAssertEqual(status.firstSampleTimestamp, status.missionStartDate)
 
         let clock = try await driver.readClock()
         XCTAssertTrue(abs(clock.timeIntervalSinceNow) < 120)
@@ -85,10 +88,17 @@ final class DS1923DriverTests: XCTestCase {
         sim.memory[0x0207] = 0x00
         sim.memory[0x0212] = 0x01 // EOSC=1, EHSS=0 (minutes)
         sim.memory[0x0213] = 0xC7 // ETL=1, EHL=1, TLFS=1, HLFS=0
+        sim.memory[0x0208] = 0x4E // (78/2 - 41) = -2.0 C
+        sim.memory[0x0209] = 0xA2 // (162/2 - 41) = +40.0 C
+        sim.memory[0x0214] = 0x03 // Temp Low & High alarms enabled
         try await sim.open()
         let driver = DS1923Driver(transport: sim, rom: sim.ds1923ROM)
 
         let status = try await driver.readStatus()
         XCTAssertEqual(status.sampleRateSeconds, 300)
+        XCTAssertEqual(status.tempAlarmLow ?? -999, -2.0, accuracy: 0.01)
+        XCTAssertEqual(status.tempAlarmHigh ?? -999, 40.0, accuracy: 0.01)
+        XCTAssertNil(status.humidityAlarmLow)
+        XCTAssertNil(status.humidityAlarmHigh)
     }
 }
