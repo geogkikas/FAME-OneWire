@@ -2,6 +2,7 @@ import OneWireCore
 import SwiftUI
 
 struct MainWindowView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var vm: OneWireViewModel
 
     var body: some View {
@@ -46,18 +47,14 @@ struct MainWindowView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
                             .frame(maxWidth: .infinity)
+                            .background(AppTheme.canvas(colorScheme))
 
                             Divider()
                         }
 
                         Group {
                             if vm.isMinimalMode && rom.familyCode == 0x41 {
-                                VStack(spacing: 0) {
-                                    ClockBannerView(vm: vm)
-                                        .padding(.horizontal, 14)
-                                        .padding(.top, 10)
-                                    MissionTabView(vm: vm)
-                                }
+                                MissionTabView(vm: vm)
                             } else {
                                 switch vm.selectedMainTab {
                                 case .description:
@@ -80,7 +77,7 @@ struct MainWindowView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(AppTheme.canvas(colorScheme))
                     } else {
                         ContentUnavailableView(
                             "No 1-Wire Device Selected",
@@ -88,7 +85,7 @@ struct MainWindowView: View {
                             description: Text("Connect your DS9490R# + DS1923-F5 iButton, or enable Simulator Mode under Tools.")
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(AppTheme.canvas(colorScheme))
                     }
                 }
             }
@@ -102,6 +99,7 @@ struct MainWindowView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
+            .background(AppTheme.canvas(colorScheme))
         }
         .frame(minWidth: 1020, minHeight: 650)
         .navigationTitle(windowTitle)

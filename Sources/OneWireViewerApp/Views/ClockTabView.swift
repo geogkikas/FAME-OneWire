@@ -106,7 +106,8 @@ struct ClockTabView: View {
     }
 }
 
-struct ClockBannerView: View {
+struct ClockControlPill: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var vm: OneWireViewModel
 
     private static let clockFormatter: DateFormatter = {
@@ -116,60 +117,66 @@ struct ClockBannerView: View {
         return df
     }()
 
-    private func driftText(now: Date) -> String {
-        guard vm.isClockRunning else { return "Clock Halted" }
-        guard let clock = vm.deviceClock else { return "—" }
+    private func driftText(now: Date) -> String? {
+        guard vm.isClockRunning, let clock = vm.deviceClock else { return nil }
         let diff = Int(round(now.timeIntervalSince(clock)))
-        return "Drift: \(diff >= 0 ? "+" : "")\(diff)s"
+        return "\(diff >= 0 ? "+" : "")\(diff)s"
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1.0)) { context in
-            HStack(spacing: 12) {
-                HStack(spacing: 6) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
                     Image(systemName: vm.isClockRunning ? "clock.fill" : "pause.circle.fill")
                         .foregroundStyle(vm.isClockRunning ? Color.green : Color.orange)
-                    Text(vm.isClockRunning ? "RTC Running" : "RTC Halted")
-                        .font(.caption.weight(.medium))
+                    Text(vm.isClockRunning ? "RTC" : "RTC Halted")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(vm.isClockRunning ? Color.primary : Color.orange)
                 }
-
-                Divider().frame(height: 16)
 
                 Text(vm.deviceClock.map { Self.clockFormatter.string(from: $0) } ?? "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(vm.isClockRunning ? Color.primary : Color.secondary)
 
-                Text(driftText(now: context.date))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(vm.isClockRunning ? Color.secondary : Color.orange)
+                if let drift = driftText(now: context.date) {
+                    let driftVal = vm.deviceClock.map { Int(round(context.date.timeIntervalSince($0))) } ?? 0
+                    Text(drift)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(abs(driftVal) > 5 ? Color.orange : Color.secondary)
+                }
 
-                Spacer()
+                Divider().frame(height: 14)
 
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await vm.syncClock() }
-                    } label: {
-                        Label("Sync Clock", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(vm.isBusy)
+                Button {
+                    Task { await vm.syncClock() }
+                } label: {
+                    Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.borderless)
+                .disabled(vm.isBusy)
+                .help("Synchronize iButton clock to Mac time")
 
+                if vm.isClockRunning {
                     Button {
                         Task { await vm.haltClock() }
                     } label: {
-                        Label("Halt Clock", systemImage: "pause.fill")
+                        Image(systemName: "pause.fill")
+                            .font(.caption)
                     }
-                    .disabled(vm.isBusy || !vm.isClockRunning)
+                    .buttonStyle(.borderless)
+                    .disabled(vm.isBusy)
+                    .help("Halt Real-Time Clock to save battery")
                 }
-                .controlSize(.small)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: 10))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
             )
+            .fixedSize()
         }
         .task(id: vm.selectedROM) {
             if !vm.isBusy {

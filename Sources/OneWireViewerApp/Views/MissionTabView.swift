@@ -2,6 +2,7 @@ import OneWireCore
 import SwiftUI
 
 struct MissionTabView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var vm: OneWireViewModel
     @State private var showBatteryPopover = false
     @State private var showCalibrationPopover = false
@@ -15,12 +16,19 @@ struct MissionTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Top Status Pills + Compact Actions
+            // Unified Command Bar: Clock Control (left) + Mission Lifecycle & Data Actions (right)
             HStack(spacing: 10) {
-                statusBadgesBar
+                ClockControlPill(vm: vm)
                 Spacer(minLength: 8)
                 actionButtonsBar
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
+            )
 
             if vm.isBusy {
                 ProgressView(value: vm.downloadProgress)
@@ -38,19 +46,19 @@ struct MissionTabView: View {
             HStack(alignment: .top, spacing: 12) {
                 combinedChartView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
+                    .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+                            .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
                     )
 
                 missionStatusView
                     .frame(width: 300)
                     .frame(maxHeight: .infinity)
-                    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
+                    .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+                            .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
                     )
             }
         }
@@ -76,71 +84,49 @@ struct MissionTabView: View {
         }
     }
 
-    @ViewBuilder
-    private var statusBadgesBar: some View {
-        HStack(spacing: 8) {
-            if let status = vm.missionData?.status {
-                Label(
-                    status.isMissionActive ? "Active Mission" : "Stopped",
-                    systemImage: status.isMissionActive ? "record.circle" : "stop.circle"
-                )
-                .font(.caption.weight(.medium))
-                .foregroundStyle(status.isMissionActive ? .green : .secondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background((status.isMissionActive ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
-
-                if !vm.isMinimalMode {
-                    if !vm.isClockRunning {
-                        Label("Clock Halted", systemImage: "pause.circle.fill")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(.orange.opacity(0.12), in: Capsule())
-                    } else if let clock = vm.deviceClock {
-                        let drift = Int(round(Date().timeIntervalSince(clock)))
-                        let driftColor: Color = abs(drift) > 5 ? .orange : .secondary
-                        Label("Drift: \(drift >= 0 ? "+" : "")\(drift)s", systemImage: "clock")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(driftColor)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(driftColor.opacity(0.12), in: Capsule())
-                    }
-                }
-            }
-        }
-    }
-
     private var actionButtonsBar: some View {
         HStack(spacing: 8) {
-            Button {
-                vm.showTurnaroundSheet = true
-            } label: {
-                Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
+            if vm.canDownloadAndRestart {
+                Button {
+                    vm.showTurnaroundSheet = true
+                } label: {
+                    Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.borderedProminent)
+                .help("Download CSVs, verify on disk, sync clock, and start next mission")
+                .fixedSize()
+            } else {
+                Button {
+                    vm.showTurnaroundSheet = true
+                } label: {
+                    Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.bordered)
+                .disabled(true)
+                .help("No mission data on device — use New Mission instead")
+                .fixedSize()
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!vm.canDownloadAndRestart)
-            .help(vm.canDownloadAndRestart ? "Download CSVs, verify on disk, sync clock, and start next mission" : "No mission data on device — use New Mission instead")
-            .fixedSize()
 
-            Button {
-                Task { await vm.refreshMissionResults() }
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
+            if !vm.canDownloadAndRestart && vm.canStartNewMission {
+                Button {
+                    vm.requestStartNewMission()
+                } label: {
+                    Label("New Mission…", systemImage: "play.circle")
+                }
+                .buttonStyle(.borderedProminent)
+                .help("Configure and start a new mission")
+                .fixedSize()
+            } else {
+                Button {
+                    vm.requestStartNewMission()
+                } label: {
+                    Label("New Mission…", systemImage: "play.circle")
+                }
+                .buttonStyle(.bordered)
+                .disabled(!vm.canStartNewMission)
+                .help(vm.canStartNewMission ? "Configure and start a new mission" : "Stop the active mission first, or use Download & Restart")
+                .fixedSize()
             }
-            .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
-            .fixedSize()
-
-            Button {
-                vm.requestStartNewMission()
-            } label: {
-                Label("New Mission…", systemImage: "play.circle")
-            }
-            .disabled(!vm.canStartNewMission)
-            .help(vm.canStartNewMission ? "Configure and start a new mission" : "Stop the active mission first, or use Download & Restart")
-            .fixedSize()
 
             Button(role: .destructive) {
                 Task { await vm.disableMission() }
@@ -151,11 +137,37 @@ struct MissionTabView: View {
             .help(vm.canStopMission ? "Stop the currently active mission" : "No active mission to stop")
             .fixedSize()
 
+            Divider()
+                .frame(height: 18)
+
+            Button {
+                Task {
+                    await vm.refreshMissionResults()
+                    await vm.refreshClock()
+                }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
+            .help("Refresh Mission & Clock")
+            .fixedSize()
+
+            Menu {
+                Button("Export Temperature CSV…") { vm.exportCSV(.temperature) }
+                Button("Export Humidity CSV…") { vm.exportCSV(.humidity) }
+                Button("Export Combined CSV…") { vm.exportCSV(.combined) }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            }
+            .fixedSize()
+            .disabled(!vm.canExportMission)
+
             Button {
                 showCalibrationPopover.toggle()
             } label: {
-                Label("Calibration", systemImage: "slider.horizontal.3")
+                Image(systemName: "slider.horizontal.3")
             }
+            .help("Humidity Calibration Settings")
             .fixedSize()
             .popover(isPresented: $showCalibrationPopover, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -170,16 +182,6 @@ struct MissionTabView: View {
                 .padding(14)
                 .frame(width: 265, alignment: .leading)
             }
-
-            Menu {
-                Button("Export Temperature CSV…") { vm.exportCSV(.temperature) }
-                Button("Export Humidity CSV…") { vm.exportCSV(.humidity) }
-                Button("Export Combined CSV…") { vm.exportCSV(.combined) }
-            } label: {
-                Label("Export", systemImage: "square.and.arrow.up")
-            }
-            .fixedSize()
-            .disabled(!vm.canExportMission)
         }
         .controlSize(.regular)
     }
@@ -270,10 +272,10 @@ struct MissionTabView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: 12))
+        .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+                .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
         )
     }
 
@@ -390,7 +392,7 @@ struct MissionTabView: View {
                                 .tint(memoryTint)
                         }
                         .padding(10)
-                        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
 
                         // Mission Timing & Mode Card
                         VStack(alignment: .leading, spacing: 0) {
@@ -406,7 +408,7 @@ struct MissionTabView: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+                        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
 
                         // Channel Mini-Cards
                         HStack(spacing: 8) {
@@ -456,7 +458,7 @@ struct MissionTabView: View {
                                     .tint(batteryColor(bat.tier))
                             }
                             .padding(10)
-                            .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+                            .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
                         }
                     }
                     .padding(12)
@@ -543,7 +545,7 @@ struct MissionTabView: View {
         }
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 8))
+        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func statusRow(_ label: String, _ value: String, highlight: Color? = nil) -> some View {

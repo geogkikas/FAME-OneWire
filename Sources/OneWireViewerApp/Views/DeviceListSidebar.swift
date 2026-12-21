@@ -2,6 +2,7 @@ import OneWireCore
 import SwiftUI
 
 struct DeviceListSidebar: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var vm: OneWireViewModel
 
     private var connectionColor: Color {
@@ -49,6 +50,7 @@ struct DeviceListSidebar: View {
                 .tag(rom)
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
 
             Divider()
 
@@ -75,5 +77,6 @@ struct DeviceListSidebar: View {
             .padding(10)
         }
         .frame(minWidth: 230, idealWidth: 250, maxWidth: 285)
+        .background(AppTheme.sidebar(colorScheme))
     }
 }
