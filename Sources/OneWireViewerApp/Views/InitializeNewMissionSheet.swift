@@ -13,12 +13,28 @@ struct InitializeNewMissionSheet: View {
     @State private var showSavePresetPrompt = false
     @State private var newPresetName = ""
 
+    private let quickRates: [(label: String, seconds: Int)] = [
+        ("1m", 60),
+        ("5m", 300),
+        ("10m", 600),
+        ("15m", 900),
+        ("30m", 1800)
+    ]
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Initialize New Mission")
-                    .font(.title2.weight(.semibold))
+            // Header + Presets
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("New Mission")
+                        .font(.title2.weight(.semibold))
+                    Text("Configure logging parameters for DS1923")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Spacer()
+
                 HStack(spacing: 6) {
                     Picker("Preset", selection: $selectedPresetID) {
                         Text("Custom").tag(UUID?.none)
@@ -27,18 +43,18 @@ struct InitializeNewMissionSheet: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 240)
+                    .frame(width: 220)
                     .onChange(of: selectedPresetID) { _, newID in
                         if let id = newID, let preset = presets.first(where: { $0.id == id }) {
                             config = preset.config
                         }
                     }
 
-                    Button("Save Preset…") {
+                    Button("Save…") {
                         newPresetName = ""
                         showSavePresetPrompt = true
                     }
-                    .controlSize(.small)
+                    .fixedSize()
 
                     if let id = selectedPresetID, presets.count > 1 {
                         Button {
@@ -47,149 +63,211 @@ struct InitializeNewMissionSheet: View {
                         } label: {
                             Image(systemName: "trash")
                         }
-                        .controlSize(.small)
                         .help("Delete selected preset")
                     }
                 }
             }
 
-            // Live Capacity & Duration Estimate Banner
-            HStack(spacing: 18) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Max Capacity")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("\(config.maxSamples) readings")
-                        .font(.headline.monospacedDigit())
-                }
-                Divider().frame(height: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Max Duration")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(config.formattedMaxDuration)
-                        .font(.headline.monospacedDigit())
-                }
-                Divider().frame(height: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Estimated End Date")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened))
-                        .font(.subheadline.monospacedDigit())
-                }
-                Spacer()
+            // Hero Capacity & Duration Card
+            HStack(spacing: 0) {
+                capacityStat(
+                    icon: "internaldrive",
+                    title: "Max Capacity",
+                    value: "\(config.maxSamples) readings"
+                )
+                Divider().frame(height: 30)
+                capacityStat(
+                    icon: "clock",
+                    title: "Max Duration",
+                    value: config.formattedMaxDuration
+                )
+                Divider().frame(height: 30)
+                capacityStat(
+                    icon: "calendar",
+                    title: "Estimated End Date",
+                    value: config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened)
+                )
             }
-            .padding(10)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+            )
 
-            GroupBox("Mission General") {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                    GridRow {
-                        Toggle("Synchronize Clock?", isOn: $config.synchronizeClock)
-                        HStack {
-                            Text("Sampling Rate (seconds):")
-                            TextField("600", value: $config.sampleRateSeconds, format: .number)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 80)
-                                .disabled(config.useOneSecondTest)
+            // General Settings Card
+            sectionCard(icon: "gearshape", title: "General", tint: .secondary) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Text("Sampling Rate (s)")
+                            .font(.subheadline)
+                            .frame(width: 130, alignment: .leading)
+                        TextField("600", value: $config.sampleRateSeconds, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 72)
+                            .disabled(config.useOneSecondTest)
+
+                        HStack(spacing: 4) {
+                            ForEach(quickRates, id: \.seconds) { item in
+                                Button(item.label) {
+                                    config.useOneSecondTest = false
+                                    config.sampleRateSeconds = item.seconds
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(!config.useOneSecondTest && config.sampleRateSeconds == item.seconds ? .accentColor : .secondary)
+                            }
                         }
+                        Spacer()
                     }
-                    GridRow {
-                        Toggle("Enable Rollover?", isOn: $config.enableRollover)
-                        HStack {
-                            Text("Start Delay (minutes):")
-                            TextField("0", value: $config.startDelayMinutes, format: .number)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 80)
-                        }
-                    }
-                    GridRow {
-                        Toggle("Use 1-Second Mission Test?", isOn: $config.useOneSecondTest)
+
+                    HStack(spacing: 10) {
+                        Text("Start Delay (min)")
+                            .font(.subheadline)
+                            .frame(width: 130, alignment: .leading)
+                        TextField("0", value: $config.startDelayMinutes, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 72)
+                        Spacer()
                         Text("Effective rate: \(config.effectiveSampleRateSeconds)s")
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
+
+                    Divider()
+
+                    HStack(spacing: 18) {
+                        Toggle("Sync Clock", isOn: $config.synchronizeClock)
+                        Toggle("Memory Rollover", isOn: $config.enableRollover)
+                        Toggle("1-Second Test", isOn: $config.useOneSecondTest)
+                        Spacer()
+                    }
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(.subheadline)
                 }
-                .padding(8)
             }
 
-            GroupBox("Mission Channel: Temperature") {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 16) {
-                        Toggle("Enable Sampling?", isOn: $config.enableTemperature)
-                        Picker("Resolution:", selection: $config.temperatureResolution) {
-                            Text("0.5 °C (Low)").tag(DS1923Resolution.low8Bit)
-                            Text("0.0625 °C (High)").tag(DS1923Resolution.high11Or12Bit)
+            // Temperature Channel Card
+            sectionCard(icon: "thermometer.medium", title: "Temperature Channel", tint: .red) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Resolution")
+                            .font(.subheadline)
+                            .frame(width: 130, alignment: .leading)
+                        Picker("Temp Resolution", selection: $config.temperatureResolution) {
+                            Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
+                            Text("0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
                         }
+                        .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 260)
+                        .frame(width: 280)
                         .disabled(!config.enableTemperature)
+                        Spacer()
+                        Toggle("Enable", isOn: $config.enableTemperature)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
                     }
 
-                    HStack(spacing: 16) {
-                        Toggle("Enable Alarms?", isOn: $config.enableTempAlarms)
-                        Text("Low (°C):")
-                        TextField("-10", value: $config.tempLowAlarmC, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                            .disabled(!config.enableTempAlarms)
-                        Text("High (°C):")
-                        TextField("40", value: $config.tempHighAlarmC, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                            .disabled(!config.enableTempAlarms)
-                        Toggle("Enable SUTA?", isOn: $config.enableSUTA)
+                    HStack(spacing: 12) {
+                        Toggle("Alarms", isOn: $config.enableTempAlarms)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        HStack(spacing: 6) {
+                            Text("Low (°C):")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("-10", value: $config.tempLowAlarmC, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 60)
+                                .disabled(!config.enableTempAlarms)
+                            Text("High (°C):")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("40", value: $config.tempHighAlarmC, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 60)
+                                .disabled(!config.enableTempAlarms)
+                        }
+                        Spacer()
+                        Toggle("SUTA", isOn: $config.enableSUTA)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .help("Start Upon Temperature Alarm")
                     }
                     .disabled(!config.enableTemperature)
                 }
-                .padding(8)
             }
 
-            GroupBox("Mission Channel: Humidity") {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 16) {
-                        Toggle("Enable Sampling?", isOn: $config.enableHumidity)
-                        Picker("Resolution:", selection: $config.humidityResolution) {
-                            Text("0.6 %RH (Low)").tag(DS1923Resolution.low8Bit)
-                            Text("0.04 %RH (High)").tag(DS1923Resolution.high11Or12Bit)
+            // Humidity Channel Card
+            sectionCard(icon: "humidity.fill", title: "Humidity Channel", tint: .blue) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Resolution")
+                            .font(.subheadline)
+                            .frame(width: 130, alignment: .leading)
+                        Picker("Humidity Resolution", selection: $config.humidityResolution) {
+                            Text("0.6 %RH (8-bit)").tag(DS1923Resolution.low8Bit)
+                            Text("0.04 %RH (12-bit)").tag(DS1923Resolution.high11Or12Bit)
                         }
+                        .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 260)
+                        .frame(width: 280)
                         .disabled(!config.enableHumidity)
+                        Spacer()
+                        Toggle("Enable", isOn: $config.enableHumidity)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
                     }
 
-                    HStack(spacing: 16) {
-                        Toggle("Enable Alarms?", isOn: $config.enableHumidityAlarms)
-                        Text("Low (%RH):")
-                        TextField("20", value: $config.humidityLowAlarmRH, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                            .disabled(!config.enableHumidityAlarms)
-                        Text("High (%RH):")
-                        TextField("80", value: $config.humidityHighAlarmRH, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                            .disabled(!config.enableHumidityAlarms)
+                    HStack(spacing: 12) {
+                        Toggle("Alarms", isOn: $config.enableHumidityAlarms)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        HStack(spacing: 6) {
+                            Text("Low (%RH):")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("20", value: $config.humidityLowAlarmRH, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 60)
+                                .disabled(!config.enableHumidityAlarms)
+                            Text("High (%RH):")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("80", value: $config.humidityHighAlarmRH, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 60)
+                                .disabled(!config.enableHumidityAlarms)
+                        }
+                        Spacer()
                     }
                     .disabled(!config.enableHumidity)
                 }
-                .padding(8)
             }
 
+            // Footer
             HStack {
+                if !config.enableTemperature && !config.enableHumidity {
+                    Label("Enable at least one channel", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button("Start Mission") {
                     onConfirm(config)
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(!config.enableTemperature && !config.enableHumidity)
             }
         }
         .padding(20)
-        .frame(width: 660)
+        .frame(width: 640)
         .alert("Save Study Preset", isPresented: $showSavePresetPrompt) {
             TextField("Preset Name", text: $newPresetName)
             Button("Cancel", role: .cancel) {}
@@ -199,5 +277,38 @@ struct InitializeNewMissionSheet: View {
         } message: {
             Text("Enter a name for these mission settings.")
         }
+    }
+
+    private func capacityStat(icon: String, title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(title, systemImage: icon)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sectionCard<Content: View>(
+        icon: String,
+        title: String,
+        tint: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+            content()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+        )
     }
 }
