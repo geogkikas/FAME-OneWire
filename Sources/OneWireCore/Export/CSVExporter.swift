@@ -149,17 +149,14 @@ public enum CSVExporter {
             saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         )
-        var lines: [String] = [
-            "# Exported By: OneWireViewer-macOS",
-            "# Part Number: \(data.rom.partName)",
-            "# Registration Number: \(data.rom.hexString)",
-            "# Sample Rate (s): \(data.status.sampleRateSeconds)",
-            "# Factory Humidity Calibration (Page 18): \(factoryCalibrated)",
-            "# Temp Compensated Humidity: \(tempCompensated)",
-            "# Saturation Drift Compensated: \(saturationDriftCompensated)",
-            "# Limit %RH to 0% and 100%: \(limitSaturationDrift)",
-            "Timestamp (ISO-8601),Temperature (\(unit.label)),Humidity (%RH)"
-        ]
+        var lines: [String] = windowsStatusHeaderLines(data: data, unit: unit).map { "# \($0)" }
+        lines.append("# Exported By:  OneWireViewer-macOS")
+        lines.append("# Factory Temperature Calibration:  true")
+        lines.append("# Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
+        lines.append("# Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
+        lines.append("# Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
+        lines.append("# Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
+        lines.append("Timestamp (ISO-8601),Temperature (\(unit.label)),Humidity (%RH)")
         for (idx, sample) in data.samples.enumerated() {
             let tStr = sample.calibratedTemperatureC.map { String(format: "%.3f", unit.convert(fromCelsius: $0)) } ?? ""
             let rhStr = rhValues[idx].map { String(format: "%.3f", $0) } ?? ""

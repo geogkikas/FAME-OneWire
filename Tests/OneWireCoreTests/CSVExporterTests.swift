@@ -102,9 +102,19 @@ final class CSVExporterTests: XCTestCase {
             tempCompensated: true,
             limitSaturationDrift: true
         )
-        XCTAssertTrue(csv.contains("# Exported By: OneWireViewer-macOS"))
-        XCTAssertTrue(csv.contains("# Part Number: DS1923"))
-        XCTAssertTrue(csv.contains("# Temp Compensated Humidity: true"))
+        XCTAssertTrue(csv.contains("# 1-Wire/iButton Part Number: DS1923"))
+        XCTAssertTrue(csv.contains("# 1-Wire/iButton Registration Number: \(mission.rom.hexString)"))
+        XCTAssertTrue(csv.contains("# Mission in Progress?  false"))
+        XCTAssertTrue(csv.contains("# Sample Rate:  Every 600 second(s)"))
+        XCTAssertTrue(csv.contains("# Roll Over Enabled?  true(no rollover occurred)"))
+        XCTAssertTrue(csv.contains("# Temperature Logging:  0.0625 C"))
+        XCTAssertTrue(csv.contains("# Data Logging:  0.04 %RH"))
+        XCTAssertTrue(csv.contains("# Exported By:  OneWireViewer-macOS"))
+        XCTAssertTrue(csv.contains("# Factory Temperature Calibration:  true"))
+        XCTAssertTrue(csv.contains("# Factory Humidity Calibration (Page 18):  true"))
+        XCTAssertTrue(csv.contains("# Temperature Compensated Humidity:  true"))
+        XCTAssertTrue(csv.contains("# Saturation Drift Compensated:  false"))
+        XCTAssertTrue(csv.contains("# Limit Humidity to 0-100%:  true"))
         XCTAssertTrue(csv.contains("Timestamp (ISO-8601),Temperature (°C),Humidity (%RH)"))
     }
 }
