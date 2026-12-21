@@ -51,26 +51,47 @@ final class CSVExporterTests: XCTestCase {
     func testWindowsTemperatureCSVFormat() throws {
         let mission = try makeSampleMission()
         let csv = CSVExporter.exportTemperatureCSV(data: mission, unit: .celsius)
-        let lines = csv.components(separatedBy: "\n").filter { !$0.isEmpty }
+        let lines = csv.components(separatedBy: "\n")
         XCTAssertEqual(lines[0], "1-Wire/iButton Part Number: DS1923")
         XCTAssertEqual(lines[1], "1-Wire/iButton Registration Number: \(mission.rom.hexString)")
-        XCTAssertEqual(lines[2], "Date/Time,Unit,Value")
-        XCTAssertTrue(lines[3].contains(",C,23.500"))
-        XCTAssertTrue(lines[4].contains(",C,24.000"))
+        XCTAssertEqual(lines[2], "Mission in Progress?  false")
+        XCTAssertEqual(lines[5], "Sample Rate:  Every 600 second(s)")
+        XCTAssertEqual(lines[8], "Roll Over Enabled?  true(no rollover occurred)")
+        XCTAssertEqual(lines[12], "Temperature Logging:  0.0625 C")
+        XCTAssertEqual(lines[15], "Data Logging:  0.04 %RH")
+        XCTAssertEqual(lines[18], "Exported By:  OneWireViewer-macOS")
+        XCTAssertEqual(lines[19], "Factory Temperature Calibration:  true")
+        XCTAssertEqual(lines[20], "")
+        XCTAssertEqual(lines[21], "Date/Time,Unit,Value")
+        XCTAssertTrue(lines[22].hasSuffix(",C,23.5"))
+        XCTAssertTrue(lines[23].hasSuffix(",C,24"))
+
+        // Verify dd/MM/yy h:mm:ss a date format (e.g. "09/06/25 ...")
+        let dateRegex = try NSRegularExpression(pattern: #"^\d{2}/\d{2}/\d{2} \d{1,2}:\d{2}:\d{2} [AP]M,"#)
+        let range = NSRange(lines[22].startIndex..., in: lines[22])
+        XCTAssertNotNil(dateRegex.firstMatch(in: lines[22], range: range))
 
         let csvF = CSVExporter.exportTemperatureCSV(data: mission, unit: .fahrenheit)
-        XCTAssertTrue(csvF.contains(",F,74.300"))
+        XCTAssertTrue(csvF.contains(",F,74.3"))
     }
 
     func testWindowsHumidityCSVFormatAndSaturationClamp() throws {
         let mission = try makeSampleMission()
         let clamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, limitSaturationDrift: true)
-        XCTAssertTrue(clamped.contains("Date/Time,Unit,Value"))
-        XCTAssertTrue(clamped.contains(",%RH,50.000"))
-        XCTAssertTrue(clamped.contains(",%RH,100.000"))
+        let lines = clamped.components(separatedBy: "\n")
+        XCTAssertEqual(lines[18], "Exported By:  OneWireViewer-macOS")
+        XCTAssertEqual(lines[19], "Factory Humidity Calibration (Page 18):  true")
+        XCTAssertEqual(lines[20], "Temperature Compensated Humidity:  false")
+        XCTAssertEqual(lines[21], "Saturation Drift Compensated:  false")
+        XCTAssertEqual(lines[22], "Limit Humidity to 0-100%:  true")
+        XCTAssertEqual(lines[23], "")
+        XCTAssertEqual(lines[24], "Date/Time,Unit,Value")
+        XCTAssertTrue(clamped.contains(",%RH,50\n"))
+        XCTAssertTrue(clamped.contains(",%RH,100\n"))
 
         let unclamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, limitSaturationDrift: false)
-        XCTAssertTrue(unclamped.contains(",%RH,102.500"))
+        XCTAssertTrue(unclamped.contains("Limit Humidity to 0-100%:  false"))
+        XCTAssertTrue(unclamped.contains(",%RH,102.5\n"))
     }
 
     func testCombinedCSVContainsISO8601AndMetadataHeader() throws {
@@ -81,6 +102,7 @@ final class CSVExporterTests: XCTestCase {
             tempCompensated: true,
             limitSaturationDrift: true
         )
+        XCTAssertTrue(csv.contains("# Exported By: OneWireViewer-macOS"))
         XCTAssertTrue(csv.contains("# Part Number: DS1923"))
         XCTAssertTrue(csv.contains("# Temp Compensated Humidity: true"))
         XCTAssertTrue(csv.contains("Timestamp (ISO-8601),Temperature (°C),Humidity (%RH)"))
