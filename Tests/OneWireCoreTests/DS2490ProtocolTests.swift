@@ -27,25 +27,38 @@ final class DS2490ProtocolTests: XCTestCase {
         XCTAssertEqual(blockIO.value, 0x0075) // COMM_BLOCK_IO (0x0074) | IM (0x0001)
         XCTAssertEqual(blockIO.index, 32)
 
-        let search = DS2490SetupPacket.commSearchAccess(alarmingOnly: true)
-        XCTAssertEqual(search.request, 0x01)
-        XCTAssertEqual(search.value, 0x00F5 | 0x0400) // Search + IM + RTS + SM (search)
-        XCTAssertEqual(search.index, 0x00EC) // Alarming Search ROM
+        let searchNormal = DS2490SetupPacket.commSearchAccess(alarmingOnly: false)
+        XCTAssertEqual(searchNormal.request, 0x01)
+        XCTAssertEqual(searchNormal.value, 0x44F7) // COMM_SEARCH_ACCESS (0x00F4) | IM | F | RST | SM | RTS
+        XCTAssertEqual(searchNormal.index, 0x01F0) // maxDevices=1, Normal Search ROM (0xF0)
+
+        let searchAlarm = DS2490SetupPacket.commSearchAccess(alarmingOnly: true)
+        XCTAssertEqual(searchAlarm.request, 0x01)
+        XCTAssertEqual(searchAlarm.value, 0x44F7)
+        XCTAssertEqual(searchAlarm.index, 0x01EC) // maxDevices=1, Alarming Search ROM (0xEC)
     }
 
     func testStatusRegisterParsing() throws {
         var raw = [UInt8](repeating: 0, count: 17)
         raw[0] = 0x01 // SPU enable
         raw[1] = 0x00 // standard speed
-        raw[5] = 0x00 // dataOutBufferStatus
-        raw[6] = 0x20 // 32 bytes in dataInBuffer
         raw[8] = 0x20 // IDLE flag (bit 5)
-        raw[16] = 0x00 // presence detected
+        raw[11] = 0x00 // commCmdBufferCount
+        raw[12] = 0x00 // dataOutBufferCount
+        raw[13] = 0x20 // 32 bytes in dataInBuffer
+        raw[16] = 0xA5 // RR_DETECT
 
         let status = try DS2490Status(bytes: raw)
         XCTAssertTrue(status.isIdle)
         XCTAssertFalse(status.isHalted)
         XCTAssertEqual(status.dataInBufferCount, 32)
-        XCTAssertEqual(status.resultCodes, [0x00])
+        XCTAssertEqual(status.resultCodes, [0xA5])
+        XCTAssertTrue(status.hasPresencePulse)
+
+        raw[16] = 0x01 // RR_NRS
+        XCTAssertFalse(try DS2490Status(bytes: raw).hasPresencePulse)
+
+        raw[16] = 0x02 // RR_SH
+        XCTAssertFalse(try DS2490Status(bytes: raw).hasPresencePulse)
     }
 }

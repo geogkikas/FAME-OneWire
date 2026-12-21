@@ -5,6 +5,7 @@ import CLibUSB
 public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     public let adapterLabel = "DS9490 USB1"
     public private(set) var isConnected = false
+    public var onDebugLog: (@Sendable (String) -> Void)?
 
     private var context: OpaquePointer?
     private var handle: OpaquePointer?
@@ -55,6 +56,10 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
             throw OneWireError.usbError("libusb_set_interface_alt_setting(3) failed (\(altRc))")
         }
 
+        _ = libusb_clear_halt(devHandle, DS2490Constants.endpointStatusIn)
+        _ = libusb_clear_halt(devHandle, DS2490Constants.endpointBulkOut)
+        _ = libusb_clear_halt(devHandle, DS2490Constants.endpointBulkIn)
+
         self.context = ctx
         self.handle = devHandle
         self.isConnected = true
@@ -64,7 +69,8 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
         try sendControl(.control(.flushDataXmtBuffer))
         try sendControl(.control(.flushCommCmds))
         try sendControl(.control(.startExecution))
-        _ = try waitUntilIdle()
+        let st = try waitUntilIdle()
+        onDebugLog?("open() status: idle=\(st.isIdle) flags=0x\(String(st.deviceStatusFlags, radix: 16)) results=\(st.resultCodes.map { String(format: "0x%02X", $0) })")
     }
 
     public func close() async {
@@ -89,76 +95,94 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
         try sendControl(.control(.flushDataXmtBuffer))
         try sendControl(.commReset())
         let status = try waitUntilIdle()
-        // Result code 0x00 (or empty) means presence pulse detected; bit 0x01/0x02 indicates no presence or short.
-        if let code = status.resultCodes.last {
-            return (code & 0x01) == 0
-        }
-        return true
+        onDebugLog?("resetBus() status: idle=\(status.isIdle) cmdBuf=\(status.commCmdBufferCount) flags=0x\(String(status.deviceStatusFlags, radix: 16)) results=\(status.resultCodes.map { String(format: "0x%02X", $0) })")
+        return status.hasPresencePulse
     }
 
     public func searchDevices(alarmingOnly: Bool) async throws -> [ROMAddress] {
+        // Standard Maxim AN187 1-Wire Search ROM using COMM_BIT_IO (works reliably on all DS2490 revisions).
         var found: [ROMAddress] = []
-        var currentROM = [UInt8](repeating: 0, count: 8)
+        var romBytes = [UInt8](repeating: 0, count: 8)
         var lastDiscrepancy = 0
+        var lastDeviceFlag = false
+        let searchCommand: UInt8 = alarmingOnly ? 0xEC : 0xF0
 
-        // Standard 1-Wire Search ROM loop using DS2490 hardware COMM_SEARCH_ACCESS
-        for _ in 0..<64 {
+        while !lastDeviceFlag {
             let presence = try await resetBus()
-            if !presence { break }
+            guard presence else { break }
 
-            try sendControl(.control(.flushDataRcvBuffer))
-            try sendControl(.control(.flushDataXmtBuffer))
-            try bulkWrite(currentROM)
-            try sendControl(.commSearchAccess(alarmingOnly: alarmingOnly))
-            _ = try waitUntilIdle()
+            try await writeBytes([searchCommand])
 
-            let response = try bulkRead(exactOrMax: 16)
-            guard response.count >= 8 else { break }
+            var idBitNumber = 1
+            var lastZero = 0
+            var romByteNumber = 0
+            var romByteMask: UInt8 = 1
+            var searchAborted = false
 
-            let romBytes = Array(response[0..<8])
-            if romBytes.allSatisfy({ $0 == 0xFF }) || romBytes.allSatisfy({ $0 == 0x00 }) {
+            while romByteNumber < 8 {
+                let idBit = try touchBit(true)
+                let cmpIdBit = try touchBit(true)
+
+                if idBit && cmpIdBit {
+                    // No devices participating in search
+                    searchAborted = true
+                    break
+                }
+
+                let searchDirection: Bool
+                if idBit != cmpIdBit {
+                    searchDirection = idBit
+                } else {
+                    if idBitNumber < lastDiscrepancy {
+                        searchDirection = (romBytes[romByteNumber] & romByteMask) > 0
+                    } else {
+                        searchDirection = (idBitNumber == lastDiscrepancy)
+                    }
+                    if !searchDirection {
+                        lastZero = idBitNumber
+                    }
+                }
+
+                if searchDirection {
+                    romBytes[romByteNumber] |= romByteMask
+                } else {
+                    romBytes[romByteNumber] &= ~romByteMask
+                }
+
+                _ = try touchBit(searchDirection)
+
+                idBitNumber += 1
+                romByteMask <<= 1
+                if romByteMask == 0 {
+                    romByteNumber += 1
+                    romByteMask = 1
+                }
+            }
+
+            if searchAborted {
                 break
+            }
+
+            lastDiscrepancy = lastZero
+            if lastDiscrepancy == 0 {
+                lastDeviceFlag = true
             }
 
             let rom = try ROMAddress(wireBytes: romBytes)
             if rom.isValidCRC && !found.contains(rom) {
                 found.append(rom)
             }
-
-            // If DS2490 returned discrepancy bytes (bytes 8..15), compute next branch
-            if response.count >= 16 {
-                let discrepancyBytes = Array(response[8..<16])
-                var nextBranchBit = 0
-                for bitIdx in 1...64 {
-                    let byteIdx = (bitIdx - 1) / 8
-                    let bitMask: UInt8 = 1 << ((bitIdx - 1) % 8)
-                    let isDiscrepancy = (discrepancyBytes[byteIdx] & bitMask) != 0
-                    let romBit = (romBytes[byteIdx] & bitMask) != 0
-                    if isDiscrepancy && !romBit {
-                        nextBranchBit = bitIdx
-                    }
-                }
-                if nextBranchBit == 0 || nextBranchBit == lastDiscrepancy {
-                    break
-                }
-                lastDiscrepancy = nextBranchBit
-                // Prepare next starting ROM: keep bits < nextBranchBit, set bit at nextBranchBit to 1, clear > nextBranchBit
-                currentROM = romBytes
-                for bitIdx in 1...64 {
-                    let byteIdx = (bitIdx - 1) / 8
-                    let bitMask: UInt8 = 1 << ((bitIdx - 1) % 8)
-                    if bitIdx == nextBranchBit {
-                        currentROM[byteIdx] |= bitMask
-                    } else if bitIdx > nextBranchBit {
-                        currentROM[byteIdx] &= ~bitMask
-                    }
-                }
-            } else {
-                break
-            }
         }
 
         return found
+    }
+
+    private func touchBit(_ sendBit: Bool) throws -> Bool {
+        try sendControl(.control(.flushDataRcvBuffer))
+        try sendControl(.commBitIO(bit: sendBit))
+        _ = try waitUntilIdle()
+        let result = try bulkRead(exactOrMax: 1)
+        return (result.first ?? 1) != 0
     }
 
     public func matchROM(_ rom: ROMAddress) async throws {
@@ -300,7 +324,7 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     private func waitUntilIdle(maxPolls: Int = 50) throws -> DS2490Status {
         for _ in 0..<maxPolls {
             let status = try readStatus()
-            if status.isIdle || !status.resultCodes.isEmpty {
+            if status.isIdle && status.commCmdBufferCount == 0 {
                 return status
             }
             usleep(2000)
