@@ -14,7 +14,12 @@
 
 Στα παλιά Windows αρχεία έχει γίνει μόνο η εργοστασιακή βαθμονόμηση (Page 18). Λείπουν η αντιστάθμιση θερμοκρασίας, η διόρθωση saturation drift και ο περιορισμός στο 0% έως 100%.
 
-Στα νέα macOS αρχεία διάβασε τις 4 γραμμές του header (`Factory Humidity Calibration (Page 18)`, `Temperature Compensated Humidity`, `Saturation Drift Compensated`, `Limit Humidity to 0-100%`) και εφάρμοσε μόνο όσα βήματα είναι `false`. Αν όλα είναι `true`, το αρχείο είναι έτοιμο.
+Στα νέα macOS αρχεία όλα τα 4 στάδια (Page 18, αντιστάθμιση θερμοκρασίας, saturation drift και clamp άνω του 100%) είναι ενεργοποιημένα από προεπιλογή. Διάβασε τις 4 γραμμές του header (`Factory Humidity Calibration (Page 18)`, `Temperature Compensated Humidity`, `Saturation Drift Compensated`, `Limit Humidity to 0-100%`) και εφάρμοσε μόνο όσα βήματα είναι `false`. Αν όλα είναι `true`, το αρχείο είναι έτοιμο.
+
+Επιπλέον, τα macOS `HUM` και `Combined` CSV περιλαμβάνουν στήλη `QC_Flag` (ή `RH_QC_Flag`) με τιμές:
+- `OK`: έγκυρη μέτρηση (`0%` έως `100%`).
+- `CLAMPED_OVER_100`: τιμή άνω του `100%` που περιορίστηκε στο `100`.
+- `INVALID_BELOW_0`: τιμή κάτω του `0%` (βλάβη αισθητήρα ή υγρασία), η οποία αφήνεται κενή (`NaN`) αντί να μετατραπεί σε `0`.
 
 ## 4. Σειρά βημάτων για όσα `HUM` αρχεία δεν είναι πλήρως βαθμονομημένα
 

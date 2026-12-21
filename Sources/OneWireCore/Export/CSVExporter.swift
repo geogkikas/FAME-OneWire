@@ -97,17 +97,17 @@ public enum CSVExporter {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Humidity CSV export with full Windows Mission Status header, unambiguous timestamps, and provenance lines.
+    /// Humidity CSV export with full Windows Mission Status header, unambiguous timestamps, and QC flags.
     public static func exportHumidityCSV(
         data: DS1923MissionData,
         factoryCalibrated: Bool = true,
         tempCompensated: Bool,
-        saturationDriftCompensated: Bool = false,
+        saturationDriftCompensated: Bool = true,
         limitSaturationDrift: Bool
     ) -> String {
         let df = csvDateFormatter()
         let numFmt = windowsNumberFormatter()
-        let rhValues = data.humidityValues(
+        let evaluations = data.evaluatedHumidityValues(
             factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
             saturationDriftCompensated: saturationDriftCompensated,
@@ -120,27 +120,29 @@ public enum CSVExporter {
         lines.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
         lines.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
         lines.append("Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
+        lines.append("Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
         lines.append("")
-        lines.append("Date/Time,Unit,Value")
+        lines.append("Date/Time,Unit,Value,QC_Flag")
         for (idx, sample) in data.samples.enumerated() {
-            guard let rh = rhValues[idx] else { continue }
-            lines.append("\(df.string(from: sample.timestamp)),%RH,\(formatDecimal(rh, formatter: numFmt))")
+            guard let eval = evaluations[idx] else { continue }
+            let valStr = eval.value.map { formatDecimal($0, formatter: numFmt) } ?? ""
+            lines.append("\(df.string(from: sample.timestamp)),%RH,\(valStr),\(eval.qcFlag.rawValue)")
         }
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Combined Temperature & Humidity CSV using the same unified header, timestamps, and decimal format as separate exports.
+    /// Combined Temperature & Humidity CSV using the same unified header, timestamps, decimal format, and QC flags.
     public static func exportCombinedCSV(
         data: DS1923MissionData,
         unit: TemperatureUnit,
         factoryCalibrated: Bool = true,
         tempCompensated: Bool,
-        saturationDriftCompensated: Bool = false,
+        saturationDriftCompensated: Bool = true,
         limitSaturationDrift: Bool
     ) -> String {
         let df = csvDateFormatter()
         let numFmt = windowsNumberFormatter()
-        let rhValues = data.humidityValues(
+        let evaluations = data.evaluatedHumidityValues(
             factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
             saturationDriftCompensated: saturationDriftCompensated,
@@ -154,16 +156,17 @@ public enum CSVExporter {
         lines.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
         lines.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
         lines.append("Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
+        lines.append("Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
         lines.append("")
-        lines.append("Date/Time,Temperature (\(unit.rawValue)),Humidity (%RH)")
+        lines.append("Date/Time,Temperature (\(unit.rawValue)),Humidity (%RH),RH_QC_Flag")
         for (idx, sample) in data.samples.enumerated() {
             let tStr = sample.calibratedTemperatureC.map {
                 formatDecimal(unit.convert(fromCelsius: $0), formatter: numFmt)
             } ?? ""
-            let rhStr = rhValues[idx].map {
-                formatDecimal($0, formatter: numFmt)
-            } ?? ""
-            lines.append("\(df.string(from: sample.timestamp)),\(tStr),\(rhStr)")
+            let eval = evaluations[idx]
+            let rhStr = eval?.value.map { formatDecimal($0, formatter: numFmt) } ?? ""
+            let flagStr = eval?.qcFlag.rawValue ?? ""
+            lines.append("\(df.string(from: sample.timestamp)),\(tStr),\(rhStr),\(flagStr)")
         }
         return lines.joined(separator: "\n") + "\n"
     }

@@ -87,20 +87,22 @@ public struct DS1923MissionSummary: Sendable, Equatable {
             limitSaturationDrift: false
         ).compactMap { $0 }
 
-        self.negativeRHCount = unclampedRH.filter { $0 < 0.0 }.count
         self.over100RHCount = unclampedRH.filter { $0 > 100.0 }.count
 
-        let displayedRH = data.humidityValues(
+        let evaluations = data.evaluatedHumidityValues(
             factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
             saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         ).compactMap { $0 }
 
-        if let hMin = displayedRH.min(), let hMax = displayedRH.max(), !displayedRH.isEmpty {
+        self.negativeRHCount = evaluations.filter { $0.qcFlag == .invalidBelow0 }.count
+
+        let validRH = evaluations.compactMap(\.value)
+        if let hMin = validRH.min(), let hMax = validRH.max(), !validRH.isEmpty {
             self.rhMin = hMin
             self.rhMax = hMax
-            self.rhMean = displayedRH.reduce(0.0, +) / Double(displayedRH.count)
+            self.rhMean = validRH.reduce(0.0, +) / Double(validRH.count)
         } else {
             self.rhMin = nil
             self.rhMean = nil

@@ -122,7 +122,7 @@ final class OneWireViewModel: ObservableObject {
     @Published var temperatureUnit: TemperatureUnit = .celsius
     @Published var factoryHumidityCalibration: Bool = true
     @Published var tempCompensatedHumidity: Bool = true
-    @Published var saturationDriftCompensated: Bool = false
+    @Published var saturationDriftCompensated: Bool = true
     @Published var limitSaturationDrift: Bool = true
 
     // UI state

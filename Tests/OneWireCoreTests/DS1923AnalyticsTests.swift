@@ -106,7 +106,7 @@ final class DS1923AnalyticsTests: XCTestCase {
         XCTAssertEqual(summary.tempMax ?? -1, 30.0, accuracy: 0.001)
         XCTAssertEqual(summary.negativeRHCount, 1)
         XCTAssertEqual(summary.over100RHCount, 1)
-        XCTAssertEqual(summary.rhMin ?? -1, 0.0, accuracy: 0.001)
+        XCTAssertEqual(summary.rhMin ?? -1, 100.0, accuracy: 0.001)
         XCTAssertEqual(summary.rhMax ?? -1, 100.0, accuracy: 0.001)
         XCTAssertEqual(summary.durationSeconds, 86_400, accuracy: 0.1)
 

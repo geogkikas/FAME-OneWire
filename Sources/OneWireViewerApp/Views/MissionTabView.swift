@@ -331,14 +331,14 @@ struct MissionTabView: View {
 
     private var humidityPoints: [MissionChartPoint] {
         guard let data = vm.missionData else { return [] }
-        let rhs = data.humidityValues(
+        let evals = data.evaluatedHumidityValues(
             factoryCalibrated: vm.factoryHumidityCalibration,
             tempCompensated: vm.tempCompensatedHumidity,
             saturationDriftCompensated: vm.saturationDriftCompensated,
             limitSaturationDrift: vm.limitSaturationDrift
         )
         return data.samples.enumerated().compactMap { idx, sample in
-            guard let rh = rhs[idx] else { return nil }
+            guard let rh = evals[idx]?.value else { return nil }
             return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
         }
     }

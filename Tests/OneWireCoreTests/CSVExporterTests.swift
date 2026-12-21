@@ -42,6 +42,13 @@ final class CSVExporterTests: XCTestCase {
                 rawTemperatureC: 24.0,
                 calibratedTemperatureC: 24.0,
                 rawHumidityPercent: 102.5
+            ),
+            DS1923Sample(
+                index: 2,
+                timestamp: Date(timeIntervalSince1970: 1_750_001_200),
+                rawTemperatureC: 24.5,
+                calibratedTemperatureC: 24.5,
+                rawHumidityPercent: -5.0
             )
         ]
 
@@ -78,7 +85,7 @@ final class CSVExporterTests: XCTestCase {
 
     func testWindowsHumidityCSVFormatAndSaturationClamp() throws {
         let mission = try makeSampleMission()
-        let clamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, limitSaturationDrift: true)
+        let clamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, saturationDriftCompensated: false, limitSaturationDrift: true)
         let lines = clamped.components(separatedBy: "\n")
         XCTAssertEqual(lines[18], "Exported By:  OneWireViewer-macOS")
         XCTAssertEqual(lines[19], "Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
@@ -86,14 +93,17 @@ final class CSVExporterTests: XCTestCase {
         XCTAssertEqual(lines[21], "Temperature Compensated Humidity:  false")
         XCTAssertEqual(lines[22], "Saturation Drift Compensated:  false")
         XCTAssertEqual(lines[23], "Limit Humidity to 0-100%:  true")
-        XCTAssertEqual(lines[24], "")
-        XCTAssertEqual(lines[25], "Date/Time,Unit,Value")
-        XCTAssertTrue(clamped.contains(",%RH,50\n"))
-        XCTAssertTrue(clamped.contains(",%RH,100\n"))
+        XCTAssertEqual(lines[24], "Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
+        XCTAssertEqual(lines[25], "")
+        XCTAssertEqual(lines[26], "Date/Time,Unit,Value,QC_Flag")
+        XCTAssertTrue(clamped.contains(",%RH,50,OK\n"))
+        XCTAssertTrue(clamped.contains(",%RH,100,CLAMPED_OVER_100\n"))
+        XCTAssertTrue(clamped.contains(",%RH,,INVALID_BELOW_0\n"))
 
-        let unclamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, limitSaturationDrift: false)
+        let unclamped = CSVExporter.exportHumidityCSV(data: mission, tempCompensated: false, saturationDriftCompensated: false, limitSaturationDrift: false)
         XCTAssertTrue(unclamped.contains("Limit Humidity to 0-100%:  false"))
-        XCTAssertTrue(unclamped.contains(",%RH,102.5\n"))
+        XCTAssertTrue(unclamped.contains(",%RH,102.5,OK\n"))
+        XCTAssertTrue(unclamped.contains(",%RH,,INVALID_BELOW_0\n"))
     }
 
     func testCombinedCSVContainsISO8601AndMetadataHeader() throws {
@@ -117,14 +127,17 @@ final class CSVExporterTests: XCTestCase {
         XCTAssertEqual(lines[20], "Factory Temperature Calibration:  true")
         XCTAssertEqual(lines[21], "Factory Humidity Calibration (Page 18):  true")
         XCTAssertEqual(lines[22], "Temperature Compensated Humidity:  true")
-        XCTAssertEqual(lines[23], "Saturation Drift Compensated:  false")
+        XCTAssertEqual(lines[23], "Saturation Drift Compensated:  true")
         XCTAssertEqual(lines[24], "Limit Humidity to 0-100%:  true")
-        XCTAssertEqual(lines[25], "")
-        XCTAssertEqual(lines[26], "Date/Time,Temperature (C),Humidity (%RH)")
+        XCTAssertEqual(lines[25], "Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
+        XCTAssertEqual(lines[26], "")
+        XCTAssertEqual(lines[27], "Date/Time,Temperature (C),Humidity (%RH),RH_QC_Flag")
 
         let rowRegex = try NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},23\.5,"#)
-        let range = NSRange(lines[27].startIndex..., in: lines[27])
-        XCTAssertNotNil(rowRegex.firstMatch(in: lines[27], range: range))
-        XCTAssertTrue(lines[28].hasSuffix(",100"))
+        let range = NSRange(lines[28].startIndex..., in: lines[28])
+        XCTAssertNotNil(rowRegex.firstMatch(in: lines[28], range: range))
+        XCTAssertTrue(lines[28].hasSuffix(",OK"))
+        XCTAssertTrue(lines[29].hasSuffix(",100,CLAMPED_OVER_100"))
+        XCTAssertTrue(lines[30].hasSuffix(",24.5,,INVALID_BELOW_0"))
     }
 }
