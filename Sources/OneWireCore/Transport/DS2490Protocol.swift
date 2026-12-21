@@ -115,14 +115,14 @@ public struct DS2490SetupPacket: Equatable, Sendable {
         )
     }
 
-    public static func commSetDuration(spu: Bool = true) -> DS2490SetupPacket {
-        // COMM_SET_DURATION = 0x0012 | IM (0x0001)
+    public static func commSetDuration(spu: Bool = true, durationUnits: UInt8 = 0) -> DS2490SetupPacket {
+        // COMM_SET_DURATION = 0x0012 | IM (0x0001); duration in 16ms units is passed in wIndex (wLength = 0)
         let typeFlag: UInt16 = spu ? 0x0000 : 0x0100
         return DS2490SetupPacket(
             requestType: DS2490Constants.controlRequestTypeOut,
             request: DS2490Request.comm.rawValue,
             value: 0x0012 | DS2490CommFlag.immediate | typeFlag,
-            index: 0x0000
+            index: UInt16(durationUnits)
         )
     }
 
