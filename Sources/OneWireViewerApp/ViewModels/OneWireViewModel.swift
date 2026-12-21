@@ -63,6 +63,8 @@ final class OneWireViewModel: ObservableObject {
     @Published var missionData: DS1923MissionData?
     @Published var realTimeReading: DS1923RealTimeReading?
     @Published var deviceClock: Date?
+    @Published var passwordConfig: DS1923PasswordConfig = .default
+    @Published var passwordStatus: DS1923PasswordStatus?
     @Published var memoryPages: [(page: Int, bytes: [UInt8])] = []
     @Published var selectedMemoryRegion: MemoryRegion = .registers
 
@@ -92,7 +94,7 @@ final class OneWireViewModel: ObservableObject {
 
     var selectedDS1923Driver: DS1923Driver? {
         guard let rom = selectedROM, rom.familyCode == 0x41 else { return nil }
-        return DS1923Driver(transport: transport, rom: rom)
+        return DS1923Driver(transport: transport, rom: rom, passwords: passwordConfig)
     }
 
     func reconnectTransport() async {
@@ -266,6 +268,62 @@ final class OneWireViewModel: ObservableObject {
         defer { isBusy = false }
         do {
             memoryPages = try await driver.readMemoryPages(range: selectedMemoryRegion.pageRange)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Passwords
+
+    func refreshPasswordStatus(driver explicitDriver: DS1923Driver? = nil) async {
+        guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
+        do {
+            passwordStatus = try await driver.readPasswordStatus()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setSoftwarePasswords(readOnlyText: String, fullAccessText: String) {
+        do {
+            let ro = readOnlyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? nil : try DS1923PasswordConfig.parsePassword(readOnlyText)
+            let fa = fullAccessText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? nil : try DS1923PasswordConfig.parsePassword(fullAccessText)
+            passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
+            statusBanner = "Software passwords updated."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setDevicePasswords(readOnlyText: String, fullAccessText: String) async {
+        guard let driver = selectedDS1923Driver else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let ro = try DS1923PasswordConfig.parsePassword(readOnlyText)
+            let fa = try DS1923PasswordConfig.parsePassword(fullAccessText)
+            try await driver.setDevicePasswords(readOnly: ro, fullAccess: fa)
+            passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
+            await refreshPasswordStatus(driver: driver)
+            statusBanner = "Device passwords updated."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setDevicePasswordProtection(enabled: Bool) async {
+        guard let driver = selectedDS1923Driver else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await driver.setPasswordProtectionEnabled(enabled)
+            await refreshPasswordStatus(driver: driver)
+            statusBanner = enabled ? "Device passwords enabled." : "Device passwords disabled."
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

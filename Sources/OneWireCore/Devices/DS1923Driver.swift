@@ -7,11 +7,18 @@ public final class DS1923Driver: Sendable {
     public let transport: OneWireTransport
     public let rom: ROMAddress
     public let maxPageRetries: Int
+    public let passwords: DS1923PasswordConfig
 
-    public init(transport: OneWireTransport, rom: ROMAddress, maxPageRetries: Int = 3) {
+    public init(
+        transport: OneWireTransport,
+        rom: ROMAddress,
+        maxPageRetries: Int = 3,
+        passwords: DS1923PasswordConfig = .default
+    ) {
         self.transport = transport
         self.rom = rom
         self.maxPageRetries = maxPageRetries
+        self.passwords = passwords
     }
 
     // MARK: - Strictly Read-Only Operations
@@ -20,13 +27,13 @@ public final class DS1923Driver: Sendable {
         let addr = UInt16(page * 32)
         let ta1 = UInt8(addr & 0xFF)
         let ta2 = UInt8((addr >> 8) & 0xFF)
-        let defaultPassword = [UInt8](repeating: 0xFF, count: 8)
+        let readPw = passwords.effectiveReadOnlyBytes
 
         for attempt in 1...maxPageRetries {
             do {
                 try await transport.matchROM(rom)
                 let header: [UInt8] = [0x69, ta1, ta2]
-                try await transport.writeBytes(header + defaultPassword)
+                try await transport.writeBytes(header + readPw)
                 let response = try await transport.readBytes(count: 34)
                 guard response.count == 34 else {
                     throw OneWireError.crcMismatch(page: page, attempt: attempt)
@@ -331,14 +338,70 @@ public final class DS1923Driver: Sendable {
         try await writeRegisterPage(page: 16, bytes: page16)
     }
 
+    public func readPasswordStatus() async throws -> DS1923PasswordStatus {
+        let page17 = try await readMemoryPage(page: 17)
+        // Register 0x0226 (page 17 offset 0x06): password enable bits (bit 0 = RO enabled, bit 1 = FA enabled / global)
+        let devCfg = page17[0x06]
+        let hasRO = (devCfg & 0x01) != 0
+        let hasFA = (devCfg & 0x02) != 0
+        return DS1923PasswordStatus(
+            hasReadOnlyPassword: hasRO,
+            hasFullAccessPassword: hasFA,
+            isSoftwareReadOnlySet: passwords.isSoftwareReadOnlySet,
+            isSoftwareFullAccessSet: passwords.isSoftwareFullAccessSet,
+            isPasswordProtectionEnabled: hasRO || hasFA
+        )
+    }
+
+    public func setDevicePasswords(readOnly: [UInt8], fullAccess: [UInt8]) async throws {
+        guard readOnly.count == 8, fullAccess.count == 8 else {
+            throw OneWireError.invalidConfiguration("Passwords must be exactly 8 bytes each.")
+        }
+        var page17 = try await readMemoryPage(page: 17)
+        // 0x0228..0x022F (page 17 offsets 0x08..0x0F): Read-Only Password
+        // 0x0230..0x0237 (page 17 offsets 0x10..0x17): Full-Access Password
+        for i in 0..<8 {
+            page17[0x08 + i] = readOnly[i]
+            page17[0x10 + i] = fullAccess[i]
+        }
+        try await writeRegisterPage(page: 17, bytes: page17)
+    }
+
+    public func setPasswordProtectionEnabled(_ enabled: Bool) async throws {
+        var page17 = try await readMemoryPage(page: 17)
+        if enabled {
+            page17[0x06] |= 0x03
+        } else {
+            page17[0x06] &= ~0x03
+        }
+        try await writeRegisterPage(page: 17, bytes: page17)
+    }
+
+    public func writeUserMemoryPage(page: Int, bytes: [UInt8]) async throws {
+        guard (0...15).contains(page) else {
+            throw OneWireError.unsupportedOperation("Direct page writes are restricted to User Data Memory (Pages 0–15).")
+        }
+        guard bytes.count == 32 else {
+            throw OneWireError.invalidConfiguration("Expected 32 bytes for page \(page).")
+        }
+        try await writeRegisterPage(page: page, bytes: bytes)
+    }
+
+    public func readScratchpad() async throws -> [UInt8] {
+        try await transport.matchROM(rom)
+        try await transport.writeBytes([0xAA])
+        let raw = try await transport.readBytes(count: 35)
+        return Array(raw.dropFirst(3).prefix(32))
+    }
+
     public func stopMission() async throws {
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x33] + [UInt8](repeating: 0xFF, count: 9))
+        try await transport.writeBytes([0x33] + passwords.effectiveFullAccessBytes + [0xFF])
     }
 
     public func clearMemory() async throws {
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x96] + [UInt8](repeating: 0xFF, count: 9))
+        try await transport.writeBytes([0x96] + passwords.effectiveFullAccessBytes + [0xFF])
         try await transport.strongPullup(milliseconds: 100)
     }
 
@@ -385,7 +448,7 @@ public final class DS1923Driver: Sendable {
         try await writeRegisterPage(page: 16, bytes: page16)
 
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0xCC] + [UInt8](repeating: 0xFF, count: 9))
+        try await transport.writeBytes([0xCC] + passwords.effectiveFullAccessBytes + [0xFF])
     }
 
     // MARK: - Helpers
@@ -403,7 +466,7 @@ public final class DS1923Driver: Sendable {
         let es = verify.count >= 3 ? verify[2] : 0x1F
 
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x99, ta1, ta2, es] + [UInt8](repeating: 0xFF, count: 8))
+        try await transport.writeBytes([0x99, ta1, ta2, es] + passwords.effectiveFullAccessBytes)
         try await transport.strongPullup(milliseconds: 50)
     }
 
