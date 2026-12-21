@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRATCH_PATH="${SCRATCH_PATH:-/tmp/owv-build}"
+APP_NAME="OneWireViewer"
+APP_BUNDLE="$ROOT_DIR/build/$APP_NAME.app"
+LIBUSB_DYLIB="/opt/homebrew/opt/libusb/lib/libusb-1.0.0.dylib"
+
+echo "==> Building release binary..."
+TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift build \
+    -c release \
+    --disable-sandbox \
+    --scratch-path "$SCRATCH_PATH" \
+    --product "$APP_NAME"
+
+BIN_PATH="$SCRATCH_PATH/release/$APP_NAME"
+if [[ ! -f "$BIN_PATH" ]]; then
+    echo "Error: release binary not found at $BIN_PATH" >&2
+    exit 1
+fi
+
+echo "==> Assembling $APP_BUNDLE..."
+rm -rf "$APP_BUNDLE"
+mkdir -p "$APP_BUNDLE/Contents/MacOS"
+mkdir -p "$APP_BUNDLE/Contents/Frameworks"
+mkdir -p "$APP_BUNDLE/Contents/Resources"
+
+cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+cp "$LIBUSB_DYLIB" "$APP_BUNDLE/Contents/Frameworks/libusb-1.0.0.dylib"
+chmod 755 "$APP_BUNDLE/Contents/Frameworks/libusb-1.0.0.dylib"
+
+install_name_tool -change \
+    "$LIBUSB_DYLIB" \
+    "@executable_path/../Frameworks/libusb-1.0.0.dylib" \
+    "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+
+cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>OneWireViewer</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.onewireviewer.macos</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>OneWireViewer</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+
+echo "==> Signing $APP_BUNDLE (ad-hoc)..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+
+echo "==> Verifying bundled dylib linkage..."
+otool -L "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+echo "Done: $APP_BUNDLE"
