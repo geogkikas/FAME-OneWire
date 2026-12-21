@@ -128,6 +128,18 @@ final class OneWireViewModel: ObservableObject {
     @Published var showInitializeMissionSheet: Bool = false
     @Published var showOverwriteMissionAlert: Bool = false
 
+    var isMissionActive: Bool {
+        missionData?.status.isMissionActive == true
+    }
+
+    var canSyncClock: Bool {
+        !isBusy && selectedDS1923Driver != nil && !isMissionActive
+    }
+
+    var canHaltClock: Bool {
+        !isBusy && selectedDS1923Driver != nil && isClockRunning && !isMissionActive
+    }
+
     private var transport: OneWireTransport
     private var pollingTask: Task<Void, Never>?
 

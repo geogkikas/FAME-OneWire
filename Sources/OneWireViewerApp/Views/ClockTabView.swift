@@ -82,14 +82,16 @@ struct ClockTabView: View {
                     Button("Synchronize Clock to PC Time") {
                         Task { await vm.syncClock() }
                     }
+                    .disabled(!vm.canSyncClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Synchronize iButton clock to Mac time")
                     Button("Halt Real-Time Clock") {
                         Task { await vm.haltClock() }
                     }
-                    .disabled(!vm.isClockRunning)
+                    .disabled(!vm.canHaltClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Halt Real-Time Clock to save battery")
                     Spacer()
                 }
                 .padding(.vertical, 12)
-                .disabled(vm.isBusy)
             }
 
             Spacer()
@@ -153,14 +155,16 @@ struct ClockBannerView: View {
                     } label: {
                         Label("Sync Clock", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    .disabled(vm.isBusy)
+                    .disabled(!vm.canSyncClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Synchronize iButton clock to Mac time")
 
                     Button {
                         Task { await vm.haltClock() }
                     } label: {
                         Label("Halt Clock", systemImage: "pause.fill")
                     }
-                    .disabled(vm.isBusy || !vm.isClockRunning)
+                    .disabled(!vm.canHaltClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Halt Real-Time Clock to save battery")
                 }
                 .controlSize(.small)
             }

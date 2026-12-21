@@ -305,6 +305,11 @@ public final class DS1923Driver: Sendable {
 
     public func syncClock(to date: Date = Date()) async throws {
         var page16 = try await readMemoryPage(page: 16)
+        if (page16[0x15] & 0x02) != 0 {
+            throw OneWireError.unsupportedOperation(
+                "Cannot modify the Real-Time Clock while a mission is active. Stop the mission first (DS1923 register pages are write-protected during a mission)."
+            )
+        }
         let cal = Calendar(identifier: .gregorian)
         let c = cal.dateComponents([.second, .minute, .hour, .day, .month, .year], from: date)
         func toBCD(_ v: Int) -> UInt8 { UInt8(((v / 10) << 4) | (v % 10)) }
@@ -321,6 +326,11 @@ public final class DS1923Driver: Sendable {
 
     public func haltClock() async throws {
         var page16 = try await readMemoryPage(page: 16)
+        if (page16[0x15] & 0x02) != 0 {
+            throw OneWireError.unsupportedOperation(
+                "Cannot modify the Real-Time Clock while a mission is active. Stop the mission first (DS1923 register pages are write-protected during a mission)."
+            )
+        }
         page16[0x12] &= ~0x01
         try await writeRegisterPage(page: 16, bytes: page16)
     }

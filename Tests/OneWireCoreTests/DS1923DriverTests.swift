@@ -178,4 +178,40 @@ final class DS1923DriverTests: XCTestCase {
         XCTAssertTrue(after.isRunning)
         XCTAssertLessThan(abs(after.date.timeIntervalSinceNow), 5.0)
     }
+
+    func testSyncAndHaltClockBlockedWhileMissionActive() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let devices = try await sim.searchDevices(alarmingOnly: false)
+        let rom = try XCTUnwrap(devices.first(where: { $0.familyCode == 0x41 }))
+        let driver = DS1923Driver(transport: sim, rom: rom)
+
+        try await driver.startMission(config: DS1923MissionConfig())
+        let activeStatus = try await driver.readStatus()
+        XCTAssertTrue(activeStatus.isMissionActive)
+
+        do {
+            try await driver.syncClock(to: Date())
+            XCTFail("Expected syncClock to throw while mission is active")
+        } catch let error as OneWireError {
+            guard case .unsupportedOperation = error else {
+                return XCTFail("Unexpected OneWireError: \(error)")
+            }
+        }
+
+        do {
+            try await driver.haltClock()
+            XCTFail("Expected haltClock to throw while mission is active")
+        } catch let error as OneWireError {
+            guard case .unsupportedOperation = error else {
+                return XCTFail("Unexpected OneWireError: \(error)")
+            }
+        }
+
+        try await driver.stopMission()
+        try await driver.syncClock(to: Date())
+        try await driver.haltClock()
+        let afterHalt = try await driver.readClockState()
+        XCTAssertFalse(afterHalt.isRunning)
+    }
 }
