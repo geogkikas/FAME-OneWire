@@ -157,4 +157,25 @@ final class DS1923DriverTests: XCTestCase {
         XCTAssertEqual(reading.humidityPercent, cal.correctHumidity(rawRH), accuracy: 0.001)
         XCTAssertGreaterThan(abs(reading.humidityPercent - rawRH), 1.0)
     }
+
+    func testStartMissionAlwaysSyncsClockEvenWhenHaltedAndFlagFalse() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let devices = try await sim.searchDevices(alarmingOnly: false)
+        let rom = try XCTUnwrap(devices.first(where: { $0.familyCode == 0x41 }))
+        let driver = DS1923Driver(transport: sim, rom: rom)
+
+        try await driver.haltClock()
+        sim.memory[0x0205] = 0x20 // Year 2020 (stale)
+        let before = try await driver.readClockState()
+        XCTAssertFalse(before.isRunning)
+
+        var cfg = DS1923MissionConfig()
+        cfg.synchronizeClock = false
+        try await driver.startMission(config: cfg)
+
+        let after = try await driver.readClockState()
+        XCTAssertTrue(after.isRunning)
+        XCTAssertLessThan(abs(after.date.timeIntervalSinceNow), 5.0)
+    }
 }

@@ -15,7 +15,9 @@ struct InitializeNewMissionSheet: View {
             GroupBox("Mission General") {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
-                        Toggle("Synchronize Clock?", isOn: $config.synchronizeClock)
+                        Label("Clock auto-syncs on start", systemImage: "clock.badge.checkmark")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         HStack {
                             Text("Sampling Rate (seconds):")
                             TextField("600", value: $config.sampleRateSeconds, format: .number)
