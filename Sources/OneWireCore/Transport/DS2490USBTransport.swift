@@ -280,11 +280,12 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
 
     public func strongPullup(milliseconds: Int) async throws {
         try await runOnUSBQueue { [self] in
-            // Set SPU duration in 16ms increments (0x00 = infinite until stopped; 1..254 * 16ms)
-            let units = UInt16(max(1, min(254, (milliseconds + 15) / 16)))
-            try self.sendControl(.commSetDuration(spu: true), data: [UInt8(units & 0xFF)])
+            // Enable SPU pulse (MOD_PULSE_EN = 0x0000, ENABLEPULSE_SPUE = 0x0002), then set 16ms duration in wIndex.
+            try self.sendControl(.mode(0x0000, value: 0x0002))
+            let units = UInt8(max(1, min(254, (milliseconds + 15) / 16)))
+            try self.sendControl(.commSetDuration(spu: true, durationUnits: units))
             try self.sendControl(.commPulse(spu: true))
-            _ = try self.waitUntilIdle()
+            _ = try self.waitUntilIdle(maxPolls: max(50, (milliseconds / 2) + 50))
         }
     }
 
@@ -376,7 +377,7 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     private func waitUntilIdle(maxPolls: Int = 50) throws -> DS2490Status {
         for _ in 0..<maxPolls {
             let status = try readStatus()
-            if status.isIdle && status.commCmdBufferCount == 0 {
+            if status.isIdle && status.commCmdBufferCount == 0 && !status.isStrongPullupActive {
                 return status
             }
             usleep(2000)

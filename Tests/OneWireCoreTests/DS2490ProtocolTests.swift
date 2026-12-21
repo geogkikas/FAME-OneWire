@@ -36,6 +36,11 @@ final class DS2490ProtocolTests: XCTestCase {
         XCTAssertEqual(searchAlarm.request, 0x01)
         XCTAssertEqual(searchAlarm.value, 0x44F7)
         XCTAssertEqual(searchAlarm.index, 0x01EC) // maxDevices=1, Alarming Search ROM (0xEC)
+
+        let setDuration = DS2490SetupPacket.commSetDuration(spu: true, durationUnits: 4)
+        XCTAssertEqual(setDuration.request, 0x01)
+        XCTAssertEqual(setDuration.value, 0x0013) // COMM_SET_DURATION (0x0012) | IM (0x0001)
+        XCTAssertEqual(setDuration.index, 0x0004) // 4 * 16ms in wIndex, no data stage
     }
 
     func testStatusRegisterParsing() throws {
