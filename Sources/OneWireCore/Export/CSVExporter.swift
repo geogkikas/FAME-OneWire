@@ -1,10 +1,10 @@
 import Foundation
 
 public enum CSVExporter {
-    private static func windowsDateFormatter() -> DateFormatter {
+    private static func csvDateFormatter() -> DateFormatter {
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "dd/MM/yy h:mm:ss a"
+        df.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return df
     }
 
@@ -27,12 +27,6 @@ public enum CSVExporter {
 
     private static func formatDecimal(_ value: Double, formatter: NumberFormatter) -> String {
         formatter.string(from: NSNumber(value: value)) ?? String(format: "%.3f", value)
-    }
-
-    private static func isoDateFormatter() -> ISO8601DateFormatter {
-        let df = ISO8601DateFormatter()
-        df.formatOptions = [.withInternetDateTime]
-        return df
     }
 
     /// Exact 18-line Windows OneWireViewer Mission Status header block.
@@ -85,12 +79,13 @@ public enum CSVExporter {
         ]
     }
 
-    /// Windows OneWireViewer Temperature CSV export format with explicit calibration provenance lines.
+    /// Temperature CSV export with full Windows Mission Status header, unambiguous timestamps, and provenance lines.
     public static func exportTemperatureCSV(data: DS1923MissionData, unit: TemperatureUnit) -> String {
-        let df = windowsDateFormatter()
+        let df = csvDateFormatter()
         let numFmt = windowsNumberFormatter()
         var lines = windowsStatusHeaderLines(data: data, unit: unit)
         lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
         lines.append("Factory Temperature Calibration:  true")
         lines.append("")
         lines.append("Date/Time,Unit,Value")
@@ -102,7 +97,7 @@ public enum CSVExporter {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Windows OneWireViewer Humidity CSV export format with explicit calibration provenance lines.
+    /// Humidity CSV export with full Windows Mission Status header, unambiguous timestamps, and provenance lines.
     public static func exportHumidityCSV(
         data: DS1923MissionData,
         factoryCalibrated: Bool = true,
@@ -110,7 +105,7 @@ public enum CSVExporter {
         saturationDriftCompensated: Bool = false,
         limitSaturationDrift: Bool
     ) -> String {
-        let df = windowsDateFormatter()
+        let df = csvDateFormatter()
         let numFmt = windowsNumberFormatter()
         let rhValues = data.humidityValues(
             factoryCalibrated: factoryCalibrated,
@@ -120,6 +115,7 @@ public enum CSVExporter {
         )
         var lines = windowsStatusHeaderLines(data: data, unit: .celsius)
         lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
         lines.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
         lines.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
         lines.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
@@ -133,7 +129,7 @@ public enum CSVExporter {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Optional combined ISO-8601 CSV with calibration & compensation metadata header.
+    /// Combined Temperature & Humidity CSV using the same unified header, timestamps, and decimal format as separate exports.
     public static func exportCombinedCSV(
         data: DS1923MissionData,
         unit: TemperatureUnit,
@@ -142,25 +138,32 @@ public enum CSVExporter {
         saturationDriftCompensated: Bool = false,
         limitSaturationDrift: Bool
     ) -> String {
-        let iso = isoDateFormatter()
+        let df = csvDateFormatter()
+        let numFmt = windowsNumberFormatter()
         let rhValues = data.humidityValues(
             factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
             saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         )
-        var lines: [String] = windowsStatusHeaderLines(data: data, unit: unit).map { "# \($0)" }
-        lines.append("# Exported By:  OneWireViewer-macOS")
-        lines.append("# Factory Temperature Calibration:  true")
-        lines.append("# Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
-        lines.append("# Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
-        lines.append("# Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
-        lines.append("# Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
-        lines.append("Timestamp (ISO-8601),Temperature (\(unit.label)),Humidity (%RH)")
+        var lines = windowsStatusHeaderLines(data: data, unit: unit)
+        lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
+        lines.append("Factory Temperature Calibration:  true")
+        lines.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
+        lines.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
+        lines.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
+        lines.append("Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
+        lines.append("")
+        lines.append("Date/Time,Temperature (\(unit.rawValue)),Humidity (%RH)")
         for (idx, sample) in data.samples.enumerated() {
-            let tStr = sample.calibratedTemperatureC.map { String(format: "%.3f", unit.convert(fromCelsius: $0)) } ?? ""
-            let rhStr = rhValues[idx].map { String(format: "%.3f", $0) } ?? ""
-            lines.append("\(iso.string(from: sample.timestamp)),\(tStr),\(rhStr)")
+            let tStr = sample.calibratedTemperatureC.map {
+                formatDecimal(unit.convert(fromCelsius: $0), formatter: numFmt)
+            } ?? ""
+            let rhStr = rhValues[idx].map {
+                formatDecimal($0, formatter: numFmt)
+            } ?? ""
+            lines.append("\(df.string(from: sample.timestamp)),\(tStr),\(rhStr)")
         }
         return lines.joined(separator: "\n") + "\n"
     }

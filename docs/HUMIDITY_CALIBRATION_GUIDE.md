@@ -26,7 +26,18 @@ $$H_{T\text{corr}} = \frac{H_{\text{corr}}}{1.0546 - 0.00216 \cdot T}$$
 3. Διόρθωση saturation drift (`DS1923.pdf`, σελ. 51 και 52): Πάνω στη χρονοσειρά $H_{T\text{corr}}$, εφάρμοσε τον αλγόριθμο saturation drift χρησιμοποιώντας το `Sample Rate` από το header (π.χ. `600 second(s)`) για τα διαστήματα όπου η υγρασία ξεπερνά το `70 %RH`.
 4. Περιορισμός ορίων (clamp): Στο τέλος, περιόρισε τις έγκυρες τιμές στο διάστημα `[0%, 100%]`.
 
-## 5. Πού θα επιβεβαιώσεις ακριβώς τους τύπους όταν γράψεις τον κώδικα
+## 5. Ημερομηνίες και ώρες (`Date/Time`)
+
+Στα 206 παλιά Windows CSV του καλοκαιριού 2026 η στήλη `Date/Time` έχει 3 διαφορετικά formats ανάλογα με τις ρυθμίσεις του υπολογιστή που έκανε το export:
+- `dd/MM/yy` με 2-ψήφιο έτος (π.χ. `20/05/26 6:34:01 AM`), όπου το `02/06/26` μπερδεύεται εύκολα με έτος 2002 ή Φεβρουάριο.
+- Αμερικάνικο `M/d/yy` με ανάποδα μήνα και ημέρα (16 αρχεία, π.χ. `7/13/26 10:26:01 PM`).
+- `d/M/yyyy` με ελληνικά `πμ` και `μμ` σε κωδικοποίηση Windows-1253 (72 αρχεία), τα οποία χαλάνε αν διαβαστούν ως UTF-8.
+
+Για τα παλιά Windows CSV, αγνόησε τη στήλη `Date/Time` και υπολόγισε το timestamp κάθε γραμμής `i` (ξεκινώντας από `0`) ως `First Sample Timestamp + i * Sample Rate`. Το `First Sample Timestamp` στο header είναι πάντα αγγλικό ASCII με 4-ψήφιο έτος και 24ωρη ώρα (π.χ. `Wed Jun 03 18:01:01 EEST 2026`), και το πλήθος των γραμμών πρέπει να συμφωνεί με το `Mission Sample Count`.
+
+Όλα τα νέα macOS CSV (`TEMP`, `HUM` και `Combined`) έχουν ενιαία δομή (`Key:  Value`, κενή γραμμή, γραμμή στηλών που ξεκινάει με `Date/Time,`), καθαρό UTF-8, 24ωρη ώρα και format `yyyy-MM-dd HH:mm:ss`, το οποίο αναγράφεται και στη γραμμή `Date/Time Format:` του header.
+
+## 6. Πού θα επιβεβαιώσεις ακριβώς τους τύπους όταν γράψεις τον κώδικα
 
 - Κώδικας υλοποίησης: `Sources/OneWireCore/Math/DS1923Calibration.swift` (`correctHumidity`, `temperatureCompensateHumidity`, `applySaturationDriftAndClamp`).
 - Αριθμητικά παραδείγματα επαλήθευσης (golden test vectors από το datasheet): `Tests/OneWireCoreTests/DS1923CalibrationTests.swift` (`testHumiditySoftwareCorrectionDatasheetExamplePage50`, `testTemperatureCompensationDatasheetVectorPage51`, `testSaturationDriftCompensationDatasheetExamplePage52`, `testClamp0To100Toggle`).
