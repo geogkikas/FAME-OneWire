@@ -103,6 +103,7 @@ final class OneWireViewModel: ObservableObject {
     @Published var liveTempHistory: [MissionChartPoint] = []
     @Published var liveHumidityHistory: [MissionChartPoint] = []
     @Published var deviceClock: Date?
+    @Published var isClockRunning: Bool = true
     @Published var passwordConfig: DS1923PasswordConfig = .default
     @Published var passwordStatus: DS1923PasswordStatus?
     @Published var memoryPages: [(page: Int, bytes: [UInt8])] = []
@@ -230,6 +231,7 @@ final class OneWireViewModel: ObservableObject {
                 liveTempHistory = []
                 liveHumidityHistory = []
                 deviceClock = nil
+                isClockRunning = true
                 passwordStatus = nil
                 memoryPages = []
             }
@@ -334,7 +336,9 @@ final class OneWireViewModel: ObservableObject {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         await withBusy {
             do {
-                deviceClock = try await driver.readClock()
+                let state = try await driver.readClockState()
+                deviceClock = state.date
+                isClockRunning = state.isRunning
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -346,7 +350,9 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.syncClock(to: Date())
-                deviceClock = try await driver.readClock()
+                let state = try await driver.readClockState()
+                deviceClock = state.date
+                isClockRunning = state.isRunning
                 statusBanner = "Real-Time Clock synchronized with Mac system time."
                 errorMessage = nil
             } catch {
@@ -360,6 +366,7 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.haltClock()
+                isClockRunning = false
                 statusBanner = "Real-Time Clock halted (low-power battery preservation mode)."
                 await refreshMissionResults(driver: driver)
             } catch {
