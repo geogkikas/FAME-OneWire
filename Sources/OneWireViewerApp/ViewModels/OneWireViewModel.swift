@@ -326,9 +326,10 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.startMission(config: config)
-                statusBanner = "Mission started."
+                statusBanner = "Mission started & clock synchronized."
                 errorMessage = nil
                 await refreshMissionResults(driver: driver)
+                await refreshClock(driver: driver)
             } catch {
                 errorMessage = error.localizedDescription
             }

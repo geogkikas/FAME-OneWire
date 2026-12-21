@@ -112,7 +112,9 @@ struct DownloadAndRestartSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
 
-                    Toggle("Synchronize Clock to Mac Time", isOn: $newConfig.synchronizeClock)
+                    Label("Clock is automatically synced to Mac time on start", systemImage: "clock.badge.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(8)
             }

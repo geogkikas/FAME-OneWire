@@ -138,7 +138,6 @@ struct InitializeNewMissionSheet: View {
                     Divider()
 
                     HStack(spacing: 18) {
-                        Toggle("Sync Clock", isOn: $config.synchronizeClock)
                         Toggle("Memory Rollover", isOn: $config.enableRollover)
                         Toggle("1-Second Test", isOn: $config.useOneSecondTest)
                         Spacer()
@@ -146,6 +145,10 @@ struct InitializeNewMissionSheet: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .font(.subheadline)
+
+                    Label("Clock is automatically synced to Mac time on start", systemImage: "clock.badge.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 

@@ -399,9 +399,7 @@ public final class DS1923Driver: Sendable {
         try await stopMission()
         try await clearMemory()
 
-        if config.synchronizeClock {
-            try await syncClock(to: Date())
-        }
+        try await syncClock(to: Date())
 
         var page16 = try await readMemoryPage(page: 16)
         let useSeconds = (effectiveRateSeconds % 60 != 0) || (effectiveRateSeconds < 60)
