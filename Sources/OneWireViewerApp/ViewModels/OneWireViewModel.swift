@@ -18,14 +18,6 @@ final class OneWireViewModel: ObservableObject {
         var id: String { rawValue }
     }
 
-    enum MissionSubTab: String, CaseIterable, Identifiable {
-        case combinedLog = "Combined"
-        case temperatureLog = "Temperature"
-        case humidityLog = "Humidity"
-        case status = "Status"
-        var id: String { rawValue }
-    }
-
     enum MemoryBank: String, CaseIterable, Identifiable {
         case scratchpad = "Scratchpad with CRC and Password"
         case userData = "User Data Memory"
@@ -100,7 +92,6 @@ final class OneWireViewModel: ObservableObject {
     }
     @Published var adapterStatusText: String = "DS9490 USB1 (Disconnected)"
     @Published var selectedMainTab: MainTab = .description
-    @Published var selectedMissionSubTab: MissionSubTab = .combinedLog
 
     @Published var studyPresets: [DS1923StudyPreset] = OneWireViewModel.loadPresets() {
         didSet { savePresets() }

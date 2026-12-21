@@ -51,31 +51,24 @@ struct MissionTabView: View {
                 }
             }
 
-            Picker("Mission View", selection: $vm.selectedMissionSubTab) {
-                ForEach(OneWireViewModel.MissionSubTab.allCases) { sub in
-                    Text(sub.rawValue).tag(sub)
-                }
-            }
-            .pickerStyle(.segmented)
+            HStack(alignment: .top, spacing: 12) {
+                combinedChartView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(.separator.opacity(0.6), lineWidth: 0.5)
+                    )
 
-            Group {
-                switch vm.selectedMissionSubTab {
-                case .combinedLog:
-                    combinedChartView
-                case .temperatureLog:
-                    temperatureChartView
-                case .humidityLog:
-                    humidityChartView
-                case .status:
-                    missionStatusView
-                }
+                missionStatusView
+                    .frame(width: 315)
+                    .frame(maxHeight: .infinity)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(.separator.opacity(0.6), lineWidth: 0.5)
+                    )
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.background, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(.separator.opacity(0.6), lineWidth: 0.5)
-            )
         }
         .padding(12)
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
@@ -296,32 +289,6 @@ struct MissionTabView: View {
         )
     }
 
-    @ViewBuilder
-    private var temperatureChartView: some View {
-        MissionChartView(
-            title: "Temperature Data Log (\(vm.temperatureUnit.label))",
-            yAxisLabel: "Temperature (\(vm.temperatureUnit.label))",
-            unitSuffix: vm.temperatureUnit.label,
-            points: temperaturePoints,
-            lineColor: .red,
-            onExportCSV: { vm.exportCSV(.temperature) },
-            onExportCombinedCSV: { vm.exportCSV(.combined) }
-        )
-    }
-
-    @ViewBuilder
-    private var humidityChartView: some View {
-        MissionChartView(
-            title: "Humidity Data Log (%RH)",
-            yAxisLabel: "Humidity (%RH)",
-            unitSuffix: "%RH",
-            points: humidityPoints,
-            lineColor: .blue,
-            onExportCSV: { vm.exportCSV(.humidity) },
-            onExportCombinedCSV: { vm.exportCSV(.combined) }
-        )
-    }
-
     private var temperaturePoints: [MissionChartPoint] {
         (vm.missionData?.samples ?? []).compactMap { sample in
             guard let tC = sample.calibratedTemperatureC else { return nil }
@@ -350,50 +317,77 @@ struct MissionTabView: View {
     @ViewBuilder
     private var missionStatusView: some View {
         if let status = vm.missionData?.status {
-            ScrollView {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
-                    statusRow("Mission in Progress?", status.isMissionActive ? "true" : "false")
-                    statusRow("SUTA Mission?", status.sutaEnabled ? "true" : "false")
-                    statusRow("Waiting for Temperature Alarm?", status.isWaitingForTemperatureAlarm ? "true" : "false")
-                    statusRow("Sample Rate:", "Every \(status.sampleRateSeconds) second(s)")
-                    statusRow("Mission Start Time:", status.missionStartDate.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
-                    statusRow("Mission Sample Count:", "\(status.sampleCount)")
-                    statusRow(
-                        "Roll Over Enabled?",
-                        status.rolloverEnabled
-                            ? (status.rolloverOccurred ? "true (rollover occurred)" : "true (no rollover occurred)")
-                            : "false (no rollover occurred)"
-                    )
-                    statusRow("First Sample Timestamp:", status.firstSampleTimestamp.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
-                    statusRow("Total Mission Samples:", "\(status.sampleCount)")
-                    statusRow("Total Device Samples:", "\(status.totalDeviceSamples)")
-                    statusRow(
-                        "Temperature Logging:",
-                        status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 C" : "0.5 C") : "disabled"
-                    )
-                    statusRow(
-                        "Temperature High Alarm:",
-                        status.tempAlarmHigh.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
-                    )
-                    statusRow(
-                        "Temperature Low Alarm:",
-                        status.tempAlarmLow.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
-                    )
-                    statusRow(
-                        "Data Logging:",
-                        status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "disabled"
-                    )
-                    statusRow(
-                        "Data High Alarm:",
-                        status.humidityAlarmHigh.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
-                    )
-                    statusRow(
-                        "Data Low Alarm:",
-                        status.humidityAlarmLow.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
-                    )
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Label("Mission Status", systemImage: "info.circle")
+                        .font(.headline)
+                    Spacer()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+
+                Divider()
+
+                ScrollView {
+                    VStack(spacing: 0) {
+                        statusRow("Mission in Progress?", status.isMissionActive ? "true" : "false")
+                        Divider()
+                        statusRow("SUTA Mission?", status.sutaEnabled ? "true" : "false")
+                        Divider()
+                        statusRow("Waiting for Temp Alarm?", status.isWaitingForTemperatureAlarm ? "true" : "false")
+                        Divider()
+                        statusRow("Sample Rate", "Every \(status.sampleRateSeconds)s")
+                        Divider()
+                        statusRow("Mission Start Time", status.missionStartDate.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
+                        Divider()
+                        statusRow("Mission Sample Count", "\(status.sampleCount)")
+                        Divider()
+                        statusRow(
+                            "Roll Over Enabled?",
+                            status.rolloverEnabled
+                                ? (status.rolloverOccurred ? "true (occurred)" : "true (none)")
+                                : "false (none)"
+                        )
+                        Divider()
+                        statusRow("First Sample", status.firstSampleTimestamp.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
+                        Divider()
+                        statusRow("Total Mission Samples", "\(status.sampleCount)")
+                        Divider()
+                        statusRow("Total Device Samples", "\(status.totalDeviceSamples)")
+                        Divider()
+                        statusRow(
+                            "Temperature Logging",
+                            status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 C" : "0.5 C") : "disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "Temp High Alarm",
+                            status.tempAlarmHigh.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "Temp Low Alarm",
+                            status.tempAlarmLow.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "Humidity Logging",
+                            status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "Humidity High Alarm",
+                            status.humidityAlarmHigh.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "Humidity Low Alarm",
+                            status.humidityAlarmLow.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
+                        )
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                }
             }
         } else {
             ContentUnavailableView("No Mission Status", systemImage: "info.circle", description: Text("Click Refresh to read the DS1923."))
@@ -401,13 +395,16 @@ struct MissionTabView: View {
     }
 
     private func statusRow(_ label: String, _ value: String) -> some View {
-        GridRow {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 240, alignment: .trailing)
+            Spacer(minLength: 8)
             Text(value)
-                .font(.system(.body, design: .monospaced))
+                .font(.caption.monospaced())
+                .multilineTextAlignment(.trailing)
         }
+        .padding(.vertical, 5)
     }
 
     private func batteryIcon(_ tier: DS1923BatteryEstimate.HealthTier) -> String {
