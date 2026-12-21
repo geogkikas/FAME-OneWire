@@ -34,7 +34,7 @@ struct MainWindowView: View {
                 VStack(spacing: 0) {
                     if let rom = vm.selectedROM {
                         Picker("Device Tab", selection: $vm.selectedMainTab) {
-                            ForEach(availableTabs(for: rom)) { tab in
+                            ForEach(vm.availableTabs(for: rom)) { tab in
                                 Text(tab.rawValue).tag(tab)
                             }
                         }
@@ -87,6 +87,17 @@ struct MainWindowView: View {
         }
         .frame(minWidth: 1020, minHeight: 650)
         .navigationTitle(windowTitle)
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Picker("Interface Mode", selection: $vm.isMinimalMode) {
+                    Text("Classic").tag(false)
+                    Text("Minimal").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+                .help("Classic: all 8 Windows tabs. Minimal: Mission, Clock, and Real-Time only.")
+            }
+        }
     }
 
     private var windowTitle: String {
@@ -94,12 +105,5 @@ struct MainWindowView: View {
             return "OneWireViewer - \(rom.hexString) \(rom.partName)"
         }
         return "OneWireViewer - \(vm.adapterStatusText)"
-    }
-
-    private func availableTabs(for rom: ROMAddress) -> [OneWireViewModel.MainTab] {
-        if rom.familyCode == 0x41 {
-            return OneWireViewModel.MainTab.allCases
-        }
-        return [.description]
     }
 }

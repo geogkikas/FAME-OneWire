@@ -66,8 +66,16 @@ final class OneWireViewModel: ObservableObject {
         }
     }
 
+    private static let minimalModeKey = "OneWireViewer.isMinimalMode"
+
     @Published var isSimulatorMode: Bool = false {
         didSet { Task { await reconnectTransport() } }
+    }
+    @Published var isMinimalMode: Bool = UserDefaults.standard.bool(forKey: OneWireViewModel.minimalModeKey) {
+        didSet {
+            UserDefaults.standard.set(isMinimalMode, forKey: Self.minimalModeKey)
+            ensureValidSelectedTab()
+        }
     }
     @Published var searchMode: SearchMode = .normal {
         didSet { Task { await pollDevices() } }
@@ -80,6 +88,7 @@ final class OneWireViewModel: ObservableObject {
     @Published var selectedROM: ROMAddress? {
         didSet {
             if selectedROM != oldValue {
+                ensureValidSelectedTab()
                 Task { await loadSelectedDeviceData() }
             }
         }
@@ -119,10 +128,34 @@ final class OneWireViewModel: ObservableObject {
 
     init() {
         self.transport = DS2490USBTransport()
+        if isMinimalMode {
+            self.selectedMainTab = .mission
+        }
         Task {
             await reconnectTransport()
         }
         restartPollingTimer()
+    }
+
+    func availableTabs(for rom: ROMAddress) -> [MainTab] {
+        if rom.familyCode == 0x41 {
+            if isMinimalMode {
+                return [.mission, .clock, .realTimeTemperature, .realTimeHumidity]
+            }
+            return MainTab.allCases
+        }
+        return [.description]
+    }
+
+    func ensureValidSelectedTab() {
+        if let rom = selectedROM {
+            let valid = availableTabs(for: rom)
+            if !valid.contains(selectedMainTab) {
+                selectedMainTab = valid.first ?? .mission
+            }
+        } else if isMinimalMode {
+            selectedMainTab = .mission
+        }
     }
 
     var selectedDS1923Driver: DS1923Driver? {
