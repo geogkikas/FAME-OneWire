@@ -11,15 +11,15 @@ struct ClockTabView: View {
         return df
     }()
 
-    private func currentTimeText() -> String {
-        guard let clock = vm.deviceClock else { return "—" }
+    private func currentTimeText(now: Date) -> String {
+        guard let clock = vm.displayedDeviceClock(at: now) else { return "—" }
         let formatted = Self.windowsClockFormatter.string(from: clock)
         return vm.isClockRunning ? formatted : "\(formatted) (Halted)"
     }
 
     private func differenceText(now: Date) -> String {
         guard vm.isClockRunning else { return "Clock Halted" }
-        guard let clock = vm.deviceClock else { return "—" }
+        guard let clock = vm.displayedDeviceClock(at: now) else { return "—" }
         let diffSeconds = Int(round(now.timeIntervalSince(clock)))
         return "\(abs(diffSeconds)) seconds\(diffSeconds < 0 ? " ahead" : "")"
     }
@@ -51,7 +51,7 @@ struct ClockTabView: View {
                             Text("Current Time")
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(currentTimeText())
+                            Text(currentTimeText(now: context.date))
                                 .font(.system(.body, design: .monospaced))
                                 .foregroundStyle(vm.isClockRunning ? Color.primary : Color.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,11 +96,12 @@ struct ClockTabView: View {
         }
         .padding()
         .task(id: vm.selectedROM) {
+            await vm.refreshClock(silent: true)
             while !Task.isCancelled {
-                if !vm.isBusy {
-                    await vm.refreshClock()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if vm.isClockRunning {
+                    await vm.refreshClock(silent: true)
                 }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
     }
@@ -118,7 +119,7 @@ struct ClockBannerView: View {
 
     private func driftText(now: Date) -> String {
         guard vm.isClockRunning else { return "Clock Halted" }
-        guard let clock = vm.deviceClock else { return "—" }
+        guard let clock = vm.displayedDeviceClock(at: now) else { return "—" }
         let diff = Int(round(now.timeIntervalSince(clock)))
         return "Drift: \(diff >= 0 ? "+" : "")\(diff)s"
     }
@@ -136,7 +137,7 @@ struct ClockBannerView: View {
 
                 Divider().frame(height: 16)
 
-                Text(vm.deviceClock.map { Self.clockFormatter.string(from: $0) } ?? "—")
+                Text(vm.displayedDeviceClock(at: context.date).map { Self.clockFormatter.string(from: $0) } ?? "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(vm.isClockRunning ? Color.primary : Color.secondary)
 
@@ -172,13 +173,13 @@ struct ClockBannerView: View {
             )
         }
         .task(id: vm.selectedROM) {
-            if !vm.isBusy {
-                await vm.refreshClock()
+            if vm.deviceClock == nil {
+                await vm.refreshClock(silent: true)
             }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if !vm.isBusy && vm.isClockRunning {
-                    await vm.refreshClock()
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                if vm.isClockRunning {
+                    await vm.refreshClock(silent: true)
                 }
             }
         }

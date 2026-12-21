@@ -63,7 +63,7 @@ struct MissionTabView: View {
                 .padding(.vertical, 4)
             }
 
-            if vm.isBusy {
+            if vm.isDownloadingMission {
                 ProgressView(value: vm.downloadProgress) {
                     Text("Reading DS1923 mission data (CRC-16 verified)...")
                         .font(.caption)
