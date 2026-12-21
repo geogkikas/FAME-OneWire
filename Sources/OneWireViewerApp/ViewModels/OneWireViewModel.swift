@@ -309,9 +309,12 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.stopMission()
-                statusBanner = "Mission disabled."
+                // Battery protection: an idle iButton should not keep its RTC oscillator running.
+                try await driver.haltClock()
+                statusBanner = "Mission stopped and clock halted to preserve battery."
                 errorMessage = nil
                 await refreshMissionResults(driver: driver)
+                await refreshClock(driver: driver)
             } catch {
                 errorMessage = error.localizedDescription
             }
