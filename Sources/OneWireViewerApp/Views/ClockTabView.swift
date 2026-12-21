@@ -17,8 +17,10 @@ struct ClockTabView: View {
                     GridRow {
                         Text("Mac System Time:")
                             .foregroundStyle(.secondary)
-                        Text(Date().formatted(date: .abbreviated, time: .standard))
-                            .font(.system(.body, design: .monospaced))
+                        TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                            Text(context.date.formatted(date: .abbreviated, time: .standard))
+                                .font(.system(.body, design: .monospaced))
+                        }
                     }
                     GridRow {
                         Text("Oscillator (EOSC):")
@@ -53,5 +55,13 @@ struct ClockTabView: View {
             Spacer()
         }
         .padding()
+        .task(id: vm.selectedROM) {
+            while !Task.isCancelled {
+                if !vm.isBusy {
+                    await vm.refreshClock()
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
     }
 }
