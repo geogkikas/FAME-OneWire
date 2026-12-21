@@ -69,7 +69,7 @@ Let `Offset = 41.0`:
 With $K = 0.0307$, $\alpha = 0.0035$, $\beta = 0.000043$, $\delta = 0.000002$, $\gamma = 0.00001$ ($T > 15^\circ\text{C}$) or $-0.00005$ ($T \le 15^\circ\text{C}$), and $\Delta T = T - 25$:
 $$H_{T\text{corr}} = \frac{H_{\text{corr}} \cdot K + \alpha \cdot \Delta T - \beta \cdot \Delta T^2}{K + \gamma \cdot \Delta T - \delta \cdot \Delta T^2}$$
 
-### Saturation Drift Compensation
-For continuous exposure $\ge 70\%\text{RH}$ over hour index $k$:
-$$\text{Drift}_k = \frac{0.0156 \cdot \text{ARH}_k \cdot 2.54 - 0.3502 \cdot k}{1 + \frac{T_k - 25}{100}}$$
-(with optional clamping to `100.0 %RH` when *Limit Saturation Drift to 100%RH* is enabled).
+### Saturation Drift Compensation (DS1923.pdf pp. 51–52)
+For continuous exposure $\ge 70\%\text{RH}$ over $N$ hours ($k = 1 \dots N$):
+$$H_{S\text{corr}} = H_{T\text{corr}} - \sum_{k=1}^{N} \frac{0.0156 \cdot \text{ARH}_k \cdot 2.54^{-0.3502 \cdot k}}{1 + \frac{T_k - 25}{100}}$$
+(with optional clamping to `0%–100%` when *Limit %RH to 0% and 100%* is enabled).
