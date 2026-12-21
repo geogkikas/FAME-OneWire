@@ -82,14 +82,16 @@ struct ClockTabView: View {
                     Button("Synchronize Clock to PC Time") {
                         Task { await vm.syncClock() }
                     }
+                    .disabled(!vm.canSyncClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Synchronize iButton clock to Mac time")
                     Button("Halt Real-Time Clock") {
                         Task { await vm.haltClock() }
                     }
-                    .disabled(!vm.isClockRunning)
+                    .disabled(!vm.canHaltClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Halt Real-Time Clock to save battery")
                     Spacer()
                 }
                 .padding(.vertical, 12)
-                .disabled(vm.isBusy)
             }
 
             Spacer()
@@ -154,8 +156,8 @@ struct ClockControlPill: View {
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.borderless)
-                .disabled(vm.isBusy)
-                .help("Synchronize iButton clock to Mac time")
+                .disabled(!vm.canSyncClock)
+                .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Synchronize iButton clock to Mac time")
 
                 if vm.isClockRunning {
                     Button {
@@ -165,8 +167,8 @@ struct ClockControlPill: View {
                             .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.borderless)
-                    .disabled(vm.isBusy)
-                    .help("Halt Real-Time Clock to save battery")
+                    .disabled(!vm.canHaltClock)
+                    .help(vm.isMissionActive ? "Stop the active mission first — DS1923 clock registers are write-protected during a mission." : "Halt Real-Time Clock to save battery")
                 }
             }
             .padding(.horizontal, 10)

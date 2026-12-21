@@ -179,6 +179,14 @@ final class OneWireViewModel: ObservableObject {
         !isBusy && hasMissionSamples
     }
 
+    var canSyncClock: Bool {
+        !isBusy && selectedDS1923Driver != nil && !isMissionActive
+    }
+
+    var canHaltClock: Bool {
+        !isBusy && selectedDS1923Driver != nil && isClockRunning && !isMissionActive
+    }
+
     private var transport: OneWireTransport
     private var pollingTask: Task<Void, Never>?
 
