@@ -119,6 +119,8 @@ struct MissionTabView: View {
                 Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
             }
             .buttonStyle(.borderedProminent)
+            .disabled(!vm.canDownloadAndRestart)
+            .help(vm.canDownloadAndRestart ? "Download CSVs, verify on disk, sync clock, and start next mission" : "No mission data on device — use New Mission instead")
             .fixedSize()
 
             Button {
@@ -126,6 +128,7 @@ struct MissionTabView: View {
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
+            .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
             .fixedSize()
 
             Button {
@@ -133,6 +136,8 @@ struct MissionTabView: View {
             } label: {
                 Label("New Mission…", systemImage: "play.circle")
             }
+            .disabled(!vm.canStartNewMission)
+            .help(vm.canStartNewMission ? "Configure and start a new mission" : "Stop the active mission first, or use Download & Restart")
             .fixedSize()
 
             Button(role: .destructive) {
@@ -140,7 +145,8 @@ struct MissionTabView: View {
             } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
-            .disabled(vm.missionData?.status.isMissionActive != true)
+            .disabled(!vm.canStopMission)
+            .help(vm.canStopMission ? "Stop the currently active mission" : "No active mission to stop")
             .fixedSize()
 
             Button {
@@ -171,10 +177,9 @@ struct MissionTabView: View {
                 Label("Export", systemImage: "square.and.arrow.up")
             }
             .fixedSize()
-            .disabled(vm.missionData == nil)
+            .disabled(!vm.canExportMission)
         }
         .controlSize(.regular)
-        .disabled(vm.isBusy)
     }
 
     private func kpiSummaryRow(summary: DS1923MissionSummary, status: DS1923Status) -> some View {

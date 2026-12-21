@@ -152,6 +152,30 @@ final class OneWireViewModel: ObservableObject {
         return DS1923BatteryEstimate(status: status)
     }
 
+    var hasMissionSamples: Bool {
+        (missionData?.samples.isEmpty == false) || ((missionData?.status.sampleCount ?? 0) > 0)
+    }
+
+    var isMissionActive: Bool {
+        missionData?.status.isMissionActive == true
+    }
+
+    var canStartNewMission: Bool {
+        !isBusy && selectedDS1923Driver != nil && !isMissionActive
+    }
+
+    var canStopMission: Bool {
+        !isBusy && selectedDS1923Driver != nil && isMissionActive
+    }
+
+    var canDownloadAndRestart: Bool {
+        !isBusy && selectedDS1923Driver != nil && (isMissionActive || hasMissionSamples)
+    }
+
+    var canExportMission: Bool {
+        !isBusy && hasMissionSamples
+    }
+
     private var transport: OneWireTransport
     private var pollingTask: Task<Void, Never>?
 
