@@ -14,17 +14,10 @@ struct DeviceListSidebar: View {
             Divider()
 
             List(vm.devices, selection: $vm.selectedROM) { rom in
-                HStack(spacing: 8) {
-                    Image(systemName: rom.familyCode == 0x41 ? "thermometer.medium" : "cable.connector")
-                        .foregroundStyle(rom.familyCode == 0x41 ? .blue : .secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(rom.hexString)
-                            .font(.system(.caption, design: .monospaced))
-                            .fontWeight(.medium)
-                        Text(rom.partName)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 6) {
+                    Text("\(rom.hexString)  \(rom.partName)")
+                        .font(.system(.caption, design: .monospaced))
+                        .lineLimit(1)
                 }
                 .tag(rom)
             }
@@ -38,7 +31,7 @@ struct DeviceListSidebar: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(vm.adapterStatusText)
+                    Text(vm.isSimulatorMode ? "(Simulator)" : "(DS9490) USB1")
                         .font(.caption)
                         .foregroundStyle(vm.isSimulatorMode ? .orange : .secondary)
                         .lineLimit(1)
@@ -67,6 +60,6 @@ struct DeviceListSidebar: View {
             }
             .padding(10)
         }
-        .frame(minWidth: 230, idealWidth: 260, maxWidth: 310)
+        .frame(minWidth: 235, idealWidth: 255, maxWidth: 300)
     }
 }

@@ -8,9 +8,12 @@ import UniformTypeIdentifiers
 final class OneWireViewModel: ObservableObject {
     enum MainTab: String, CaseIterable, Identifiable {
         case description = "Description"
-        case realTime = "Real-Time Temp/Humidity"
+        case realTimeTemperature = "Real-Time Temperature"
+        case realTimeHumidity = "Real-Time Humidity"
         case clock = "Clock"
         case memory = "Memory"
+        case file = "File"
+        case password = "Password"
         case mission = "Mission"
         var id: String { rawValue }
     }
@@ -22,17 +25,43 @@ final class OneWireViewModel: ObservableObject {
         var id: String { rawValue }
     }
 
-    enum MemoryRegion: String, CaseIterable, Identifiable {
-        case sram = "General Purpose SRAM (Pages 0–15)"
-        case registers = "RTC & Mission Registers (Pages 16–17)"
-        case calibration = "Calibration Memory (Pages 18–19)"
+    enum MemoryBank: String, CaseIterable, Identifiable {
+        case scratchpad = "Scratchpad with CRC and Password"
+        case userData = "User Data Memory"
+        case registerControl = "Register control"
+        case dataLog = "Data log"
         var id: String { rawValue }
 
-        var pageRange: ClosedRange<Int> {
+        var startAddressHex: String {
             switch self {
-            case .sram: return 0...15
-            case .registers: return 16...17
-            case .calibration: return 18...19
+            case .scratchpad: return "N/A"
+            case .userData: return "0x0000"
+            case .registerControl: return "0x0200"
+            case .dataLog: return "0x1000"
+            }
+        }
+
+        var sizeBytes: Int {
+            switch self {
+            case .scratchpad: return 32
+            case .userData: return 512
+            case .registerControl: return 128
+            case .dataLog: return 8192
+            }
+        }
+
+        var isGeneralPurpose: Bool { self == .userData }
+        var isNonVolatile: Bool { self != .scratchpad }
+        var isReadOnly: Bool { self == .dataLog }
+        var isReadWrite: Bool { self == .userData || self == .registerControl || self == .scratchpad }
+        var isWriteOnce: Bool { false }
+
+        var pageRange: ClosedRange<Int>? {
+            switch self {
+            case .scratchpad: return nil
+            case .userData: return 0...15
+            case .registerControl: return 16...19
+            case .dataLog: return 128...143 // First 16 pages (512B preview) for snappy Memory tab display
             }
         }
     }
@@ -62,11 +91,13 @@ final class OneWireViewModel: ObservableObject {
     // Device state
     @Published var missionData: DS1923MissionData?
     @Published var realTimeReading: DS1923RealTimeReading?
+    @Published var liveTempHistory: [MissionChartPoint] = []
+    @Published var liveHumidityHistory: [MissionChartPoint] = []
     @Published var deviceClock: Date?
     @Published var passwordConfig: DS1923PasswordConfig = .default
     @Published var passwordStatus: DS1923PasswordStatus?
     @Published var memoryPages: [(page: Int, bytes: [UInt8])] = []
-    @Published var selectedMemoryRegion: MemoryRegion = .registers
+    @Published var selectedMemoryBank: MemoryBank = .registerControl
 
     // Mission view controls (matching Windows Section C)
     @Published var temperatureUnit: TemperatureUnit = .celsius
@@ -150,14 +181,18 @@ final class OneWireViewModel: ObservableObject {
             if selectedDS1923Driver == nil {
                 missionData = nil
                 realTimeReading = nil
+                liveTempHistory = []
+                liveHumidityHistory = []
                 deviceClock = nil
+                passwordStatus = nil
                 memoryPages = []
             }
             return
         }
         await refreshMissionResults(driver: driver)
         await refreshClock(driver: driver)
-        await loadMemoryRegion(driver: driver)
+        await refreshPasswordStatus(driver: driver)
+        await loadMemoryBank(driver: driver)
     }
 
     func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil) async {
@@ -219,11 +254,27 @@ final class OneWireViewModel: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            realTimeReading = try await driver.forceConversion()
+            let reading = try await driver.forceConversion()
+            realTimeReading = reading
+            let nextID = (liveTempHistory.last?.id ?? -1) + 1
+            liveTempHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.temperatureC))
+            liveHumidityHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.humidityPercent))
+            statusBanner = "Done polling."
             errorMessage = nil
         } catch {
+            statusBanner = "Error reading device: \(error.localizedDescription)"
             errorMessage = error.localizedDescription
         }
+    }
+
+    func pollRealTimeTemperature() async {
+        statusBanner = "Polling Temperature..."
+        await performForcedConversion()
+    }
+
+    func pollRealTimeHumidity() async {
+        statusBanner = "Polling Humidity..."
+        await performForcedConversion()
     }
 
     func refreshClock(driver explicitDriver: DS1923Driver? = nil) async {
@@ -262,12 +313,31 @@ final class OneWireViewModel: ObservableObject {
         }
     }
 
-    func loadMemoryRegion(driver explicitDriver: DS1923Driver? = nil) async {
+    func loadMemoryBank(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         isBusy = true
         defer { isBusy = false }
         do {
-            memoryPages = try await driver.readMemoryPages(range: selectedMemoryRegion.pageRange)
+            if let range = selectedMemoryBank.pageRange {
+                memoryPages = try await driver.readMemoryPages(range: range)
+            } else {
+                let sp = try await driver.readScratchpad()
+                memoryPages = [(page: 0, bytes: sp)]
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func commitUserMemoryPage(page: Int, bytes: [UInt8]) async {
+        guard let driver = selectedDS1923Driver else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await driver.writeUserMemoryPage(page: page, bytes: bytes)
+            await loadMemoryBank(driver: driver)
+            statusBanner = "Committed page \(page) to User Data Memory."
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

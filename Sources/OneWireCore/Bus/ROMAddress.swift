@@ -20,6 +20,11 @@ public struct ROMAddress: Hashable, Sendable, Identifiable {
         wireBytes.reversed().map { String(format: "%02X", $0) }.joined()
     }
 
+    /// LSB-first space-separated wire bytes shown in parentheses in OneWireViewer Description tab.
+    public var wireBytesHexString: String {
+        wireBytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+    }
+
     public var partName: String {
         switch familyCode {
         case 0x41: return "DS1923"
@@ -31,7 +36,7 @@ public struct ROMAddress: Hashable, Sendable, Identifiable {
 
     public var alternateNames: String {
         switch familyCode {
-        case 0x41: return "DS1922L, DS1922T, DS1923-F5# Hygrochron"
+        case 0x41: return "Hygrochron"
         case 0x01, 0x81: return "DS2401, DS2411 (USB Adapter ID)"
         default: return "1-Wire iButton"
         }
@@ -40,7 +45,7 @@ public struct ROMAddress: Hashable, Sendable, Identifiable {
     public var descriptionText: String {
         switch familyCode {
         case 0x41:
-            return "Hygrochron Temperature/Humidity Logger iButton with 8KB data-log memory."
+            return "Temperature and humidity data-logger iButton with 8 KB datalog memory, 512 bytes of general-purpose SRAM, 64 bytes of calibration memory, programmable logging intervals (1 s to 273 h), alarm/SUTA triggers, and optional password protection."
         case 0x01, 0x81:
             return "64-bit unique serial number (DS9490R# internal ID)."
         default:

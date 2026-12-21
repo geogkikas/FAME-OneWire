@@ -39,7 +39,7 @@ struct MainWindowView: View {
                             }
                         }
                         .pickerStyle(.segmented)
-                        .padding(10)
+                        .padding(8)
 
                         Divider()
 
@@ -47,12 +47,18 @@ struct MainWindowView: View {
                             switch vm.selectedMainTab {
                             case .description:
                                 DescriptionTabView(rom: rom)
-                            case .realTime:
-                                RealTimeTabView(vm: vm)
+                            case .realTimeTemperature:
+                                RealTimeTemperatureTabView(vm: vm)
+                            case .realTimeHumidity:
+                                RealTimeHumidityTabView(vm: vm)
                             case .clock:
                                 ClockTabView(vm: vm)
                             case .memory:
                                 MemoryTabView(vm: vm)
+                            case .file:
+                                FileTabView(vm: vm)
+                            case .password:
+                                PasswordTabView(vm: vm)
                             case .mission:
                                 MissionTabView(vm: vm)
                             }
@@ -69,20 +75,25 @@ struct MainWindowView: View {
                 }
             }
 
-            if let banner = vm.statusBanner {
-                Divider()
-                HStack {
-                    Text(banner)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
+            Divider()
+            HStack {
+                Text(vm.statusBanner ?? "Done polling.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
         }
-        .frame(minWidth: 960, minHeight: 620)
-        .navigationTitle("OneWireViewer — \(vm.selectedROM?.hexString ?? vm.adapterStatusText)")
+        .frame(minWidth: 1020, minHeight: 650)
+        .navigationTitle(windowTitle)
+    }
+
+    private var windowTitle: String {
+        if let rom = vm.selectedROM {
+            return "OneWireViewer - \(rom.hexString) \(rom.partName)"
+        }
+        return "OneWireViewer - \(vm.adapterStatusText)"
     }
 
     private func availableTabs(for rom: ROMAddress) -> [OneWireViewModel.MainTab] {

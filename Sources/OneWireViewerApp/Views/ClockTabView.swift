@@ -4,53 +4,60 @@ import SwiftUI
 struct ClockTabView: View {
     @ObservedObject var vm: OneWireViewModel
 
+    private static let windowsClockFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "EEE MMM dd HH:mm:ss zzz yyyy"
+        return df
+    }()
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            GroupBox("DS1923 Real-Time Clock (RTC)") {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 10) {
-                    GridRow {
-                        Text("iButton RTC Time:")
-                            .foregroundStyle(.secondary)
-                        Text(vm.deviceClock?.formatted(date: .abbreviated, time: .standard) ?? "—")
-                            .font(.system(.body, design: .monospaced))
-                    }
-                    GridRow {
-                        Text("Mac System Time:")
-                            .foregroundStyle(.secondary)
-                        TimelineView(.periodic(from: .now, by: 1.0)) { context in
-                            Text(context.date.formatted(date: .abbreviated, time: .standard))
+        VStack(alignment: .leading, spacing: 14) {
+            GroupBox("Info") {
+                TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                    let diffSeconds = vm.deviceClock.map { Int(round(context.date.timeIntervalSince($0))) }
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("Current Time")
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(vm.deviceClock.map { Self.windowsClockFormatter.string(from: $0) } ?? "—")
                                 .font(.system(.body, design: .monospaced))
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    }
-                    GridRow {
-                        Text("Oscillator (EOSC):")
-                            .foregroundStyle(.secondary)
-                        Text(vm.missionData?.status.isOscillatorEnabled == true ? "Running" : "Halted (Battery Saver)")
-                            .foregroundStyle(vm.missionData?.status.isOscillatorEnabled == true ? .green : .orange)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+
+                        Divider()
+
+                        HStack {
+                            Text("Difference from PC Time")
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(diffSeconds.map { "\(abs($0)) seconds\($0 < 0 ? " ahead" : "")" } ?? "—")
+                                .font(.system(.body, design: .monospaced))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
             }
 
-            HStack(spacing: 12) {
-                Button("Refresh Clock") {
-                    Task { await vm.refreshClock() }
+            GroupBox("Config") {
+                HStack(spacing: 12) {
+                    Spacer()
+                    Button("Synchronize Clock to PC Time") {
+                        Task { await vm.syncClock() }
+                    }
+                    Button("Halt Real-Time Clock") {
+                        Task { await vm.haltClock() }
+                    }
+                    Spacer()
                 }
-                Button("Synchronize Clock to Mac Time") {
-                    Task { await vm.syncClock() }
-                }
-                .buttonStyle(.borderedProminent)
-                Button("Halt Real-Time Clock") {
-                    Task { await vm.haltClock() }
-                }
-                .tint(.orange)
+                .padding(.vertical, 12)
+                .disabled(vm.isBusy)
             }
-            .disabled(vm.isBusy)
-
-            Text("Tip: After disabling a completed mission and exporting your CSV, halting the Real-Time Clock minimizes battery consumption during storage.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
             Spacer()
         }

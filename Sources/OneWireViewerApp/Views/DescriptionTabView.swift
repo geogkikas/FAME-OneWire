@@ -7,31 +7,28 @@ struct DescriptionTabView: View {
     var body: some View {
         ScrollView {
             GroupBox("1-Wire Device Description") {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 10) {
-                    GridRow {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Device Address:")
                             .foregroundStyle(.secondary)
-                        Text(rom.hexString)
+                        Text("\(rom.hexString) (\(rom.wireBytesHexString))")
                             .font(.system(.body, design: .monospaced))
                             .textSelection(.enabled)
                     }
-                    GridRow {
-                        Text("Family Code:")
-                            .foregroundStyle(.secondary)
-                        Text(String(format: "0x%02X (CRC Valid: %@)", rom.familyCode, rom.isValidCRC ? "Yes" : "No"))
-                    }
-                    GridRow {
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Name:")
                             .foregroundStyle(.secondary)
                         Text(rom.partName)
-                            .fontWeight(.semibold)
                     }
-                    GridRow {
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Alternate Names:")
                             .foregroundStyle(.secondary)
                         Text(rom.alternateNames)
                     }
-                    GridRow {
+
+                    HStack(alignment: .top, spacing: 6) {
                         Text("Description:")
                             .foregroundStyle(.secondary)
                         Text(rom.descriptionText)

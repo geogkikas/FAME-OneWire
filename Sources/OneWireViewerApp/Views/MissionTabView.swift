@@ -4,43 +4,61 @@ import SwiftUI
 struct MissionTabView: View {
     @ObservedObject var vm: OneWireViewModel
 
+    private static let windowsDateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "EEE MMM dd HH:mm:ss zzz yyyy"
+        return df
+    }()
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Section C — Command Bar
-            GroupBox("Command") {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        Button("Refresh Mission Results") {
-                            Task { await vm.refreshMissionResults() }
-                        }
-                        Button("Start New Mission") {
-                            vm.requestStartNewMission()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Button("Disable Mission") {
-                            Task { await vm.disableMission() }
-                        }
-                        .tint(.red)
-
-                        Spacer()
-
-                        Picker("Units", selection: $vm.temperatureUnit) {
-                            ForEach(TemperatureUnit.allCases, id: \.self) { unit in
-                                Text(unit.label).tag(unit)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 110)
+        VStack(alignment: .leading, spacing: 10) {
+            // Command Buttons (matching Windows Screenshot 8)
+            GroupBox("Command Buttons") {
+                HStack(spacing: 12) {
+                    Spacer()
+                    Button("Refresh Mission Results") {
+                        Task { await vm.refreshMissionResults() }
                     }
-                    .disabled(vm.isBusy)
-
-                    HStack(spacing: 20) {
-                        Toggle("Temperature Compensated Humidity", isOn: $vm.tempCompensatedHumidity)
-                        Toggle("Limit Saturation Drift to 100%RH", isOn: $vm.limitSaturationDrift)
+                    Button("Start New Mission") {
+                        vm.requestStartNewMission()
                     }
-                    .font(.subheadline)
+                    Button("Disable Mission") {
+                        Task { await vm.disableMission() }
+                    }
+                    Spacer()
                 }
-                .padding(8)
+                .padding(.vertical, 6)
+                .disabled(vm.isBusy)
+            }
+
+            // Graph Settings (Temperature + Humidity boxes)
+            GroupBox("Graph Settings") {
+                HStack(spacing: 16) {
+                    Spacer()
+                    GroupBox("Temperature") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Fahrenheit", isOn: Binding(
+                                get: { vm.temperatureUnit == .fahrenheit },
+                                set: { if $0 { vm.temperatureUnit = .fahrenheit } }
+                            ))
+                            Toggle("Celsius", isOn: Binding(
+                                get: { vm.temperatureUnit == .celsius },
+                                set: { if $0 { vm.temperatureUnit = .celsius } }
+                            ))
+                        }
+                        .padding(4)
+                    }
+                    GroupBox("Humidity") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("%RH Temperature Compensation", isOn: $vm.tempCompensatedHumidity)
+                            Toggle("Limit %RH Saturation Drift to 0% and 100%", isOn: $vm.limitSaturationDrift)
+                        }
+                        .padding(4)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 4)
             }
 
             if vm.isBusy {
@@ -50,7 +68,7 @@ struct MissionTabView: View {
                 }
             }
 
-            // Section D — Status / Temperature Data Log / Humidity Data Log
+            // Sub-tabs: Status / Temperature Data Log / Humidity Data Log
             Picker("Mission View", selection: $vm.selectedMissionSubTab) {
                 ForEach(OneWireViewModel.MissionSubTab.allCases) { sub in
                     Text(sub.rawValue).tag(sub)
@@ -70,7 +88,7 @@ struct MissionTabView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding()
+        .padding(10)
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet { config in
                 Task { await vm.startNewMission(config: config) }
@@ -90,17 +108,46 @@ struct MissionTabView: View {
     private var missionStatusView: some View {
         if let status = vm.missionData?.status {
             ScrollView {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 8) {
-                    statusRow("Is Mission Active?", status.isMissionActive ? "True" : "False")
-                    statusRow("Mission Start:", status.missionStartDate?.formatted(date: .abbreviated, time: .standard) ?? "—")
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
+                    statusRow("Mission in Progress?", status.isMissionActive ? "true" : "false")
+                    statusRow("SUTA Mission?", status.sutaEnabled ? "true" : "false")
+                    statusRow("Waiting for Temperature Alarm?", status.isWaitingForTemperatureAlarm ? "true" : "false")
                     statusRow("Sample Rate:", "Every \(status.sampleRateSeconds) second(s)")
-                    statusRow("Number of Mission Samples:", "\(status.sampleCount)")
-                    statusRow("Rollover Enabled:", status.rolloverEnabled ? "Yes" : "No")
-                    statusRow("SUTA Enabled:", status.sutaEnabled ? "Yes" : "No")
-                    statusRow("Temperature Channel:", status.tempLoggingEnabled ? (status.tempHighResolution ? "Enabled (0.0625 °C)" : "Enabled (0.5 °C)") : "Disabled")
-                    statusRow("Humidity Channel:", status.humidityLoggingEnabled ? (status.humidityHighResolution ? "Enabled (0.04 %RH)" : "Enabled (0.6 %RH)") : "Disabled")
-                    statusRow("Waiting for Temp Alarm (WFTA):", status.isWaitingForTemperatureAlarm ? "Yes" : "No")
-                    statusRow("Real-Time Clock Oscillator:", status.isOscillatorEnabled ? "Running" : "Halted")
+                    statusRow("Mission Start Time:", status.missionStartDate.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
+                    statusRow("Mission Sample Count:", "\(status.sampleCount)")
+                    statusRow(
+                        "Roll Over Enabled?",
+                        status.rolloverEnabled
+                            ? (status.rolloverOccurred ? "true (rollover occurred)" : "true (no rollover occurred)")
+                            : "false (no rollover occurred)"
+                    )
+                    statusRow("First Sample Timestamp:", status.firstSampleTimestamp.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
+                    statusRow("Total Mission Samples:", "\(status.sampleCount)")
+                    statusRow("Total Device Samples:", "\(status.totalDeviceSamples)")
+                    statusRow(
+                        "Temperature Logging:",
+                        status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 C" : "0.5 C") : "disabled"
+                    )
+                    statusRow(
+                        "Temperature High Alarm:",
+                        status.tempAlarmHigh.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
+                    )
+                    statusRow(
+                        "Temperature Low Alarm:",
+                        status.tempAlarmLow.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
+                    )
+                    statusRow(
+                        "Data Logging:",
+                        status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "disabled"
+                    )
+                    statusRow(
+                        "Data High Alarm:",
+                        status.humidityAlarmHigh.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
+                    )
+                    statusRow(
+                        "Data Low Alarm:",
+                        status.humidityAlarmLow.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
@@ -114,9 +161,9 @@ struct MissionTabView: View {
         GridRow {
             Text(label)
                 .foregroundStyle(.secondary)
-                .frame(width: 220, alignment: .trailing)
+                .frame(width: 240, alignment: .trailing)
             Text(value)
-                .fontWeight(.medium)
+                .font(.system(.body, design: .monospaced))
         }
     }
 
