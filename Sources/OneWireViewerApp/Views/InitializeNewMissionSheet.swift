@@ -14,6 +14,7 @@ struct InitializeNewMissionSheet: View {
     @State private var newPresetName = ""
 
     private let quickRates: [(label: String, seconds: Int)] = [
+        ("30s", 30),
         ("1m", 60),
         ("5m", 300),
         ("10m", 600),
