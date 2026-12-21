@@ -88,7 +88,14 @@ struct MainWindowView: View {
         .frame(minWidth: 1020, minHeight: 650)
         .navigationTitle(windowTitle)
         .toolbar {
-            ToolbarItem(placement: .automatic) {
+            ToolbarItemGroup(placement: .automatic) {
+                Picker("Units", selection: $vm.temperatureUnit) {
+                    Text("°C").tag(TemperatureUnit.celsius)
+                    Text("°F").tag(TemperatureUnit.fahrenheit)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 82)
+
                 Picker("Interface Mode", selection: $vm.isMinimalMode) {
                     Text("Classic").tag(false)
                     Text("Minimal").tag(true)

@@ -14,11 +14,24 @@ struct DeviceListSidebar: View {
             Divider()
 
             List(vm.devices, selection: $vm.selectedROM) { rom in
-                HStack(spacing: 6) {
-                    Text("\(rom.hexString)  \(rom.partName)")
-                        .font(.system(.caption, design: .monospaced))
-                        .lineLimit(1)
+                HStack(spacing: 8) {
+                    Image(systemName: rom.familyCode == 0x41 ? "thermometer.medium" : "cable.connector")
+                        .foregroundStyle(rom.familyCode == 0x41 ? Color.accentColor : .secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(rom.partName)
+                            .font(.caption.weight(.medium))
+                        Text(rom.hexString)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if rom == vm.selectedROM && rom.familyCode == 0x41 && vm.missionData?.status.isMissionActive == true {
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 7, height: 7)
+                    }
                 }
+                .padding(.vertical, 2)
                 .tag(rom)
             }
             .listStyle(.sidebar)

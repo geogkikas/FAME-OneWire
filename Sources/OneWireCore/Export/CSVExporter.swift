@@ -167,4 +167,23 @@ public enum CSVExporter {
         }
         return lines.joined(separator: "\n") + "\n"
     }
+
+    public static func suggestedStudyFilename(
+        participantID: String,
+        partNumber: Int?,
+        suffix: String,
+        data: DS1923MissionData
+    ) -> String {
+        let trimmedID = participantID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty else {
+            return "\(data.rom.partName)_\(data.rom.hexString)_\(suffix.lowercased()).csv"
+        }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyyMMdd"
+        let startDate = data.samples.first?.timestamp ?? data.status.missionStartDate ?? Date()
+        let endDate = data.samples.last?.timestamp ?? startDate
+        let partSegment = partNumber.map { "_part\($0)" } ?? ""
+        return "\(trimmedID)_ibutton_\(suffix)\(partSegment)_\(df.string(from: startDate))_to_\(df.string(from: endDate)).csv"
+    }
 }

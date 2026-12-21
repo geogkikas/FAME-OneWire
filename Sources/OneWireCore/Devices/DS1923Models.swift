@@ -19,7 +19,7 @@ public enum TemperatureUnit: String, CaseIterable, Sendable {
     }
 }
 
-public enum DS1923Resolution: String, CaseIterable, Sendable {
+public enum DS1923Resolution: String, CaseIterable, Sendable, Codable {
     case low8Bit
     case high11Or12Bit
 
@@ -157,7 +157,7 @@ public struct DS1923DataLogLayout: Sendable, Equatable {
     }
 }
 
-public struct DS1923MissionConfig: Sendable, Equatable {
+public struct DS1923MissionConfig: Sendable, Equatable, Codable {
     public var synchronizeClock: Bool = true
     public var enableRollover: Bool = true
     public var useOneSecondTest: Bool = false

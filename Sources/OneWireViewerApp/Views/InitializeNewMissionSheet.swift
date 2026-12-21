@@ -3,14 +3,85 @@ import SwiftUI
 
 struct InitializeNewMissionSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var config = DS1923MissionConfig()
+    let presets: [DS1923StudyPreset]
+    let onSavePreset: (String, DS1923MissionConfig) -> Void
+    let onDeletePreset: (UUID) -> Void
     let onConfirm: (DS1923MissionConfig) -> Void
+
+    @State private var config = DS1923MissionConfig()
+    @State private var selectedPresetID: UUID?
+    @State private var showSavePresetPrompt = false
+    @State private var newPresetName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Initialize New Mission")
-                .font(.title2)
-                .fontWeight(.semibold)
+            HStack {
+                Text("Initialize New Mission")
+                    .font(.title2.weight(.semibold))
+                Spacer()
+                HStack(spacing: 6) {
+                    Picker("Preset", selection: $selectedPresetID) {
+                        Text("Custom").tag(UUID?.none)
+                        ForEach(presets) { preset in
+                            Text(preset.name).tag(UUID?.some(preset.id))
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 240)
+                    .onChange(of: selectedPresetID) { _, newID in
+                        if let id = newID, let preset = presets.first(where: { $0.id == id }) {
+                            config = preset.config
+                        }
+                    }
+
+                    Button("Save Preset…") {
+                        newPresetName = ""
+                        showSavePresetPrompt = true
+                    }
+                    .controlSize(.small)
+
+                    if let id = selectedPresetID, presets.count > 1 {
+                        Button {
+                            onDeletePreset(id)
+                            selectedPresetID = nil
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .controlSize(.small)
+                        .help("Delete selected preset")
+                    }
+                }
+            }
+
+            // Live Capacity & Duration Estimate Banner
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Max Capacity")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("\(config.maxSamples) readings")
+                        .font(.headline.monospacedDigit())
+                }
+                Divider().frame(height: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Max Duration")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(config.formattedMaxDuration)
+                        .font(.headline.monospacedDigit())
+                }
+                Divider().frame(height: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Estimated End Date")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened))
+                        .font(.subheadline.monospacedDigit())
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
 
             GroupBox("Mission General") {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
@@ -21,6 +92,7 @@ struct InitializeNewMissionSheet: View {
                             TextField("600", value: $config.sampleRateSeconds, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 80)
+                                .disabled(config.useOneSecondTest)
                         }
                     }
                     GridRow {
@@ -34,7 +106,7 @@ struct InitializeNewMissionSheet: View {
                     }
                     GridRow {
                         Toggle("Use 1-Second Mission Test?", isOn: $config.useOneSecondTest)
-                        Text("Max Capacity: \(config.maxSamples) readings")
+                        Text("Effective rate: \(config.effectiveSampleRateSeconds)s")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -108,7 +180,7 @@ struct InitializeNewMissionSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
-                Button("OK") {
+                Button("Start Mission") {
                     onConfirm(config)
                     dismiss()
                 }
@@ -117,6 +189,15 @@ struct InitializeNewMissionSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 640)
+        .frame(width: 660)
+        .alert("Save Study Preset", isPresented: $showSavePresetPrompt) {
+            TextField("Preset Name", text: $newPresetName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                onSavePreset(newPresetName, config)
+            }
+        } message: {
+            Text("Enter a name for these mission settings.")
+        }
     }
 }

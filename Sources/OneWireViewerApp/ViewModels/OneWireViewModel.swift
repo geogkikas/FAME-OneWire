@@ -19,9 +19,10 @@ final class OneWireViewModel: ObservableObject {
     }
 
     enum MissionSubTab: String, CaseIterable, Identifiable {
+        case combinedLog = "Combined"
+        case temperatureLog = "Temperature"
+        case humidityLog = "Humidity"
         case status = "Status"
-        case temperatureLog = "Temperature Data Log"
-        case humidityLog = "Humidity Data Log"
         var id: String { rawValue }
     }
 
@@ -67,6 +68,10 @@ final class OneWireViewModel: ObservableObject {
     }
 
     private static let minimalModeKey = "OneWireViewer.isMinimalMode"
+    private static let presetsKey = "OneWireViewer.studyPresets"
+    private static let exportFolderKey = "OneWireViewer.lastExportFolderPath"
+    private static let participantIDKey = "OneWireViewer.lastParticipantID"
+    private static let partNumberKey = "OneWireViewer.lastPartNumber"
 
     @Published var isSimulatorMode: Bool = false {
         didSet { Task { await reconnectTransport() } }
@@ -95,7 +100,20 @@ final class OneWireViewModel: ObservableObject {
     }
     @Published var adapterStatusText: String = "DS9490 USB1 (Disconnected)"
     @Published var selectedMainTab: MainTab = .description
-    @Published var selectedMissionSubTab: MissionSubTab = .status
+    @Published var selectedMissionSubTab: MissionSubTab = .combinedLog
+
+    @Published var studyPresets: [DS1923StudyPreset] = OneWireViewModel.loadPresets() {
+        didSet { savePresets() }
+    }
+    @Published var lastExportFolderPath: String = UserDefaults.standard.string(forKey: OneWireViewModel.exportFolderKey) ?? "" {
+        didSet { UserDefaults.standard.set(lastExportFolderPath, forKey: Self.exportFolderKey) }
+    }
+    @Published var lastParticipantID: String = UserDefaults.standard.string(forKey: OneWireViewModel.participantIDKey) ?? "" {
+        didSet { UserDefaults.standard.set(lastParticipantID, forKey: Self.participantIDKey) }
+    }
+    @Published var lastPartNumber: Int = max(1, UserDefaults.standard.integer(forKey: OneWireViewModel.partNumberKey)) {
+        didSet { UserDefaults.standard.set(lastPartNumber, forKey: Self.partNumberKey) }
+    }
 
     // Device state
     @Published var missionData: DS1923MissionData?
@@ -123,6 +141,24 @@ final class OneWireViewModel: ObservableObject {
     @Published var statusBanner: String?
     @Published var showInitializeMissionSheet: Bool = false
     @Published var showOverwriteMissionAlert: Bool = false
+    @Published var showTurnaroundSheet: Bool = false
+
+    var missionSummary: DS1923MissionSummary? {
+        guard let data = missionData else { return nil }
+        return DS1923MissionSummary(
+            data: data,
+            unit: temperatureUnit,
+            factoryCalibrated: factoryHumidityCalibration,
+            tempCompensated: tempCompensatedHumidity,
+            saturationDriftCompensated: saturationDriftCompensated,
+            limitSaturationDrift: limitSaturationDrift
+        )
+    }
+
+    var batteryEstimate: DS1923BatteryEstimate? {
+        guard let status = missionData?.status else { return nil }
+        return DS1923BatteryEstimate(status: status)
+    }
 
     private var transport: OneWireTransport
     private var pollingTask: Task<Void, Never>?
@@ -454,6 +490,133 @@ final class OneWireViewModel: ObservableObject {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    func savePreset(name: String, config: DS1923MissionConfig) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        studyPresets.append(DS1923StudyPreset(name: trimmed, config: config))
+    }
+
+    func deletePreset(id: UUID) {
+        studyPresets.removeAll { $0.id == id }
+    }
+
+    private static func loadPresets() -> [DS1923StudyPreset] {
+        guard let data = UserDefaults.standard.data(forKey: presetsKey),
+              let decoded = try? JSONDecoder().decode([DS1923StudyPreset].self, from: data),
+              !decoded.isEmpty else {
+            return DS1923StudyPreset.builtInDefaults
+        }
+        return decoded
+    }
+
+    private func savePresets() {
+        if let data = try? JSONEncoder().encode(studyPresets) {
+            UserDefaults.standard.set(data, forKey: Self.presetsKey)
+        }
+    }
+
+    func exportCSVsToFolder(
+        folderURL: URL,
+        participantID: String,
+        partNumber: Int?,
+        includeTemp: Bool,
+        includeHum: Bool,
+        includeCombined: Bool
+    ) throws -> [URL] {
+        guard let data = missionData else {
+            throw OneWireError.invalidConfiguration("No mission data loaded to export.")
+        }
+        var targets: [(suffix: String, content: String)] = []
+        if includeTemp {
+            targets.append(("TEMP", CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit)))
+        }
+        if includeHum {
+            targets.append(("HUM", CSVExporter.exportHumidityCSV(
+                data: data,
+                factoryCalibrated: factoryHumidityCalibration,
+                tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift
+            )))
+        }
+        if includeCombined {
+            targets.append(("COMBINED", CSVExporter.exportCombinedCSV(
+                data: data,
+                unit: temperatureUnit,
+                factoryCalibrated: factoryHumidityCalibration,
+                tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift
+            )))
+        }
+        guard !targets.isEmpty else {
+            throw OneWireError.invalidConfiguration("Select at least one CSV export format.")
+        }
+
+        var writtenURLs: [URL] = []
+        for target in targets {
+            let filename = CSVExporter.suggestedStudyFilename(
+                participantID: participantID,
+                partNumber: partNumber,
+                suffix: target.suffix,
+                data: data
+            )
+            let fileURL = folderURL.appendingPathComponent(filename)
+            try target.content.write(to: fileURL, atomically: true, encoding: .utf8)
+            let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+            let fileSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+            guard FileManager.default.fileExists(atPath: fileURL.path), fileSize > 0 else {
+                throw OneWireError.invalidConfiguration("Disk verification failed for \(filename).")
+            }
+            writtenURLs.append(fileURL)
+        }
+        return writtenURLs
+    }
+
+    func downloadAndRestartMission(
+        folderURL: URL,
+        participantID: String,
+        partNumber: Int?,
+        includeTemp: Bool,
+        includeHum: Bool,
+        includeCombined: Bool,
+        newConfig: DS1923MissionConfig,
+        onStage: @MainActor (String) -> Void
+    ) async throws -> [URL] {
+        guard let driver = selectedDS1923Driver else {
+            throw OneWireError.invalidConfiguration("No DS1923 device selected.")
+        }
+        return try await withBusy {
+            onStage("1/3 Downloading mission data from DS1923...")
+            downloadProgress = 0
+            let downloaded = try await driver.readMissionData { [weak self] prog in
+                Task { @MainActor in self?.downloadProgress = prog }
+            }
+            missionData = downloaded
+
+            onStage("2/3 Saving and verifying CSV files on disk...")
+            let urls = try exportCSVsToFolder(
+                folderURL: folderURL,
+                participantID: participantID,
+                partNumber: partNumber,
+                includeTemp: includeTemp,
+                includeHum: includeHum,
+                includeCombined: includeCombined
+            )
+
+            onStage("3/3 Syncing clock and starting new mission...")
+            try await driver.startMission(config: newConfig)
+            await refreshMissionResults(driver: driver)
+            await refreshClock(driver: driver)
+            lastExportFolderPath = folderURL.path
+            lastParticipantID = participantID
+            if let partNumber { lastPartNumber = partNumber }
+            statusBanner = "Saved \(urls.count) CSV(s) & started new mission."
+            errorMessage = nil
+            return urls
         }
     }
 

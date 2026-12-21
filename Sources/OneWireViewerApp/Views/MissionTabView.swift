@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MissionTabView: View {
     @ObservedObject var vm: OneWireViewModel
+    @State private var showBatteryPopover = false
 
     private static let windowsDateFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -13,55 +14,35 @@ struct MissionTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Command Buttons (matching Windows Screenshot 8)
-            GroupBox("Command Buttons") {
-                HStack(spacing: 12) {
-                    Spacer()
-                    Button("Refresh Mission Results") {
-                        Task { await vm.refreshMissionResults() }
-                    }
-                    Button("Start New Mission") {
-                        vm.requestStartNewMission()
-                    }
-                    Button("Disable Mission") {
-                        Task { await vm.disableMission() }
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 6)
-                .disabled(vm.isBusy)
+            // Top Status + Primary Action Bar
+            HStack(spacing: 10) {
+                statusBadgesBar
+                Spacer()
+                actionButtonsBar
             }
 
-            // Graph Settings (Temperature + Humidity boxes)
-            GroupBox("Graph Settings") {
-                HStack(spacing: 16) {
-                    Spacer()
-                    GroupBox("Temperature") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Toggle("Fahrenheit", isOn: Binding(
-                                get: { vm.temperatureUnit == .fahrenheit },
-                                set: { if $0 { vm.temperatureUnit = .fahrenheit } }
-                            ))
-                            Toggle("Celsius", isOn: Binding(
-                                get: { vm.temperatureUnit == .celsius },
-                                set: { if $0 { vm.temperatureUnit = .celsius } }
-                            ))
-                        }
-                        .padding(4)
-                    }
-                    GroupBox("Humidity") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Toggle("Factory Humidity Calibration (Page 18)", isOn: $vm.factoryHumidityCalibration)
-                            Toggle("%RH Temperature Compensation", isOn: $vm.tempCompensatedHumidity)
-                            Toggle("Software Saturation Drift Compensation", isOn: $vm.saturationDriftCompensated)
-                            Toggle("Limit %RH to 0% and 100%", isOn: $vm.limitSaturationDrift)
-                        }
-                        .padding(4)
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 4)
+            // KPI Summary Cards + Battery Health Estimate
+            if let summary = vm.missionSummary, let status = vm.missionData?.status {
+                kpiSummaryRow(summary: summary, status: status)
+                qcWarningBannerIfNeeded(summary: summary, status: status)
             }
+
+            // Compact Calibration Bar
+            HStack(spacing: 14) {
+                Label("Calibration", systemImage: "slider.horizontal.3")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Toggle("Factory (Page 18)", isOn: $vm.factoryHumidityCalibration)
+                Toggle("Temp Comp", isOn: $vm.tempCompensatedHumidity)
+                Toggle("Saturation Drift", isOn: $vm.saturationDriftCompensated)
+                Toggle("Clamp 0–100%", isOn: $vm.limitSaturationDrift)
+                Spacer()
+            }
+            .toggleStyle(.checkbox)
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
 
             if vm.isBusy {
                 ProgressView(value: vm.downloadProgress) {
@@ -70,7 +51,6 @@ struct MissionTabView: View {
                 }
             }
 
-            // Sub-tabs: Status / Temperature Data Log / Humidity Data Log
             Picker("Mission View", selection: $vm.selectedMissionSubTab) {
                 ForEach(OneWireViewModel.MissionSubTab.allCases) { sub in
                     Text(sub.rawValue).tag(sub)
@@ -78,23 +58,36 @@ struct MissionTabView: View {
             }
             .pickerStyle(.segmented)
 
-            GroupBox {
+            Group {
                 switch vm.selectedMissionSubTab {
-                case .status:
-                    missionStatusView
+                case .combinedLog:
+                    combinedChartView
                 case .temperatureLog:
                     temperatureChartView
                 case .humidityLog:
                     humidityChartView
+                case .status:
+                    missionStatusView
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(.separator.opacity(0.6), lineWidth: 0.5)
+            )
         }
-        .padding(10)
+        .padding(12)
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
-            InitializeNewMissionSheet { config in
-                Task { await vm.startNewMission(config: config) }
-            }
+            InitializeNewMissionSheet(
+                presets: vm.studyPresets,
+                onSavePreset: { name, cfg in vm.savePreset(name: name, config: cfg) },
+                onDeletePreset: { id in vm.deletePreset(id: id) },
+                onConfirm: { config in Task { await vm.startNewMission(config: config) } }
+            )
+        }
+        .sheet(isPresented: $vm.showTurnaroundSheet) {
+            DownloadAndRestartSheet(vm: vm)
         }
         .alert("Overwrite Active / Existing Mission?", isPresented: $vm.showOverwriteMissionAlert) {
             Button("Cancel", role: .cancel) {}
@@ -103,6 +96,254 @@ struct MissionTabView: View {
             }
         } message: {
             Text("Starting a new mission will stop any active mission and clear all stored readings in the DS1923. Make sure you have exported your CSV data first.")
+        }
+    }
+
+    @ViewBuilder
+    private var statusBadgesBar: some View {
+        HStack(spacing: 8) {
+            if let status = vm.missionData?.status {
+                Label(status.isMissionActive ? "Active Mission" : "Stopped", systemImage: status.isMissionActive ? "record.circle" : "stop.circle")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(status.isMissionActive ? .green : .secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background((status.isMissionActive ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
+
+                if let clock = vm.deviceClock {
+                    let drift = Int(round(Date().timeIntervalSince(clock)))
+                    let driftColor: Color = abs(drift) > 5 ? .orange : .secondary
+                    Label("Drift: \(drift >= 0 ? "+" : "")\(drift)s", systemImage: "clock")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(driftColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(driftColor.opacity(0.12), in: Capsule())
+                }
+
+                if let bat = vm.batteryEstimate {
+                    Button {
+                        showBatteryPopover.toggle()
+                    } label: {
+                        Label("Battery: \(bat.tier.label)", systemImage: batteryIcon(bat.tier))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(batteryColor(bat.tier))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(batteryColor(bat.tier).opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showBatteryPopover) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Battery Health Estimate")
+                                .font(.headline)
+                            Text("Lifetime samples: \(bat.totalDeviceSamples) / ~\(bat.referenceBudgetSamples)")
+                                .font(.caption.monospacedDigit())
+                            Text("Estimated wear: \(String(format: "%.1f%%", bat.estimatedUsedPercent))")
+                                .font(.caption.monospacedDigit())
+                            Divider()
+                            Text("Note: The DS1923 has no hardware voltage sensor. This estimate uses the permanent Total Device Samples counter against datasheet budgets; calendar age (5–10 yrs) and high temperatures also reduce cell life.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(width: 280)
+                    }
+                }
+            }
+        }
+    }
+
+    private var actionButtonsBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                vm.showTurnaroundSheet = true
+            } label: {
+                Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button {
+                Task { await vm.refreshMissionResults() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+
+            Button {
+                vm.requestStartNewMission()
+            } label: {
+                Label("New Mission…", systemImage: "play.circle")
+            }
+
+            Button(role: .destructive) {
+                Task { await vm.disableMission() }
+            } label: {
+                Label("Stop", systemImage: "stop.fill")
+            }
+
+            Menu {
+                Button("Export Temperature CSV…") { vm.exportCSV(.temperature) }
+                Button("Export Humidity CSV…") { vm.exportCSV(.humidity) }
+                Button("Export Combined CSV…") { vm.exportCSV(.combined) }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            }
+            .disabled(vm.missionData == nil)
+        }
+        .controlSize(.regular)
+        .disabled(vm.isBusy)
+    }
+
+    private func kpiSummaryRow(summary: DS1923MissionSummary, status: DS1923Status) -> some View {
+        HStack(spacing: 10) {
+            kpiCard(
+                title: "Temperature (\(vm.temperatureUnit.label))",
+                primary: summary.tempMean.map { String(format: "%.2f%@", $0, vm.temperatureUnit.label) } ?? "—",
+                secondary: (summary.tempMin != nil && summary.tempMax != nil)
+                    ? String(format: "Min %.2f · Max %.2f", summary.tempMin!, summary.tempMax!)
+                    : "No samples",
+                tint: .red
+            )
+
+            kpiCard(
+                title: "Humidity (%RH)",
+                primary: summary.rhMean.map { String(format: "%.1f%%", $0) } ?? "—",
+                secondary: (summary.rhMin != nil && summary.rhMax != nil)
+                    ? String(format: "Min %.1f · Max %.1f", summary.rhMin!, summary.rhMax!)
+                    : "No samples",
+                tint: .blue
+            )
+
+            kpiCard(
+                title: "Samples & Span",
+                primary: "\(summary.sampleCount)",
+                secondary: "Rate \(status.sampleRateSeconds)s · \(formatSpan(summary.durationSeconds))",
+                tint: .primary
+            )
+
+            if let bat = vm.batteryEstimate {
+                kpiCard(
+                    title: "Battery Estimate",
+                    primary: "\(bat.tier.label) (\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)))",
+                    secondary: bat.idleClockWarning
+                        ? "Clock running while idle (Halt to save)"
+                        : "\(bat.totalDeviceSamples) lifetime samples",
+                    tint: batteryColor(bat.tier)
+                )
+            }
+        }
+    }
+
+    private func kpiCard(title: String, primary: String, secondary: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(primary)
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(secondary)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func qcNotes(summary: DS1923MissionSummary, status: DS1923Status) -> [String] {
+        var notes: [String] = []
+        if summary.negativeRHCount > 0 {
+            notes.append("\(summary.negativeRHCount) sample(s) < 0 %RH (sensor error / condensation)")
+        }
+        if summary.over100RHCount > 0 && !vm.limitSaturationDrift {
+            notes.append("\(summary.over100RHCount) sample(s) > 100 %RH")
+        }
+        if status.rolloverOccurred {
+            notes.append("Memory rollover occurred")
+        }
+        return notes
+    }
+
+    @ViewBuilder
+    private func qcWarningBannerIfNeeded(summary: DS1923MissionSummary, status: DS1923Status) -> some View {
+        let notes = qcNotes(summary: summary, status: status)
+        if !notes.isEmpty {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("QC Notice: " + notes.joined(separator: " · "))
+                    .font(.caption)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    @ViewBuilder
+    private var combinedChartView: some View {
+        let tempPoints = temperaturePoints
+        let rhPoints = humidityPoints
+        CombinedMissionChartView(
+            tempPoints: tempPoints,
+            rhPoints: rhPoints,
+            tempUnit: vm.temperatureUnit,
+            onExportCombinedCSV: { vm.exportCSV(.combined) }
+        )
+    }
+
+    @ViewBuilder
+    private var temperatureChartView: some View {
+        MissionChartView(
+            title: "Temperature Data Log (\(vm.temperatureUnit.label))",
+            yAxisLabel: "Temperature (\(vm.temperatureUnit.label))",
+            unitSuffix: vm.temperatureUnit.label,
+            points: temperaturePoints,
+            lineColor: .red,
+            onExportCSV: { vm.exportCSV(.temperature) },
+            onExportCombinedCSV: { vm.exportCSV(.combined) }
+        )
+    }
+
+    @ViewBuilder
+    private var humidityChartView: some View {
+        MissionChartView(
+            title: "Humidity Data Log (%RH)",
+            yAxisLabel: "Humidity (%RH)",
+            unitSuffix: "%RH",
+            points: humidityPoints,
+            lineColor: .blue,
+            onExportCSV: { vm.exportCSV(.humidity) },
+            onExportCombinedCSV: { vm.exportCSV(.combined) }
+        )
+    }
+
+    private var temperaturePoints: [MissionChartPoint] {
+        (vm.missionData?.samples ?? []).compactMap { sample in
+            guard let tC = sample.calibratedTemperatureC else { return nil }
+            return MissionChartPoint(
+                id: sample.index,
+                date: sample.timestamp,
+                value: vm.temperatureUnit.convert(fromCelsius: tC)
+            )
+        }
+    }
+
+    private var humidityPoints: [MissionChartPoint] {
+        guard let data = vm.missionData else { return [] }
+        let rhs = data.humidityValues(
+            factoryCalibrated: vm.factoryHumidityCalibration,
+            tempCompensated: vm.tempCompensatedHumidity,
+            saturationDriftCompensated: vm.saturationDriftCompensated,
+            limitSaturationDrift: vm.limitSaturationDrift
+        )
+        return data.samples.enumerated().compactMap { idx, sample in
+            guard let rh = rhs[idx] else { return nil }
+            return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
         }
     }
 
@@ -155,7 +396,7 @@ struct MissionTabView: View {
                 .padding()
             }
         } else {
-            ContentUnavailableView("No Mission Status", systemImage: "info.circle", description: Text("Click Refresh Mission Results to read the DS1923."))
+            ContentUnavailableView("No Mission Status", systemImage: "info.circle", description: Text("Click Refresh to read the DS1923."))
         }
     }
 
@@ -169,48 +410,30 @@ struct MissionTabView: View {
         }
     }
 
-    @ViewBuilder
-    private var temperatureChartView: some View {
-        let points: [MissionChartPoint] = (vm.missionData?.samples ?? []).compactMap { sample in
-            guard let tC = sample.calibratedTemperatureC else { return nil }
-            return MissionChartPoint(
-                id: sample.index,
-                date: sample.timestamp,
-                value: vm.temperatureUnit.convert(fromCelsius: tC)
-            )
+    private func batteryIcon(_ tier: DS1923BatteryEstimate.HealthTier) -> String {
+        switch tier {
+        case .good: return "battery.100percent"
+        case .moderate: return "battery.50percent"
+        case .aging: return "battery.25percent"
+        case .replaceSoon: return "battery.0percent"
         }
-        MissionChartView(
-            title: "Temperature Data Log (\(vm.temperatureUnit.label))",
-            yAxisLabel: "Temperature (\(vm.temperatureUnit.label))",
-            points: points,
-            lineColor: .red,
-            onExportCSV: { vm.exportCSV(.temperature) },
-            onExportCombinedCSV: { vm.exportCSV(.combined) }
-        )
     }
 
-    @ViewBuilder
-    private var humidityChartView: some View {
-        let points: [MissionChartPoint] = {
-            guard let data = vm.missionData else { return [] }
-            let rhs = data.humidityValues(
-                factoryCalibrated: vm.factoryHumidityCalibration,
-                tempCompensated: vm.tempCompensatedHumidity,
-                saturationDriftCompensated: vm.saturationDriftCompensated,
-                limitSaturationDrift: vm.limitSaturationDrift
-            )
-            return data.samples.enumerated().compactMap { idx, sample in
-                guard let rh = rhs[idx] else { return nil }
-                return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
-            }
-        }()
-        MissionChartView(
-            title: "Humidity Data Log (%RH)",
-            yAxisLabel: "Humidity (%RH)",
-            points: points,
-            lineColor: .blue,
-            onExportCSV: { vm.exportCSV(.humidity) },
-            onExportCombinedCSV: { vm.exportCSV(.combined) }
-        )
+    private func batteryColor(_ tier: DS1923BatteryEstimate.HealthTier) -> Color {
+        switch tier {
+        case .good: return .green
+        case .moderate: return .blue
+        case .aging: return .orange
+        case .replaceSoon: return .red
+        }
+    }
+
+    private func formatSpan(_ seconds: TimeInterval) -> String {
+        let totalHours = Int(seconds / 3600)
+        let days = totalHours / 24
+        let hours = totalHours % 24
+        if days > 0 { return "\(days)d \(hours)h" }
+        let mins = Int((seconds.truncatingRemainder(dividingBy: 3600)) / 60)
+        return "\(hours)h \(mins)m"
     }
 }
