@@ -179,6 +179,24 @@ final class DS1923DriverTests: XCTestCase {
         XCTAssertLessThan(abs(after.date.timeIntervalSinceNow), 5.0)
     }
 
+    func testForceConversionBlockedWhileClockHalted() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let devices = try await sim.searchDevices(alarmingOnly: false)
+        let rom = try XCTUnwrap(devices.first(where: { $0.familyCode == 0x41 }))
+        let driver = DS1923Driver(transport: sim, rom: rom)
+        try await driver.stopMission()
+        try await driver.haltClock()
+        do {
+            _ = try await driver.forceConversion()
+            XCTFail("Expected forceConversion to throw while the RTC oscillator is halted")
+        } catch let error as OneWireError {
+            guard case .unsupportedOperation = error else {
+                return XCTFail("Unexpected OneWireError: \(error)")
+            }
+        }
+    }
+
     func testSyncAndHaltClockBlockedWhileMissionActive() async throws {
         let sim = SimulatedDS1923Transport()
         try await sim.open()

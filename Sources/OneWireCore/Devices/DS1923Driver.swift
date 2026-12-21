@@ -290,6 +290,12 @@ public final class DS1923Driver: Sendable {
         if status.isMissionActive {
             throw OneWireError.missionActiveCannotForceConversion
         }
+        // Datasheet p.19/p.34: a conversion with the RTC oscillator stopped leaves the DS1923 in an unrecoverable state.
+        if !status.isOscillatorEnabled {
+            throw OneWireError.unsupportedOperation(
+                "The iButton clock is halted. Use Sync Clock first — a conversion with the oscillator stopped can permanently lock the DS1923 (datasheet p.19)."
+            )
+        }
         let calibration = try await readCalibration()
         try await transport.matchROM(rom)
         try await transport.writeBytes([0x55, 0xFF])
@@ -322,6 +328,14 @@ public final class DS1923Driver: Sendable {
         page16[0x05] = toBCD(year % 100)
         page16[0x12] |= 0x01
         try await writeRegisterPage(page: 16, bytes: page16)
+
+        // Verify the iButton really accepted the write (Copy Scratchpad gives no direct error).
+        let state = try await readClockState()
+        guard state.isRunning else {
+            throw OneWireError.unsupportedOperation(
+                "The iButton did not accept the clock synchronization (oscillator is still halted). Re-seat the iButton on the probe and try again."
+            )
+        }
     }
 
     public func haltClock() async throws {
@@ -443,6 +457,14 @@ public final class DS1923Driver: Sendable {
         page16[0x18] = UInt8((config.startDelayMinutes >> 16) & 0xFF)
 
         try await writeRegisterPage(page: 16, bytes: page16)
+
+        // Verify the configuration landed before arming the mission.
+        let check = try await readMemoryPage(page: 16)
+        guard (check[0x12] & 0x01) != 0, (check[0x13] & 0x3F) == (missionCtrl & 0x3F) else {
+            throw OneWireError.unsupportedOperation(
+                "The iButton did not accept the mission configuration or the clock is still halted. The mission was NOT started. Re-seat the iButton and try again."
+            )
+        }
 
         try await transport.matchROM(rom)
         try await transport.writeBytes([0xCC] + passwords.effectiveFullAccessBytes + [0xFF])
