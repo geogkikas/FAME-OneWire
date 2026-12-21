@@ -4,6 +4,14 @@ Native Apple Silicon macOS application for the **DS9490R#** USB-to-1-Wire adapte
 
 ---
 
+## Supported Hardware & Limitations
+
+- **Verified & Supported:** **DS1923-F5# Hygrochron** (family code `0x41`) using the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
+- **Other iButton Models (e.g., DS1921G/H/Z, DS1922L/T/E, DS1925, DS199x):** **Not supported / untested** for mission logging, calibration, or clock control. Their ROM address will still be detected on the bus (just like the adapter's internal `DS1990A` ID), and only basic read-only device info is shown — the app will not attempt to read or write mission registers on other device families.
+- **Multiple Sensors Simultaneously:** Untested; connect **1 sensor at a time** on the probe.
+
+---
+
 ## Which Version Should I Use?
 
 This repository maintains two editions so teams have both a modern daily-use research tool and an exact Windows reference:

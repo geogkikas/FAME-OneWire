@@ -6,7 +6,31 @@ struct DescriptionTabView: View {
 
     var body: some View {
         ScrollView {
-            GroupBox("1-Wire Device Description") {
+            VStack(alignment: .leading, spacing: 12) {
+                if rom.familyCode != 0x41 && rom.familyCode != 0x81 && rom.familyCode != 0x01 {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.title3)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Unsupported / Untested iButton Model (Family 0x\(String(format: "%02X", rom.familyCode)))")
+                                .font(.subheadline.weight(.semibold))
+                            Text("OneWireViewer for macOS is currently verified exclusively for the DS1923-F5# Hygrochron (Family 0x41), one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.orange.opacity(0.35), lineWidth: 0.75)
+                    )
+                }
+
+                GroupBox("1-Wire Device Description") {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Device Address:")
@@ -37,6 +61,7 @@ struct DescriptionTabView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
+            }
             }
             .padding()
         }
