@@ -54,7 +54,7 @@ public final class DS1923Driver: Sendable {
         let ctrl1 = regs[0x12]
         let missionCtrl = regs[0x13]
         let statusReg = regs[0x15]
-        let ehss = (missionCtrl & 0x40) != 0
+        let ehss = (ctrl1 & 0x02) != 0
         let sampleRateSeconds = max(1, ehss ? rawRate : rawRate * 60)
 
         let startDelay = Int(regs[0x16]) | (Int(regs[0x17]) << 8) | (Int(regs[0x18]) << 16)
@@ -320,6 +320,11 @@ public final class DS1923Driver: Sendable {
         page16[0x06] = UInt8(encodedRate & 0xFF)
         page16[0x07] = UInt8((encodedRate >> 8) & 0x3F)
         page16[0x12] |= 0x01 // EOSC = 1
+        if useSeconds {
+            page16[0x12] |= 0x02 // EHSS = 1 (seconds)
+        } else {
+            page16[0x12] &= ~0x02 // EHSS = 0 (minutes)
+        }
 
         var missionCtrl: UInt8 = 0
         if config.enableTemperature { missionCtrl |= 0x01 }
@@ -328,7 +333,6 @@ public final class DS1923Driver: Sendable {
         if config.humidityResolution == .high11Or12Bit { missionCtrl |= 0x08 }
         if config.enableRollover { missionCtrl |= 0x10 }
         if config.enableSUTA { missionCtrl |= 0x20 }
-        if useSeconds { missionCtrl |= 0x40 } // EHSS
         page16[0x13] = missionCtrl
 
         page16[0x16] = UInt8(config.startDelayMinutes & 0xFF)

@@ -14,15 +14,17 @@
 ## 2. Key Register Addresses (Pages 16–17)
 | Address | Name | Description |
 |---|---|---|
-| `0200h–0206h` | RTC | Seconds, Minutes, Hours, Day, Date, Month, Year (BCD); bit 7 of `020Ch`/`0212h` controls `EOSC` |
+| `0200h–0205h` | RTC | Seconds, Minutes, Hours (12/24h), Date, Month, Year (BCD, 2000+) |
+| `0206h–0207h` | Sample Rate | 14-bit little-endian (`& 0x3FFF`); seconds if `EHSS=1`, minutes if `EHSS=0` |
 | `020Ch–020Dh` | Temp Latest | Latest Temperature Conversion Result (Low/High byte) |
 | `020Eh–020Fh` | RH Latest | Latest Humidity Conversion Result (Low/High byte) |
-| `0210h–0211h` | Sample Rate | Sampling interval (16-bit little-endian; units determined by `EHSS`/Control) |
-| `0212h` | Control 1 | `EOSC` (Enable Oscillator), `EHSS` (Extended High Sample Speed), clock/alarm bits |
-| `0213h` | Mission Control | `ETL` (Enable Temp), `EHL` (Enable RH), `TLFS` (16-bit Temp), `HLFS` (16-bit RH), `RO` (Rollover), `SUTA` (Start Upon Temp Alarm) |
-| `0214h–0215h` | Status | `MIP` (Mission In Progress), `WFTA` (Waiting For Temp Alarm), `MEMCLR` (Memory Cleared), Alarm flags |
-| `0216h–021Ah` | Start Delay / Mission Timestamp | Mission start delay (minutes) and mission start RTC timestamp |
-| `0220h–0222h` | Sample Counter | Total mission samples recorded (24-bit) |
+| `0212h` | Control 1 | Bit 0 (`0x01`): `EOSC` (Enable Oscillator); Bit 1 (`0x02`): `EHSS` (1 = seconds, 0 = minutes) |
+| `0213h` | Mission Control | `ETL` (`0x01`), `EHL` (`0x02`), `TLFS` (`0x04`), `HLFS` (`0x08`), `RO` (`0x10`), `SUTA` (`0x20`) |
+| `0214h` | Alarm Flags | Temperature / Humidity high & low excursion flags |
+| `0215h` | General Status | Bit 1 (`0x02`): `MIP` (Mission In Progress), Bit 2 (`0x04`): `WFTA`, Bit 3 (`0x08`): `MEMCLR` |
+| `0216h–0218h` | Start Delay | 24-bit little-endian mission start delay (minutes) |
+| `0219h–021Eh` | Mission Timestamp | Mission start RTC timestamp (6 bytes BCD) |
+| `0220h–0222h` | Sample Counter | Total mission samples recorded (24-bit little-endian) |
 
 ## 3. 1-Wire Function Commands (after `Match ROM 0x55` or `Skip ROM 0xCC`)
 | Code | Command | Purpose |
@@ -31,8 +33,14 @@
 | `0xAA` | Read Scratchpad | Verify TA1/TA2/E-S and scratchpad payload |
 | `0x99` | Copy Scratchpad (w/ Password) | Commit scratchpad to SRAM/Registers (`0200h–023Fh`) |
 | `0x69` | Read Memory with Password & CRC | Read memory pages with 16-bit inverted CRC (`CRC-16/ARC`) |
-| `0x55` | Force Conversion | Trigger immediate on-demand temperature/humidity conversion (when mission inactive) |
-| `0xCC` / `0x66` / `0x3C` | Mission Control / Stop / Clear | Start Mission, Stop Mission (`MIP -> 0`), Clear Data-Log & Counters (`MEMCLR -> 1`) |
+| `0x55` (+ `0xFF`) | Force Conversion | Trigger immediate on-demand temperature/humidity conversion (when mission inactive) |
+| `0xCC` (+ 8B pw + `0xFF`) | Start Mission | Arm/start logging mission (`MIP -> 1`) |
+| `0x33` (+ 8B pw + `0xFF`) | Stop Mission | Halt active logging mission (`MIP -> 0`) |
+| `0x96` (+ 8B pw + `0xFF`) | Clear Memory | Clear data-log & counters (`MEMCLR -> 1`) |
+
+### Data-Log Partition Layout (`0x1000–0x2FFF`, Big-Endian 16-bit `[MSB, LSB]`)
+- **Temperature:** Starts at `1000h` (Page 128) when `ETL = 1`.
+- **Humidity:** Starts at `1000h` (Page 128) if only humidity; `2000h` (Page 256) if `TLFS == HLFS`; `1A00h` (Page 208) if `!TLFS && HLFS`; `2400h` (Page 288) if `TLFS && !HLFS`.
 
 ## 4. Raw-to-Physical Conversion Formulas
 ### Temperature (°C)

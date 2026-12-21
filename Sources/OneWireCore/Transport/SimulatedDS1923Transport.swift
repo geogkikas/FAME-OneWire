@@ -190,10 +190,10 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         // Sample rate = 600s (0x0258) with EHSS=1 (seconds)
         memory[0x0206] = 0x58
         memory[0x0207] = 0x02
-        // Control 1 (0x0212): EOSC = 1 (bit 0)
-        memory[0x0212] = 0x01
-        // Mission Control (0x0213): ETL=1 (0x01), EHL=1 (0x02), TLFS=1 (0x04), HLFS=1 (0x08), RO=1 (0x10), EHSS=1 (0x40)
-        memory[0x0213] = 0x5F
+        // Control 1 (0x0212): EOSC = 1 (bit 0) | EHSS = 1 (bit 1, seconds)
+        memory[0x0212] = 0x03
+        // Mission Control (0x0213): ETL=1 (0x01), EHL=1 (0x02), TLFS=1 (0x04), HLFS=1 (0x08), RO=1 (0x10)
+        memory[0x0213] = 0x1F
         // Status (0x0215): MIP=0 (completed mission ready to inspect)
         memory[0x0215] = 0x00
 

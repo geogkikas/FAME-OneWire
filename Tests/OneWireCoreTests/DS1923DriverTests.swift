@@ -77,4 +77,18 @@ final class DS1923DriverTests: XCTestCase {
         let statusAfterHalt = try await driver.readStatus()
         XCTAssertFalse(statusAfterHalt.isOscillatorEnabled)
     }
+
+    func testSampleRateMinutesModeWhenEHSSIsZeroInControl1() async throws {
+        let sim = SimulatedDS1923Transport()
+        // Mirror live DS1923-F5# settings: rate=5, EHSS=0 (0x0212=0x01), missionCtrl=0xC7
+        sim.memory[0x0206] = 0x05
+        sim.memory[0x0207] = 0x00
+        sim.memory[0x0212] = 0x01 // EOSC=1, EHSS=0 (minutes)
+        sim.memory[0x0213] = 0xC7 // ETL=1, EHL=1, TLFS=1, HLFS=0
+        try await sim.open()
+        let driver = DS1923Driver(transport: sim, rom: sim.ds1923ROM)
+
+        let status = try await driver.readStatus()
+        XCTAssertEqual(status.sampleRateSeconds, 300)
+    }
 }
