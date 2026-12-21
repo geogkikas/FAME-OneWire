@@ -1,53 +1,113 @@
 # OneWireViewer for macOS
 
-Native macOS application for the **DS9490R#** USB-to-1-Wire adapter and **DS1923-F5#** Hygrochron iButton.
+Native Apple Silicon macOS application for the **DS9490R#** USB-to-1-Wire adapter and **DS1923-F5#** Hygrochron iButton.
+
+---
+
+## Which Version Should I Use?
+
+This repository maintains two editions so teams have both a modern daily-use research tool and an exact Windows reference:
+
+| Edition | Branch & Tag | Who It Is For | Key Features |
+| :--- | :--- | :--- | :--- |
+| **Researcher UX (Recommended)** | `feature/researcher-ux` (`v2.0.0-researcher`) | **All researchers & daily field/lab work** | Single-page Minimal UI (`#28282A` dark theme), 1-click **Download & Restart** (verifies CSVs on disk before clearing), Study Presets, quick sample rates (`30s`–`30m`), live capacity/duration/end-date calculator, interactive combined Temp & RH charts (zoom + hover crosshair), color-coded Rollover & Resolution badges, Battery Health Estimate, automatic clock sync on mission start, automatic clock halt on mission stop, full 4-stage RH calibration + `QC_Flag`. |
+| **Classic** | `main` (`v1.1.0-classic`) | Users needing **exact Windows 1-Wire Viewer parity** or low-level tabs | All 8 original Windows tabs (*Description*, *Real-Time Temp*, *Real-Time Humidity*, *Clock*, *Memory*, *File*, *Password*, *Mission*) plus an optional Minimal Mode toggle. Includes all core hardware, calibration, clock-sync/halt, and CSV fixes. |
+
+> **Recommendation:** Install **Researcher UX (`feature/researcher-ux`)** unless you specifically need the low-level *Memory*, *File*, or *Password* tabs.
+
+---
 
 ## Requirements
 
 - Mac with **macOS 14 (Sonoma)** or newer (Apple Silicon)
 - **DS9490R#** USB-to-1-Wire adapter (no separate kernel driver required)
+- For building from source:
+  - **Xcode Command Line Tools**: `xcode-select --install`
+  - **Homebrew**: [brew.sh](https://brew.sh)
+  - GitHub access to this private repository (authenticated via `gh auth login` or SSH/HTTPS credentials)
 
 ---
 
-## Option 1: Install Prebuilt App (`OneWireViewer.app`)
+## One-Command Install (Builds, Installs to `/Applications`, and Cleans Up)
 
-If you received a compiled `OneWireViewer.app`:
+These commands install `libusb` if needed, clone only the selected branch into a temporary folder, build `OneWireViewer.app`, install it into `/Applications`, unblock Gatekeeper, and **automatically delete the temporary clone and build caches** so only `/Applications/OneWireViewer.app` remains.
+
+### Option A: Researcher UX (Recommended)
+
+```bash
+(
+  set -euo pipefail
+  TMP_DIR="$(mktemp -d /tmp/owv-install.XXXXXX)"
+  trap 'rm -rf "$TMP_DIR" /tmp/owv-build /tmp/clang-module-cache' EXIT
+  brew list libusb >/dev/null 2>&1 || brew install libusb pkg-config
+  git clone --depth 1 --branch feature/researcher-ux https://github.com/geogkikas/OneWireViewer_MacOS.git "$TMP_DIR/repo"
+  cd "$TMP_DIR/repo"
+  ./scripts/bundle_app.sh
+  rm -rf /Applications/OneWireViewer.app
+  cp -R build/OneWireViewer.app /Applications/OneWireViewer.app
+  xattr -cr /Applications/OneWireViewer.app
+  echo "Installed /Applications/OneWireViewer.app (Researcher UX) and cleaned up temporary files."
+)
+```
+
+### Option B: Classic (Windows Parity)
+
+```bash
+(
+  set -euo pipefail
+  TMP_DIR="$(mktemp -d /tmp/owv-install.XXXXXX)"
+  trap 'rm -rf "$TMP_DIR" /tmp/owv-build /tmp/clang-module-cache' EXIT
+  brew list libusb >/dev/null 2>&1 || brew install libusb pkg-config
+  git clone --depth 1 --branch main https://github.com/geogkikas/OneWireViewer_MacOS.git "$TMP_DIR/repo"
+  cd "$TMP_DIR/repo"
+  ./scripts/bundle_app.sh
+  rm -rf /Applications/OneWireViewer.app
+  cp -R build/OneWireViewer.app /Applications/OneWireViewer.app
+  xattr -cr /Applications/OneWireViewer.app
+  echo "Installed /Applications/OneWireViewer.app (Classic) and cleaned up temporary files."
+)
+```
+
+---
+
+## Installing a Prebuilt `.app` (No Xcode or Homebrew Needed)
+
+If you received a compiled `OneWireViewer.app` directly:
 
 1. Move `OneWireViewer.app` into `/Applications`.
 2. Because the app is ad-hoc signed, macOS Gatekeeper may block the first launch. Run this once in **Terminal**:
    ```bash
    xattr -cr /Applications/OneWireViewer.app
    ```
-3. Open **OneWireViewer** from `/Applications` (or Spotlight). `libusb` is already bundled inside the app, so no extra packages are needed.
+3. Open **OneWireViewer** from `/Applications` or Spotlight (`libusb` is bundled inside the app).
 
 ---
 
-## Option 2: Build and Install from Source
+## Quick Usage Guide
 
-1. Install Xcode Command Line Tools (if not already installed):
-   ```bash
-   xcode-select --install
-   ```
-2. Install [Homebrew](https://brew.sh) (if not already installed), then install `libusb` and `pkg-config`:
-   ```bash
-   brew install libusb pkg-config
-   ```
-3. Clone the repository and choose the branch you want (`main` for Classic, or `feature/researcher-ux` for the Researcher UI):
-   ```bash
-   git clone https://github.com/geogkikas/OneWireViewer_MacOS.git
-   cd OneWireViewer_MacOS
-   git checkout feature/researcher-ux   # omit for main
-   ```
-4. Build the standalone `.app` bundle and copy it to `/Applications`:
-   ```bash
-   ./scripts/bundle_app.sh
-   cp -R build/OneWireViewer.app /Applications/
-   ```
-5. Open `/Applications/OneWireViewer.app`.
+### Connecting Hardware
+1. Plug the **DS9490R#** USB adapter directly into your Mac (or a powered USB hub) and seat the **DS1923-F5#** iButton in the probe.
+2. The device (`...41`) appears in the left **Devices** sidebar automatically.
+
+### Daily Workflow (Researcher UX)
+- **Download & Restart…** (recommended between study legs): Downloads all readings, writes & verifies the selected CSVs (`TEMP`, `HUM`, `COMBINED`) on disk, and only then clears memory, syncs the clock, and starts the next mission.
+- **New Mission…**: Choose a Study Preset or configure Sampling Rate (`30s`–`30m` quick chips or custom), Rollover, and Channel Resolutions (`11-bit` Temp / `12-bit` RH recommended). Capacity, max duration, and estimated end date update live.
+- **Stop**: Stops the active mission and **automatically halts the RTC clock** to preserve battery life while the sensor is idle.
+- **Clock Safety**:
+  - Starting any mission **always synchronizes and wakes the DS1923 RTC** to Mac time automatically.
+  - **Sync Clock** and **Halt** are automatically disabled while a mission is active because DS1923 register pages are hardware write-protected during logging (datasheet p. 28).
+- **Export & Humidity Calibration**:
+  - All 4 DS1923 humidity calibrations (*Factory Page 18*, *%RH Temperature Compensation*, *Saturation Drift Compensation*, *Limit 0–100%*) are enabled by default.
+  - Readings `< 0 %RH` are exported as blank cells with `QC_Flag = INVALID_BELOW_0` rather than clamped to `0`.
+  - See [docs/HUMIDITY_CALIBRATION_GUIDE.md](docs/HUMIDITY_CALIBRATION_GUIDE.md) for downstream analysis notes and Windows legacy CSV differences.
+
+### When to Use Classic (`main`)
+- Use `main` if you need to inspect or edit raw **Memory** pages, manage **1-Wire Files**, configure hardware **Passwords**, or verify behavior against the legacy Windows 1-Wire Viewer tabs.
 
 ---
 
-## Connection Notes
+## Connection & Troubleshooting Notes
 
-- Only one app or process can claim the **DS9490R#** USB interface at a time. Make sure no other instance of `OneWireViewer` is running in the background.
-- If the adapter is not detected through an unpowered USB hub, connect it directly to the Mac (or through a powered hub).
+- **Single-process USB lock:** Only one app or terminal process can claim the **DS9490R#** USB interface at a time. Make sure no other instance of `OneWireViewer` is running in the background.
+- **USB power:** If the adapter is not detected through an unpowered USB hub, connect it directly to the Mac or through a powered hub.
+- **Gatekeeper warning:** If macOS says the app cannot be opened or is damaged, run `xattr -cr /Applications/OneWireViewer.app`.
