@@ -85,7 +85,7 @@ struct MissionTabView: View {
     }
 
     private var actionButtonsBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if vm.canDownloadAndRestart {
                 Button {
                     vm.showTurnaroundSheet = true
@@ -146,7 +146,7 @@ struct MissionTabView: View {
                     await vm.refreshClock()
                 }
             } label: {
-                Image(systemName: "arrow.clockwise")
+                Label("Refresh", systemImage: "arrow.clockwise")
             }
             .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
             .help("Refresh Mission & Clock")
@@ -165,7 +165,7 @@ struct MissionTabView: View {
             Button {
                 showCalibrationPopover.toggle()
             } label: {
-                Image(systemName: "slider.horizontal.3")
+                Label("Calibration", systemImage: "slider.horizontal.3")
             }
             .help("Humidity Calibration Settings")
             .fixedSize()
@@ -183,7 +183,7 @@ struct MissionTabView: View {
                 .frame(width: 265, alignment: .leading)
             }
         }
-        .controlSize(.regular)
+        .controlSize(.small)
     }
 
     private func kpiSummaryRow(summary: DS1923MissionSummary, status: DS1923Status) -> some View {

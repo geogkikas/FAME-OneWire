@@ -101,7 +101,7 @@ struct MainWindowView: View {
             .padding(.vertical, 4)
             .background(AppTheme.canvas(colorScheme))
         }
-        .frame(minWidth: 1020, minHeight: 650)
+        .frame(minWidth: 1120, minHeight: 650)
         .navigationTitle(windowTitle)
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {

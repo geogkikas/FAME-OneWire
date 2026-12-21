@@ -114,7 +114,7 @@ struct ClockControlPill: View {
     private static let clockFormatter: DateFormatter = {
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        df.dateFormat = "dd MMM HH:mm:ss"
         return df
     }()
 
@@ -150,7 +150,7 @@ struct ClockControlPill: View {
                 Button {
                     Task { await vm.syncClock() }
                 } label: {
-                    Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Sync Clock", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.borderless)
@@ -161,8 +161,8 @@ struct ClockControlPill: View {
                     Button {
                         Task { await vm.haltClock() }
                     } label: {
-                        Image(systemName: "pause.fill")
-                            .font(.caption)
+                        Label("Halt", systemImage: "pause.fill")
+                            .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.borderless)
                     .disabled(vm.isBusy)
