@@ -19,7 +19,7 @@ public enum TemperatureUnit: String, CaseIterable, Sendable {
     }
 }
 
-public enum DS1923Resolution: String, CaseIterable, Sendable {
+public enum DS1923Resolution: String, CaseIterable, Sendable, Codable {
     case low8Bit
     case high11Or12Bit
 
@@ -157,7 +157,7 @@ public struct DS1923DataLogLayout: Sendable, Equatable {
     }
 }
 
-public struct DS1923MissionConfig: Sendable, Equatable {
+public struct DS1923MissionConfig: Sendable, Equatable, Codable {
     public var synchronizeClock: Bool = true
     public var enableRollover: Bool = true
     public var useOneSecondTest: Bool = false
@@ -205,11 +205,51 @@ public struct DS1923RealTimeReading: Sendable, Equatable {
     public let humidityPercent: Double
 }
 
+public enum DS1923HumidityQCFlag: String, Sendable, Equatable {
+    case ok = "OK"
+    case clampedOver100 = "CLAMPED_OVER_100"
+    case invalidBelow0 = "INVALID_BELOW_0"
+}
+
+public struct DS1923HumidityEvaluation: Sendable, Equatable {
+    public let value: Double?
+    public let qcFlag: DS1923HumidityQCFlag
+
+    public init(value: Double?, qcFlag: DS1923HumidityQCFlag) {
+        self.value = value
+        self.qcFlag = qcFlag
+    }
+}
+
 public struct DS1923MissionData: Sendable, Equatable {
     public let rom: ROMAddress
     public let status: DS1923Status
     public let calibration: DS1923CalibrationData
     public let samples: [DS1923Sample]
+
+    public func evaluatedHumidityValues(
+        factoryCalibrated: Bool = true,
+        tempCompensated: Bool,
+        saturationDriftCompensated: Bool = true,
+        limitSaturationDrift: Bool
+    ) -> [DS1923HumidityEvaluation?] {
+        let unclamped = humidityValues(
+            factoryCalibrated: factoryCalibrated,
+            tempCompensated: tempCompensated,
+            saturationDriftCompensated: saturationDriftCompensated,
+            limitSaturationDrift: false
+        )
+        return unclamped.map { maybeRH in
+            guard let rh = maybeRH else { return nil }
+            if rh < 0.0 {
+                return DS1923HumidityEvaluation(value: nil, qcFlag: .invalidBelow0)
+            }
+            if limitSaturationDrift && rh > 100.0 {
+                return DS1923HumidityEvaluation(value: 100.0, qcFlag: .clampedOver100)
+            }
+            return DS1923HumidityEvaluation(value: rh, qcFlag: .ok)
+        }
+    }
 
     public func humidityValues(
         factoryCalibrated: Bool = true,
