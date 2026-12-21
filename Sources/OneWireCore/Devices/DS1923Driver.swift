@@ -58,9 +58,10 @@ public final class DS1923Driver: Sendable {
         let regs = page16 + page17 // 0x0200..0x023F
 
         let rawRate = Int(regs[0x06]) | (Int(regs[0x07] & 0x3F) << 8)
+        let tempAlarmCtrl = regs[0x10] // 0210h: b0=ETLA, b1=ETHA
+        let rhAlarmCtrl = regs[0x11]   // 0211h: b0=EHLA, b1=EHHA
         let ctrl1 = regs[0x12]
         let missionCtrl = regs[0x13]
-        let alarmCtrl = regs[0x14]
         let statusReg = regs[0x15]
         let ehss = (ctrl1 & 0x02) != 0
         let sampleRateSeconds = max(1, ehss ? rawRate : rawRate * 60)
@@ -95,16 +96,16 @@ public final class DS1923Driver: Sendable {
             return missionStart
         }()
 
-        let tempLowAlarm: Double? = (alarmCtrl & 0x01) != 0
+        let tempLowAlarm: Double? = (tempAlarmCtrl & 0x01) != 0
             ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x08], highResolution: false)
             : nil
-        let tempHighAlarm: Double? = (alarmCtrl & 0x02) != 0
+        let tempHighAlarm: Double? = (tempAlarmCtrl & 0x02) != 0
             ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x09], highResolution: false)
             : nil
-        let rhLowAlarm: Double? = (alarmCtrl & 0x04) != 0
+        let rhLowAlarm: Double? = (rhAlarmCtrl & 0x01) != 0
             ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0A], highResolution: false)
             : nil
-        let rhHighAlarm: Double? = (alarmCtrl & 0x08) != 0
+        let rhHighAlarm: Double? = (rhAlarmCtrl & 0x02) != 0
             ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0B], highResolution: false)
             : nil
 
@@ -340,16 +341,14 @@ public final class DS1923Driver: Sendable {
 
     public func readPasswordStatus() async throws -> DS1923PasswordStatus {
         let page17 = try await readMemoryPage(page: 17)
-        // Register 0x0226 (page 17 offset 0x06): password enable bits (bit 0 = RO enabled, bit 1 = FA enabled / global)
-        let devCfg = page17[0x06]
-        let hasRO = (devCfg & 0x01) != 0
-        let hasFA = (devCfg & 0x02) != 0
+        // Register 0x0227 (page 17 offset 0x07): EPW == 0xAA enables both RO and FA password checking
+        let epwEnabled = page17[0x07] == 0xAA
         return DS1923PasswordStatus(
-            hasReadOnlyPassword: hasRO,
-            hasFullAccessPassword: hasFA,
+            hasReadOnlyPassword: epwEnabled,
+            hasFullAccessPassword: epwEnabled,
             isSoftwareReadOnlySet: passwords.isSoftwareReadOnlySet,
             isSoftwareFullAccessSet: passwords.isSoftwareFullAccessSet,
-            isPasswordProtectionEnabled: hasRO || hasFA
+            isPasswordProtectionEnabled: epwEnabled
         )
     }
 
@@ -369,11 +368,8 @@ public final class DS1923Driver: Sendable {
 
     public func setPasswordProtectionEnabled(_ enabled: Bool) async throws {
         var page17 = try await readMemoryPage(page: 17)
-        if enabled {
-            page17[0x06] |= 0x03
-        } else {
-            page17[0x06] &= ~0x03
-        }
+        // Register 0x0227 (page 17 offset 0x07): 0xAA = enabled, any other value (0x00) = disabled
+        page17[0x07] = enabled ? 0xAA : 0x00
         try await writeRegisterPage(page: 17, bytes: page17)
     }
 

@@ -88,9 +88,11 @@ final class DS1923DriverTests: XCTestCase {
         sim.memory[0x0207] = 0x00
         sim.memory[0x0212] = 0x01 // EOSC=1, EHSS=0 (minutes)
         sim.memory[0x0213] = 0xC7 // ETL=1, EHL=1, TLFS=1, HLFS=0
+        // Enable temp low/high alarms in 0x0210 (ETLA=b0, ETHA=b1)
         sim.memory[0x0208] = 0x4E // (78/2 - 41) = -2.0 C
         sim.memory[0x0209] = 0xA2 // (162/2 - 41) = +40.0 C
-        sim.memory[0x0214] = 0x03 // Temp Low & High alarms enabled
+        sim.memory[0x0210] = 0x03 // Temp Low & High alarms enabled
+        sim.memory[0x0211] = 0xFC // Humidity alarms disabled (bits 2..7 always 1)
         try await sim.open()
         let driver = DS1923Driver(transport: sim, rom: sim.ds1923ROM)
 

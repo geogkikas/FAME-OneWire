@@ -31,5 +31,12 @@ final class DS1923PasswordTests: XCTestCase {
         XCTAssertFalse(pwStatus.hasFullAccessPassword)
         XCTAssertFalse(pwStatus.isSoftwareReadOnlySet)
         XCTAssertFalse(pwStatus.isSoftwareFullAccessSet)
+
+        // EPW at 0x0227 == 0xAA enables password protection
+        sim.memory[0x0227] = 0xAA
+        let enabledStatus = try await driver.readPasswordStatus()
+        XCTAssertTrue(enabledStatus.hasReadOnlyPassword)
+        XCTAssertTrue(enabledStatus.hasFullAccessPassword)
+        XCTAssertTrue(enabledStatus.isPasswordProtectionEnabled)
     }
 }
