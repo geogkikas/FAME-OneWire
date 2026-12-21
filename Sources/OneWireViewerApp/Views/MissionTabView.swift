@@ -30,7 +30,7 @@ struct MissionTabView: View {
                     .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
             )
 
-            if vm.isBusy {
+            if vm.isDownloadingMission {
                 ProgressView(value: vm.downloadProgress)
                     .progressViewStyle(.linear)
                     .tint(.accentColor)
@@ -316,7 +316,7 @@ struct MissionTabView: View {
             tempPoints: temperaturePoints,
             rhPoints: humidityPoints,
             tempUnit: vm.temperatureUnit,
-            isLoading: vm.isBusy
+            isLoading: vm.isDownloadingMission
         )
     }
 
@@ -467,7 +467,7 @@ struct MissionTabView: View {
         } else {
             VStack {
                 Spacer()
-                if vm.isBusy {
+                if vm.isDownloadingMission {
                     ProgressView()
                         .controlSize(.small)
                 } else {

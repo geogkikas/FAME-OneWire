@@ -127,7 +127,10 @@ final class OneWireViewModel: ObservableObject {
 
     // UI state
     @Published private(set) var isBusy: Bool = false
+    @Published private(set) var isDownloadingMission: Bool = false
+    @Published private(set) var deviceClockSyncedAt: Date?
     private var busyDepth: Int = 0
+    private var isRefreshingClock: Bool = false
     @Published var downloadProgress: Double = 0
     @Published var errorMessage: String?
     @Published var statusBanner: String?
@@ -222,6 +225,7 @@ final class OneWireViewModel: ObservableObject {
         missionData = nil
         realTimeReading = nil
         deviceClock = nil
+        deviceClockSyncedAt = nil
         memoryPages = []
         selectedROM = nil
         devices = []
@@ -238,7 +242,7 @@ final class OneWireViewModel: ObservableObject {
     }
 
     func pollDevices() async {
-        guard searchMode != .paused, !isBusy else { return }
+        guard searchMode != .paused, !isBusy, !isRefreshingClock else { return }
         if !transport.isConnected {
             do {
                 try await transport.open()
@@ -282,6 +286,7 @@ final class OneWireViewModel: ObservableObject {
                 liveTempHistory = []
                 liveHumidityHistory = []
                 deviceClock = nil
+                deviceClockSyncedAt = nil
                 isClockRunning = true
                 passwordStatus = nil
                 memoryPages = []
@@ -299,6 +304,8 @@ final class OneWireViewModel: ObservableObject {
     func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         await withBusy {
+            isDownloadingMission = true
+            defer { isDownloadingMission = false }
             downloadProgress = 0
             do {
                 let data = try await driver.readMissionData { [weak self] prog in
@@ -384,12 +391,33 @@ final class OneWireViewModel: ObservableObject {
         await performForcedConversion()
     }
 
-    func refreshClock(driver explicitDriver: DS1923Driver? = nil) async {
+    func displayedDeviceClock(at now: Date) -> Date? {
+        guard let clock = deviceClock else { return nil }
+        guard isClockRunning, let anchor = deviceClockSyncedAt else { return clock }
+        return clock.addingTimeInterval(max(0, now.timeIntervalSince(anchor)))
+    }
+
+    func refreshClock(driver explicitDriver: DS1923Driver? = nil, silent: Bool = false) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
+        if silent {
+            guard !isBusy, !isRefreshingClock else { return }
+            isRefreshingClock = true
+            defer { isRefreshingClock = false }
+            do {
+                let state = try await driver.readClockState()
+                deviceClock = state.date
+                deviceClockSyncedAt = Date()
+                isClockRunning = state.isRunning
+            } catch {
+                // Ignore transient background clock poll errors to avoid banner spam
+            }
+            return
+        }
         await withBusy {
             do {
                 let state = try await driver.readClockState()
                 deviceClock = state.date
+                deviceClockSyncedAt = Date()
                 isClockRunning = state.isRunning
             } catch {
                 errorMessage = error.localizedDescription
@@ -404,6 +432,7 @@ final class OneWireViewModel: ObservableObject {
                 try await driver.syncClock(to: Date())
                 let state = try await driver.readClockState()
                 deviceClock = state.date
+                deviceClockSyncedAt = Date()
                 isClockRunning = state.isRunning
                 statusBanner = "Real-Time Clock synchronized with Mac system time."
                 errorMessage = nil
@@ -418,6 +447,7 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.haltClock()
+                deviceClockSyncedAt = Date()
                 isClockRunning = false
                 statusBanner = "Real-Time Clock halted (low-power battery preservation mode)."
                 await refreshMissionResults(driver: driver)
