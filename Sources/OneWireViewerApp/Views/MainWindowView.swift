@@ -82,6 +82,7 @@ struct MainWindowView: View {
             }
         }
         .frame(minWidth: 960, minHeight: 620)
+        .navigationTitle("OneWireViewer — \(vm.selectedROM?.hexString ?? vm.adapterStatusText)")
     }
 
     private func availableTabs(for rom: ROMAddress) -> [OneWireViewModel.MainTab] {

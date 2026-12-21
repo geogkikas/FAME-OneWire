@@ -126,20 +126,20 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
             memory[0x020F] = UInt8((rawRH >> 8) & 0xFF)
 
         case 0xCC: // Start Mission
-            memory[0x0214] |= 0x02 // MIP = 1
-            memory[0x0215] &= ~0x01 // MEMCLR = 0
+            memory[0x0215] |= 0x02 // MIP = 1
+            memory[0x0215] &= ~0x08 // MEMCLR = 0
 
-        case 0x66: // Stop Mission
-            memory[0x0214] &= ~0x02 // MIP = 0
+        case 0x33: // Stop Mission
+            memory[0x0215] &= ~0x02 // MIP = 0
 
-        case 0x3C: // Clear Memory
+        case 0x96: // Clear Memory
             for i in 0x1000..<memory.count {
                 memory[i] = 0x00
             }
             memory[0x0220] = 0
             memory[0x0221] = 0
             memory[0x0222] = 0
-            memory[0x0215] |= 0x01 // MEMCLR = 1
+            memory[0x0215] |= 0x08 // MEMCLR = 1
 
         default:
             break
@@ -183,29 +183,29 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         memory[0x0200] = toBCD(comps.second ?? 0)
         memory[0x0201] = toBCD(comps.minute ?? 0)
         memory[0x0202] = toBCD(comps.hour ?? 12)
-        memory[0x0203] = 0x01
-        memory[0x0204] = toBCD(comps.day ?? 1)
-        memory[0x0205] = toBCD(comps.month ?? 1)
-        memory[0x0206] = toBCD((comps.year ?? 2026) % 100)
+        memory[0x0203] = toBCD(comps.day ?? 1)
+        memory[0x0204] = toBCD(comps.month ?? 1) | 0x80 // Century bit = 20xx
+        memory[0x0205] = toBCD((comps.year ?? 2026) % 100)
 
-        // Control: EOSC=1 (0x0212 bit 7), Sample rate = 600s (10 min)
-        memory[0x0210] = 0x58
-        memory[0x0211] = 0x02 // 600 = 0x0258
-        memory[0x0212] = 0x80 // EOSC = 1
-        // Mission Control (0x0213): ETL=1 (0x01), EHL=1 (0x02), TLFS=1 (0x04), HLFS=1 (0x08), RO=1 (0x10)
-        memory[0x0213] = 0x1F
-        // Status (0x0214): MIP=0 (completed mission ready to inspect)
-        memory[0x0214] = 0x00
+        // Sample rate = 600s (0x0258) with EHSS=1 (seconds)
+        memory[0x0206] = 0x58
+        memory[0x0207] = 0x02
+        // Control 1 (0x0212): EOSC = 1 (bit 0)
+        memory[0x0212] = 0x01
+        // Mission Control (0x0213): ETL=1 (0x01), EHL=1 (0x02), TLFS=1 (0x04), HLFS=1 (0x08), RO=1 (0x10), EHSS=1 (0x40)
+        memory[0x0213] = 0x5F
+        // Status (0x0215): MIP=0 (completed mission ready to inspect)
+        memory[0x0215] = 0x00
 
-        // Mission start timestamp = 24 hours ago
+        // Mission start timestamp (0x0219..0x021E) = 24 hours ago
         let start = now.addingTimeInterval(-24 * 3600)
         let sComps = cal.dateComponents([.second, .minute, .hour, .day, .month, .year], from: start)
-        memory[0x0216] = toBCD(sComps.second ?? 0)
-        memory[0x0217] = toBCD(sComps.minute ?? 0)
-        memory[0x0218] = toBCD(sComps.hour ?? 12)
-        memory[0x0219] = toBCD(sComps.day ?? 1)
-        memory[0x021A] = toBCD(sComps.month ?? 1)
-        memory[0x021B] = toBCD((sComps.year ?? 2026) % 100)
+        memory[0x0219] = toBCD(sComps.second ?? 0)
+        memory[0x021A] = toBCD(sComps.minute ?? 0)
+        memory[0x021B] = toBCD(sComps.hour ?? 12)
+        memory[0x021C] = toBCD(sComps.day ?? 1)
+        memory[0x021D] = toBCD(sComps.month ?? 1) | 0x80
+        memory[0x021E] = toBCD((sComps.year ?? 2026) % 100)
 
         // 24 hourly-style samples (at 10-min intervals = 4 hours)
         let sampleCount = 24
@@ -213,7 +213,7 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         memory[0x0221] = UInt8((sampleCount >> 8) & 0xFF)
         memory[0x0222] = 0x00
 
-        // Write 24 16-bit Temp + 16-bit RH pairs starting at 0x1000
+        // Write 24 16-bit Temp (0x1000+, Big-Endian) + 16-bit RH (0x2000+, Big-Endian)
         for idx in 0..<sampleCount {
             let t = 21.5 + 2.5 * sin(Double(idx) * 0.35)
             let rh = 52.0 - 6.0 * sin(Double(idx) * 0.35)
@@ -222,11 +222,13 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
             let ival = UInt16((adval * 4096.0) / 5.02)
             let rhRaw = ival << 4
 
-            let offset = 0x1000 + idx * 4
-            memory[offset] = UInt8(tRaw & 0xFF)
-            memory[offset + 1] = UInt8((tRaw >> 8) & 0xFF)
-            memory[offset + 2] = UInt8(rhRaw & 0xFF)
-            memory[offset + 3] = UInt8((rhRaw >> 8) & 0xFF)
+            let tOffset = 0x1000 + idx * 2
+            memory[tOffset] = UInt8((tRaw >> 8) & 0xFF)
+            memory[tOffset + 1] = UInt8(tRaw & 0xFF)
+
+            let rhOffset = 0x2000 + idx * 2
+            memory[rhOffset] = UInt8((rhRaw >> 8) & 0xFF)
+            memory[rhOffset + 1] = UInt8(rhRaw & 0xFF)
         }
     }
 }

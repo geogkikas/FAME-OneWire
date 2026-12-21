@@ -9,6 +9,7 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
 
     private var context: OpaquePointer?
     private var handle: OpaquePointer?
+    private let usbQueue = DispatchQueue(label: "com.onewireviewer.ds2490.usb", qos: .userInitiated)
 
     public init() {}
 
@@ -18,7 +19,25 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
         }
     }
 
+    private func runOnUSBQueue<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            usbQueue.async {
+                do {
+                    continuation.resume(returning: try work())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     public func open() async throws {
+        try await runOnUSBQueue { [self] in
+            try self.openSync()
+        }
+    }
+
+    private func openSync() throws {
         if isConnected { return }
         var ctx: OpaquePointer?
         let initRc = libusb_init(&ctx)
@@ -74,7 +93,12 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func close() async {
-        closeSync()
+        await withCheckedContinuation { continuation in
+            usbQueue.async { [self] in
+                self.closeSync()
+                continuation.resume()
+            }
+        }
     }
 
     private func closeSync() {
@@ -91,6 +115,12 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func resetBus() async throws -> Bool {
+        try await runOnUSBQueue { [self] in
+            try self.resetBusSync()
+        }
+    }
+
+    private func resetBusSync() throws -> Bool {
         try sendControl(.control(.flushDataRcvBuffer))
         try sendControl(.control(.flushDataXmtBuffer))
         try sendControl(.commReset())
@@ -100,6 +130,12 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func searchDevices(alarmingOnly: Bool) async throws -> [ROMAddress] {
+        try await runOnUSBQueue { [self] in
+            try self.searchDevicesSync(alarmingOnly: alarmingOnly)
+        }
+    }
+
+    private func searchDevicesSync(alarmingOnly: Bool) throws -> [ROMAddress] {
         // Standard Maxim AN187 1-Wire Search ROM using COMM_BIT_IO (works reliably on all DS2490 revisions).
         var found: [ROMAddress] = []
         var romBytes = [UInt8](repeating: 0, count: 8)
@@ -108,10 +144,10 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
         let searchCommand: UInt8 = alarmingOnly ? 0xEC : 0xF0
 
         while !lastDeviceFlag {
-            let presence = try await resetBus()
+            let presence = try resetBusSync()
             guard presence else { break }
 
-            try await writeBytes([searchCommand])
+            try writeBytesSync([searchCommand])
 
             var idBitNumber = 1
             var lastZero = 0
@@ -186,12 +222,20 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func matchROM(_ rom: ROMAddress) async throws {
-        let present = try await resetBus()
-        guard present else { throw OneWireError.noPresencePulse }
-        try await writeBytes([0x55] + rom.wireBytes)
+        try await runOnUSBQueue { [self] in
+            let present = try self.resetBusSync()
+            guard present else { throw OneWireError.noPresencePulse }
+            try self.writeBytesSync([0x55] + rom.wireBytes)
+        }
     }
 
     public func writeBytes(_ bytes: [UInt8]) async throws {
+        try await runOnUSBQueue { [self] in
+            try self.writeBytesSync(bytes)
+        }
+    }
+
+    private func writeBytesSync(_ bytes: [UInt8]) throws {
         guard !bytes.isEmpty else { return }
         var offset = 0
         while offset < bytes.count {
@@ -208,6 +252,12 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func readBytes(count: Int) async throws -> [UInt8] {
+        try await runOnUSBQueue { [self] in
+            try self.readBytesSync(count: count)
+        }
+    }
+
+    private func readBytesSync(count: Int) throws -> [UInt8] {
         guard count > 0 else { return [] }
         var result: [UInt8] = []
         result.reserveCapacity(count)
@@ -229,11 +279,13 @@ public final class DS2490USBTransport: OneWireTransport, @unchecked Sendable {
     }
 
     public func strongPullup(milliseconds: Int) async throws {
-        // Set SPU duration in 16ms increments (0x00 = infinite until stopped; 1..254 * 16ms)
-        let units = UInt16(max(1, min(254, (milliseconds + 15) / 16)))
-        try sendControl(.commSetDuration(spu: true), data: [UInt8(units & 0xFF)])
-        try sendControl(.commPulse(spu: true))
-        _ = try waitUntilIdle()
+        try await runOnUSBQueue { [self] in
+            // Set SPU duration in 16ms increments (0x00 = infinite until stopped; 1..254 * 16ms)
+            let units = UInt16(max(1, min(254, (milliseconds + 15) / 16)))
+            try self.sendControl(.commSetDuration(spu: true), data: [UInt8(units & 0xFF)])
+            try self.sendControl(.commPulse(spu: true))
+            _ = try self.waitUntilIdle()
+        }
     }
 
     // MARK: - Low-level libusb Helpers

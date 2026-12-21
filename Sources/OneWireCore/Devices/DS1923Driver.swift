@@ -50,28 +50,29 @@ public final class DS1923Driver: Sendable {
         let page17 = try await readMemoryPage(page: 17)
         let regs = page16 + page17 // 0x0200..0x023F
 
-        let sampleRate = Int(regs[0x10]) | (Int(regs[0x11]) << 8)
+        let rawRate = Int(regs[0x06]) | (Int(regs[0x07] & 0x3F) << 8)
         let ctrl1 = regs[0x12]
         let missionCtrl = regs[0x13]
-        let statusReg = regs[0x14]
-        let status2Reg = regs[0x15]
-        let startDelay = Int(regs[0x1C]) | (Int(regs[0x1D]) << 8)
+        let statusReg = regs[0x15]
+        let ehss = (missionCtrl & 0x40) != 0
+        let sampleRateSeconds = max(1, ehss ? rawRate : rawRate * 60)
 
+        let startDelay = Int(regs[0x16]) | (Int(regs[0x17]) << 8) | (Int(regs[0x18]) << 16)
+        let missionStart = decodeBCDDate(Array(regs[0x19..<0x1F]))
         let sampleCount = Int(regs[0x20]) | (Int(regs[0x21]) << 8) | (Int(regs[0x22]) << 16)
-        let missionStart = decodeBCDDate(Array(regs[0x16..<0x1C]))
 
         return DS1923Status(
             isMissionActive: (statusReg & 0x02) != 0,
             isWaitingForTemperatureAlarm: (statusReg & 0x04) != 0,
-            isOscillatorEnabled: (ctrl1 & 0x80) != 0,
-            isMemoryCleared: (status2Reg & 0x01) != 0,
+            isOscillatorEnabled: (ctrl1 & 0x01) != 0,
+            isMemoryCleared: (statusReg & 0x08) != 0,
             rolloverEnabled: (missionCtrl & 0x10) != 0,
             sutaEnabled: (missionCtrl & 0x20) != 0,
             tempLoggingEnabled: (missionCtrl & 0x01) != 0,
             humidityLoggingEnabled: (missionCtrl & 0x02) != 0,
             tempHighResolution: (missionCtrl & 0x04) != 0,
             humidityHighResolution: (missionCtrl & 0x08) != 0,
-            sampleRateSeconds: max(1, sampleRate),
+            sampleRateSeconds: sampleRateSeconds,
             startDelayMinutes: startDelay,
             missionStartDate: missionStart,
             sampleCount: sampleCount,
@@ -84,10 +85,7 @@ public final class DS1923Driver: Sendable {
 
     public func readClock() async throws -> Date {
         let page16 = try await readMemoryPage(page: 16)
-        return decodeBCDDate([
-            page16[0x00], page16[0x01], page16[0x02],
-            page16[0x04], page16[0x05], page16[0x06]
-        ]) ?? Date()
+        return decodeBCDDate(Array(page16[0x00..<0x06])) ?? Date()
     }
 
     public func readCalibration() async throws -> DS1923CalibrationData {
@@ -109,80 +107,134 @@ public final class DS1923Driver: Sendable {
         let status = try await readStatus()
         let calibration = try await readCalibration()
 
-        let bytesPerSample =
-            (status.tempLoggingEnabled ? (status.tempHighResolution ? 2 : 1) : 0) +
-            (status.humidityLoggingEnabled ? (status.humidityHighResolution ? 2 : 1) : 0)
+        let tempBytesPerSample = status.tempLoggingEnabled ? (status.tempHighResolution ? 2 : 1) : 0
+        let rhBytesPerSample = status.humidityLoggingEnabled ? (status.humidityHighResolution ? 2 : 1) : 0
 
-        guard bytesPerSample > 0, status.sampleCount > 0 else {
+        guard (tempBytesPerSample + rhBytesPerSample) > 0, status.sampleCount > 0 else {
             progress?(1.0)
             return DS1923MissionData(rom: rom, status: status, calibration: calibration, samples: [])
         }
 
-        let maxLogBytes = 256 * 32
-        let totalLogBytes = min(maxLogBytes, status.sampleCount * bytesPerSample)
-        let pageCount = max(1, (totalLogBytes + 31) / 32)
+        // Exact DS1923 Data-Log partition layout:
+        // - Temp (if enabled) always starts at 0x1000 (Page 128)
+        // - Humidity (if enabled) starts at:
+        //   - 0x1000 (Page 128) if only humidity
+        //   - 0x2000 (Page 256) if TLFS == HLFS
+        //   - 0x1A00 (Page 208) if !TLFS && HLFS
+        //   - 0x2400 (Page 288) if TLFS && !HLFS
+        let tempStartPage = 128
+        let rhStartPage: Int = {
+            if !status.tempLoggingEnabled { return 128 }
+            switch (status.tempHighResolution, status.humidityHighResolution) {
+            case (false, false), (true, true): return 256 // 0x2000
+            case (false, true): return 208                // 0x1A00
+            case (true, false): return 288                // 0x2400
+            }
+        }()
 
-        var logBuffer: [UInt8] = []
-        logBuffer.reserveCapacity(pageCount * 32)
+        let tempPartitionBytes = status.humidityLoggingEnabled ? ((rhStartPage - tempStartPage) * 32) : 8192
+        let rhPartitionBytes = 8192 - (status.tempLoggingEnabled ? ((rhStartPage - tempStartPage) * 32) : 0)
 
-        for idx in 0..<pageCount {
-            let pageBytes = try await readMemoryPage(page: 128 + idx)
-            logBuffer.append(contentsOf: pageBytes)
-            progress?(Double(idx + 1) / Double(pageCount))
+        let totalTempPages = status.tempLoggingEnabled ? min(tempPartitionBytes / 32, max(1, (status.sampleCount * tempBytesPerSample + 31) / 32)) : 0
+        let totalRHPages = status.humidityLoggingEnabled ? min(rhPartitionBytes / 32, max(1, (status.sampleCount * rhBytesPerSample + 31) / 32)) : 0
+        let totalPagesToRead = max(1, totalTempPages + totalRHPages)
+        var pagesRead = 0
+
+        var tempBuffer: [UInt8] = []
+        if status.tempLoggingEnabled {
+            tempBuffer.reserveCapacity(totalTempPages * 32)
+            for idx in 0..<totalTempPages {
+                let pageBytes = try await readMemoryPage(page: tempStartPage + idx)
+                tempBuffer.append(contentsOf: pageBytes)
+                pagesRead += 1
+                progress?(Double(pagesRead) / Double(totalPagesToRead))
+            }
         }
 
-        let startDate = status.missionStartDate ?? Date()
-        let actualCount = min(status.sampleCount, logBuffer.count / bytesPerSample)
+        var rhBuffer: [UInt8] = []
+        if status.humidityLoggingEnabled {
+            rhBuffer.reserveCapacity(totalRHPages * 32)
+            for idx in 0..<totalRHPages {
+                let pageBytes = try await readMemoryPage(page: rhStartPage + idx)
+                rhBuffer.append(contentsOf: pageBytes)
+                pagesRead += 1
+                progress?(Double(pagesRead) / Double(totalPagesToRead))
+            }
+        }
+
+        let capacitySamples: Int = {
+            if status.tempLoggingEnabled && status.humidityLoggingEnabled {
+                return min(tempPartitionBytes / tempBytesPerSample, rhPartitionBytes / rhBytesPerSample)
+            } else if status.tempLoggingEnabled {
+                return tempPartitionBytes / tempBytesPerSample
+            } else {
+                return rhPartitionBytes / rhBytesPerSample
+            }
+        }()
+
+        let isRolledOver = status.rolloverEnabled && status.sampleCount > capacitySamples
+        let actualCount = isRolledOver ? capacitySamples : min(status.sampleCount, capacitySamples)
+        let baseDate = status.missionStartDate ?? Date()
+        let firstSampleIndex = isRolledOver ? (status.sampleCount - capacitySamples) : 0
+
+        func reorderRolledBuffer(_ buf: [UInt8], bytesPerSample: Int) -> [UInt8] {
+            guard isRolledOver, !buf.isEmpty else { return buf }
+            let startOffset = (status.sampleCount % capacitySamples) * bytesPerSample
+            guard startOffset > 0 && startOffset < buf.count else { return buf }
+            return Array(buf[startOffset...]) + Array(buf[..<startOffset])
+        }
+
+        let orderedTemp = reorderRolledBuffer(tempBuffer, bytesPerSample: tempBytesPerSample)
+        let orderedRH = reorderRolledBuffer(rhBuffer, bytesPerSample: rhBytesPerSample)
+
         var samples: [DS1923Sample] = []
         samples.reserveCapacity(actualCount)
 
-        var cursor = 0
         for i in 0..<actualCount {
             var rawTemp: Double?
             var calTemp: Double?
             var rawRH: Double?
 
             if status.tempLoggingEnabled {
-                if status.tempHighResolution {
+                let tOff = i * tempBytesPerSample
+                if status.tempHighResolution, tOff + 1 < orderedTemp.count {
+                    // Data-log memory stores 16-bit samples in Big-Endian [MSB, LSB] order
                     let t = DS1923Calibration.rawTemperatureCelsius(
-                        lowByte: logBuffer[cursor],
-                        highByte: logBuffer[cursor + 1],
+                        lowByte: orderedTemp[tOff + 1],
+                        highByte: orderedTemp[tOff],
                         highResolution: true
                     )
                     rawTemp = t
                     calTemp = calibration.correctTemperature(t)
-                    cursor += 2
-                } else {
+                } else if !status.tempHighResolution, tOff < orderedTemp.count {
                     let t = DS1923Calibration.rawTemperatureCelsius(
                         lowByte: 0,
-                        highByte: logBuffer[cursor],
+                        highByte: orderedTemp[tOff],
                         highResolution: false
                     )
                     rawTemp = t
                     calTemp = calibration.correctTemperature(t)
-                    cursor += 1
                 }
             }
 
             if status.humidityLoggingEnabled {
-                if status.humidityHighResolution {
+                let hOff = i * rhBytesPerSample
+                if status.humidityHighResolution, hOff + 1 < orderedRH.count {
                     rawRH = DS1923Calibration.rawHumidityPercent(
-                        lowByte: logBuffer[cursor],
-                        highByte: logBuffer[cursor + 1],
+                        lowByte: orderedRH[hOff + 1],
+                        highByte: orderedRH[hOff],
                         highResolution: true
                     )
-                    cursor += 2
-                } else {
+                } else if !status.humidityHighResolution, hOff < orderedRH.count {
                     rawRH = DS1923Calibration.rawHumidityPercent(
                         lowByte: 0,
-                        highByte: logBuffer[cursor],
+                        highByte: orderedRH[hOff],
                         highResolution: false
                     )
-                    cursor += 1
                 }
             }
 
-            let timestamp = startDate.addingTimeInterval(Double(i * status.sampleRateSeconds))
+            let timestamp = baseDate.addingTimeInterval(Double((firstSampleIndex + i) * status.sampleRateSeconds))
             samples.append(DS1923Sample(
                 index: i,
                 timestamp: timestamp,
@@ -204,7 +256,7 @@ public final class DS1923Driver: Sendable {
         }
         let calibration = try await readCalibration()
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x55])
+        try await transport.writeBytes([0x55, 0xFF])
         try await transport.strongPullup(milliseconds: 750)
 
         let page16 = try await readMemoryPage(page: 16)
@@ -217,33 +269,33 @@ public final class DS1923Driver: Sendable {
     public func syncClock(to date: Date = Date()) async throws {
         var page16 = try await readMemoryPage(page: 16)
         let cal = Calendar(identifier: .gregorian)
-        let c = cal.dateComponents([.second, .minute, .hour, .weekday, .day, .month, .year], from: date)
+        let c = cal.dateComponents([.second, .minute, .hour, .day, .month, .year], from: date)
         func toBCD(_ v: Int) -> UInt8 { UInt8(((v / 10) << 4) | (v % 10)) }
         page16[0x00] = toBCD(c.second ?? 0)
         page16[0x01] = toBCD(c.minute ?? 0)
-        page16[0x02] = toBCD(c.hour ?? 0)
-        page16[0x03] = UInt8(c.weekday ?? 1)
-        page16[0x04] = toBCD(c.day ?? 1)
-        page16[0x05] = toBCD(c.month ?? 1)
-        page16[0x06] = toBCD((c.year ?? 2026) % 100)
-        page16[0x12] |= 0x80 // Ensure EOSC=1
+        page16[0x02] = toBCD(c.hour ?? 0) // 24-hour mode
+        page16[0x03] = toBCD(c.day ?? 1)
+        let year = c.year ?? 2026
+        page16[0x04] = toBCD(c.month ?? 1) | (year >= 2000 ? 0x80 : 0x00)
+        page16[0x05] = toBCD(year % 100)
+        page16[0x12] |= 0x01 // Ensure EOSC=1
         try await writeRegisterPage(page: 16, bytes: page16)
     }
 
     public func haltClock() async throws {
         var page16 = try await readMemoryPage(page: 16)
-        page16[0x12] &= ~0x80 // EOSC=0
+        page16[0x12] &= ~0x01 // EOSC=0
         try await writeRegisterPage(page: 16, bytes: page16)
     }
 
     public func stopMission() async throws {
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x66] + [UInt8](repeating: 0xFF, count: 8))
+        try await transport.writeBytes([0x33] + [UInt8](repeating: 0xFF, count: 9))
     }
 
     public func clearMemory() async throws {
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0x3C] + [UInt8](repeating: 0xFF, count: 8))
+        try await transport.writeBytes([0x96] + [UInt8](repeating: 0xFF, count: 9))
         try await transport.strongPullup(milliseconds: 100)
     }
 
@@ -263,9 +315,11 @@ public final class DS1923Driver: Sendable {
         }
 
         var page16 = try await readMemoryPage(page: 16)
-        page16[0x10] = UInt8(config.sampleRateSeconds & 0xFF)
-        page16[0x11] = UInt8((config.sampleRateSeconds >> 8) & 0xFF)
-        page16[0x12] |= 0x80 // EOSC = 1
+        let useSeconds = (config.sampleRateSeconds % 60 != 0) || (config.sampleRateSeconds < 60)
+        let encodedRate = useSeconds ? config.sampleRateSeconds : (config.sampleRateSeconds / 60)
+        page16[0x06] = UInt8(encodedRate & 0xFF)
+        page16[0x07] = UInt8((encodedRate >> 8) & 0x3F)
+        page16[0x12] |= 0x01 // EOSC = 1
 
         var missionCtrl: UInt8 = 0
         if config.enableTemperature { missionCtrl |= 0x01 }
@@ -274,15 +328,17 @@ public final class DS1923Driver: Sendable {
         if config.humidityResolution == .high11Or12Bit { missionCtrl |= 0x08 }
         if config.enableRollover { missionCtrl |= 0x10 }
         if config.enableSUTA { missionCtrl |= 0x20 }
+        if useSeconds { missionCtrl |= 0x40 } // EHSS
         page16[0x13] = missionCtrl
 
-        page16[0x1C] = UInt8(config.startDelayMinutes & 0xFF)
-        page16[0x1D] = UInt8((config.startDelayMinutes >> 8) & 0xFF)
+        page16[0x16] = UInt8(config.startDelayMinutes & 0xFF)
+        page16[0x17] = UInt8((config.startDelayMinutes >> 8) & 0xFF)
+        page16[0x18] = UInt8((config.startDelayMinutes >> 16) & 0xFF)
 
         try await writeRegisterPage(page: 16, bytes: page16)
 
         try await transport.matchROM(rom)
-        try await transport.writeBytes([0xCC] + [UInt8](repeating: 0xFF, count: 8))
+        try await transport.writeBytes([0xCC] + [UInt8](repeating: 0xFF, count: 9))
     }
 
     // MARK: - Helpers
@@ -310,9 +366,19 @@ public final class DS1923Driver: Sendable {
         var comps = DateComponents()
         comps.second = fromBCD(bytes[0] & 0x7F)
         comps.minute = fromBCD(bytes[1] & 0x7F)
-        comps.hour = fromBCD(bytes[2] & 0x3F)
+        let hrByte = bytes[2]
+        if (hrByte & 0x40) != 0 {
+            // 12-hour mode
+            var hr = fromBCD(hrByte & 0x1F)
+            let isPM = (hrByte & 0x20) != 0
+            if hr == 12 { hr = isPM ? 12 : 0 } else if isPM { hr += 12 }
+            comps.hour = hr
+        } else {
+            comps.hour = fromBCD(hrByte & 0x3F)
+        }
         comps.day = fromBCD(bytes[3] & 0x3F)
-        comps.month = fromBCD(bytes[4] & 0x1F)
+        let monthByte = bytes[4]
+        comps.month = fromBCD(monthByte & 0x1F)
         comps.year = 2000 + fromBCD(bytes[5])
         return Calendar(identifier: .gregorian).date(from: comps)
     }

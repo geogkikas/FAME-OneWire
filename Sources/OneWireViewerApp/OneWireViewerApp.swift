@@ -6,7 +6,7 @@ struct OneWireViewerApp: App {
     @StateObject private var vm = OneWireViewModel()
 
     var body: some Scene {
-        WindowGroup("OneWireViewer — \(vm.selectedROM?.hexString ?? vm.adapterStatusText)") {
+        WindowGroup("OneWireViewer") {
             MainWindowView(vm: vm)
         }
         .commands {

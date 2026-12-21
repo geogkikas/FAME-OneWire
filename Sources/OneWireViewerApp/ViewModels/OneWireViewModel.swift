@@ -117,7 +117,7 @@ final class OneWireViewModel: ObservableObject {
     }
 
     func pollDevices() async {
-        guard searchMode != .paused else { return }
+        guard searchMode != .paused, !isBusy else { return }
         if !transport.isConnected {
             do {
                 try await transport.open()
@@ -144,11 +144,13 @@ final class OneWireViewModel: ObservableObject {
     }
 
     func loadSelectedDeviceData() async {
-        guard let driver = selectedDS1923Driver else {
-            missionData = nil
-            realTimeReading = nil
-            deviceClock = nil
-            memoryPages = []
+        guard !isBusy, let driver = selectedDS1923Driver else {
+            if selectedDS1923Driver == nil {
+                missionData = nil
+                realTimeReading = nil
+                deviceClock = nil
+                memoryPages = []
+            }
             return
         }
         await refreshMissionResults(driver: driver)
