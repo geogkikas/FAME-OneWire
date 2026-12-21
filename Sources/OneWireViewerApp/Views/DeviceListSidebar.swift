@@ -4,12 +4,26 @@ import SwiftUI
 struct DeviceListSidebar: View {
     @ObservedObject var vm: OneWireViewModel
 
+    private var connectionColor: Color {
+        if vm.isSimulatorMode { return .orange }
+        return vm.devices.isEmpty ? .red : .green
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Device List")
-                .font(.headline)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+            HStack {
+                Text("Devices")
+                    .font(.headline)
+                Spacer()
+                Text("\(vm.devices.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: Capsule())
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
 
             Divider()
 
@@ -39,40 +53,27 @@ struct DeviceListSidebar: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("\(vm.devices.count) Device\(vm.devices.count == 1 ? "" : "s")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(vm.isSimulatorMode ? "(Simulator)" : "(DS9490) USB1")
-                        .font(.caption)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(connectionColor)
+                        .frame(width: 7, height: 7)
+                    Text(vm.isSimulatorMode ? "Simulator" : "DS9490R# USB1")
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(vm.isSimulatorMode ? .orange : .secondary)
                         .lineLimit(1)
+                    Spacer()
                 }
 
-                GroupBox("1-Wire Search Mode") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(SearchMode.allCases, id: \.self) { mode in
-                            Button {
-                                vm.searchMode = mode
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: vm.searchMode == mode ? "largecircle.fill.circle" : "circle")
-                                        .foregroundStyle(vm.searchMode == mode ? Color.accentColor : .secondary)
-                                    Text(mode.rawValue)
-                                        .font(.caption)
-                                        .foregroundStyle(.primary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Picker("Search", selection: $vm.searchMode) {
+                    ForEach(SearchMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(4)
                 }
+                .labelsHidden()
+                .controlSize(.small)
             }
             .padding(10)
         }
-        .frame(minWidth: 235, idealWidth: 255, maxWidth: 300)
+        .frame(minWidth: 230, idealWidth: 250, maxWidth: 285)
     }
 }

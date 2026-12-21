@@ -4,73 +4,57 @@ import SwiftUI
 struct MissionTabView: View {
     @ObservedObject var vm: OneWireViewModel
     @State private var showBatteryPopover = false
+    @State private var showCalibrationPopover = false
 
-    private static let windowsDateFormatter: DateFormatter = {
+    private static let statusDateFormatter: DateFormatter = {
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "EEE MMM dd HH:mm:ss zzz yyyy"
+        df.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return df
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Top Status + Primary Action Bar
+        VStack(alignment: .leading, spacing: 12) {
+            // Top Status Pills + Compact Actions
             HStack(spacing: 10) {
                 statusBadgesBar
-                Spacer()
+                Spacer(minLength: 8)
                 actionButtonsBar
             }
 
-            // KPI Summary Cards + Battery Health Estimate
+            if vm.isBusy {
+                ProgressView(value: vm.downloadProgress)
+                    .progressViewStyle(.linear)
+                    .tint(.accentColor)
+            }
+
+            // 4 KPI Summary Cards
             if let summary = vm.missionSummary, let status = vm.missionData?.status {
                 kpiSummaryRow(summary: summary, status: status)
                 qcWarningBannerIfNeeded(summary: summary, status: status)
             }
 
-            // Compact Calibration Bar
-            HStack(spacing: 14) {
-                Label("Calibration", systemImage: "slider.horizontal.3")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                Toggle("Factory (Page 18)", isOn: $vm.factoryHumidityCalibration)
-                Toggle("Temp Comp", isOn: $vm.tempCompensatedHumidity)
-                Toggle("Saturation Drift", isOn: $vm.saturationDriftCompensated)
-                Toggle("Clamp 0–100%", isOn: $vm.limitSaturationDrift)
-                Spacer()
-            }
-            .toggleStyle(.checkbox)
-            .font(.caption)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-
-            if vm.isBusy {
-                ProgressView(value: vm.downloadProgress) {
-                    Text("Reading DS1923 mission data (CRC-16 verified)...")
-                        .font(.caption)
-                }
-            }
-
+            // Side-by-Side Combined Plots + Mission Status Inspector
             HStack(alignment: .top, spacing: 12) {
                 combinedChartView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(.separator.opacity(0.6), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(.separator.opacity(0.45), lineWidth: 0.5)
                     )
 
                 missionStatusView
-                    .frame(width: 315)
+                    .frame(width: 295)
                     .frame(maxHeight: .infinity)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(.separator.opacity(0.6), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(.separator.opacity(0.45), lineWidth: 0.5)
                     )
             }
         }
-        .padding(12)
+        .padding(14)
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(
                 presets: vm.studyPresets,
@@ -96,18 +80,21 @@ struct MissionTabView: View {
     private var statusBadgesBar: some View {
         HStack(spacing: 8) {
             if let status = vm.missionData?.status {
-                Label(status.isMissionActive ? "Active Mission" : "Stopped", systemImage: status.isMissionActive ? "record.circle" : "stop.circle")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(status.isMissionActive ? .green : .secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background((status.isMissionActive ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
+                Label(
+                    status.isMissionActive ? "Active Mission" : "Stopped",
+                    systemImage: status.isMissionActive ? "record.circle" : "stop.circle"
+                )
+                .font(.caption.weight(.medium))
+                .foregroundStyle(status.isMissionActive ? .green : .secondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background((status.isMissionActive ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
 
                 if !vm.isClockRunning {
                     Label("Clock Halted", systemImage: "pause.circle.fill")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.orange)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(.orange.opacity(0.12), in: Capsule())
                 } else if let clock = vm.deviceClock {
@@ -116,40 +103,9 @@ struct MissionTabView: View {
                     Label("Drift: \(drift >= 0 ? "+" : "")\(drift)s", systemImage: "clock")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(driftColor)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(driftColor.opacity(0.12), in: Capsule())
-                }
-
-                if let bat = vm.batteryEstimate {
-                    Button {
-                        showBatteryPopover.toggle()
-                    } label: {
-                        Label("Battery: \(bat.tier.label)", systemImage: batteryIcon(bat.tier))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(batteryColor(bat.tier))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(batteryColor(bat.tier).opacity(0.12), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showBatteryPopover) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Battery Health Estimate")
-                                .font(.headline)
-                            Text("Lifetime samples: \(bat.totalDeviceSamples) / ~\(bat.referenceBudgetSamples)")
-                                .font(.caption.monospacedDigit())
-                            Text("Estimated wear: \(String(format: "%.1f%%", bat.estimatedUsedPercent))")
-                                .font(.caption.monospacedDigit())
-                            Divider()
-                            Text("Note: The DS1923 has no hardware voltage sensor. This estimate uses the permanent Total Device Samples counter against datasheet budgets; calendar age (5–10 yrs) and high temperatures also reduce cell life.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(12)
-                        .frame(width: 280)
-                    }
                 }
             }
         }
@@ -163,23 +119,48 @@ struct MissionTabView: View {
                 Label("Download & Restart…", systemImage: "arrow.triangle.2.circlepath")
             }
             .buttonStyle(.borderedProminent)
+            .fixedSize()
 
             Button {
                 Task { await vm.refreshMissionResults() }
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
+            .fixedSize()
 
             Button {
                 vm.requestStartNewMission()
             } label: {
                 Label("New Mission…", systemImage: "play.circle")
             }
+            .fixedSize()
 
             Button(role: .destructive) {
                 Task { await vm.disableMission() }
             } label: {
                 Label("Stop", systemImage: "stop.fill")
+            }
+            .disabled(vm.missionData?.status.isMissionActive != true)
+            .fixedSize()
+
+            Button {
+                showCalibrationPopover.toggle()
+            } label: {
+                Label("Calibration", systemImage: "slider.horizontal.3")
+            }
+            .fixedSize()
+            .popover(isPresented: $showCalibrationPopover, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Humidity Calibration")
+                        .font(.headline)
+                    Toggle("Factory Calibration (Page 18)", isOn: $vm.factoryHumidityCalibration)
+                    Toggle("%RH Temperature Compensation", isOn: $vm.tempCompensatedHumidity)
+                    Toggle("Saturation Drift Compensation", isOn: $vm.saturationDriftCompensated)
+                    Toggle("Limit %RH to 0%–100%", isOn: $vm.limitSaturationDrift)
+                }
+                .toggleStyle(.checkbox)
+                .padding(14)
+                .frame(width: 265, alignment: .leading)
             }
 
             Menu {
@@ -189,6 +170,7 @@ struct MissionTabView: View {
             } label: {
                 Label("Export", systemImage: "square.and.arrow.up")
             }
+            .fixedSize()
             .disabled(vm.missionData == nil)
         }
         .controlSize(.regular)
@@ -198,6 +180,7 @@ struct MissionTabView: View {
     private func kpiSummaryRow(summary: DS1923MissionSummary, status: DS1923Status) -> some View {
         HStack(spacing: 10) {
             kpiCard(
+                icon: "thermometer.medium",
                 title: "Temperature (\(vm.temperatureUnit.label))",
                 primary: summary.tempMean.map { String(format: "%.2f%@", $0, vm.temperatureUnit.label) } ?? "—",
                 secondary: (summary.tempMin != nil && summary.tempMax != nil)
@@ -207,6 +190,7 @@ struct MissionTabView: View {
             )
 
             kpiCard(
+                icon: "humidity.fill",
                 title: "Humidity (%RH)",
                 primary: summary.rhMean.map { String(format: "%.1f%%", $0) } ?? "—",
                 secondary: (summary.rhMin != nil && summary.rhMax != nil)
@@ -216,6 +200,7 @@ struct MissionTabView: View {
             )
 
             kpiCard(
+                icon: "waveform.path.ecg",
                 title: "Samples & Span",
                 primary: "\(summary.sampleCount)",
                 secondary: "Rate \(status.sampleRateSeconds)s · \(formatSpan(summary.durationSeconds))",
@@ -223,34 +208,66 @@ struct MissionTabView: View {
             )
 
             if let bat = vm.batteryEstimate {
-                kpiCard(
-                    title: "Battery Estimate",
-                    primary: "\(bat.tier.label) (\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)))",
-                    secondary: bat.idleClockWarning
-                        ? "Clock running while idle (Halt to save)"
-                        : "\(bat.totalDeviceSamples) lifetime samples",
-                    tint: batteryColor(bat.tier)
-                )
+                Button {
+                    showBatteryPopover.toggle()
+                } label: {
+                    kpiCard(
+                        icon: batteryIcon(bat.tier),
+                        title: "Battery Estimate",
+                        primary: "\(bat.tier.label) (\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)))",
+                        secondary: bat.idleClockWarning
+                            ? "Clock running while idle (Halt to save)"
+                            : "\(bat.totalDeviceSamples) lifetime samples",
+                        tint: batteryColor(bat.tier)
+                    )
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showBatteryPopover, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Battery Health Estimate")
+                            .font(.headline)
+                        Text("Lifetime samples: \(bat.totalDeviceSamples) / ~\(bat.referenceBudgetSamples)")
+                            .font(.caption.monospacedDigit())
+                        Text("Estimated wear: \(String(format: "%.1f%%", bat.estimatedUsedPercent))")
+                            .font(.caption.monospacedDigit())
+                        Divider()
+                        Text("Note: The DS1923 has no hardware voltage sensor. This estimate uses the permanent Total Device Samples counter against datasheet budgets; calendar age (5–10 yrs) and high temperatures also reduce cell life.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(width: 280)
+                }
             }
         }
     }
 
-    private func kpiCard(title: String, primary: String, secondary: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private func kpiCard(icon: String, title: String, primary: String, secondary: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.caption)
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Text(primary)
-                .font(.title3.weight(.semibold).monospacedDigit())
+                .font(.title2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(tint)
             Text(secondary)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+        )
     }
 
     private func qcNotes(summary: DS1923MissionSummary, status: DS1923Status) -> [String] {
@@ -286,13 +303,11 @@ struct MissionTabView: View {
 
     @ViewBuilder
     private var combinedChartView: some View {
-        let tempPoints = temperaturePoints
-        let rhPoints = humidityPoints
         CombinedMissionChartView(
-            tempPoints: tempPoints,
-            rhPoints: rhPoints,
+            tempPoints: temperaturePoints,
+            rhPoints: humidityPoints,
             tempUnit: vm.temperatureUnit,
-            onExportCombinedCSV: { vm.exportCSV(.combined) }
+            isLoading: vm.isBusy
         )
     }
 
@@ -330,88 +345,111 @@ struct MissionTabView: View {
                         .font(.headline)
                     Spacer()
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 10)
 
                 Divider()
 
                 ScrollView {
-                    VStack(spacing: 0) {
-                        statusRow("Mission in Progress?", status.isMissionActive ? "true" : "false")
+                    VStack(alignment: .leading, spacing: 0) {
+                        statusSectionHeader("MISSION")
+                        statusRow("In Progress", status.isMissionActive ? "Active" : "Stopped", highlight: status.isMissionActive ? .green : nil)
                         Divider()
-                        statusRow("SUTA Mission?", status.sutaEnabled ? "true" : "false")
+                        statusRow("Sample Rate", "\(status.sampleRateSeconds)s")
                         Divider()
-                        statusRow("Waiting for Temp Alarm?", status.isWaitingForTemperatureAlarm ? "true" : "false")
+                        statusRow("Mission Start", status.missionStartDate.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
                         Divider()
-                        statusRow("Sample Rate", "Every \(status.sampleRateSeconds)s")
+                        statusRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
                         Divider()
-                        statusRow("Mission Start Time", status.missionStartDate.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
-                        Divider()
-                        statusRow("Mission Sample Count", "\(status.sampleCount)")
+                        statusRow("Mission Samples", "\(status.sampleCount)")
                         Divider()
                         statusRow(
-                            "Roll Over Enabled?",
+                            "Rollover",
                             status.rolloverEnabled
-                                ? (status.rolloverOccurred ? "true (occurred)" : "true (none)")
-                                : "false (none)"
+                                ? (status.rolloverOccurred ? "Enabled (occurred)" : "Enabled (none)")
+                                : "Disabled"
                         )
                         Divider()
-                        statusRow("First Sample", status.firstSampleTimestamp.map { Self.windowsDateFormatter.string(from: $0) } ?? "—")
+                        statusRow("SUTA / Temp Wait", "\(status.sutaEnabled ? "SUTA" : "Immediate") · \(status.isWaitingForTemperatureAlarm ? "Waiting" : "No")")
+
+                        statusSectionHeader("LOGGING & ALARMS")
+                        statusRow(
+                            "Temp Resolution",
+                            status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 °C" : "0.5 °C") : "Disabled"
+                        )
                         Divider()
-                        statusRow("Total Mission Samples", "\(status.sampleCount)")
+                        statusRow(
+                            "Temp Alarms",
+                            alarmRangeText(
+                                low: status.tempAlarmLow.map { String(format: "%.1f%@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) },
+                                high: status.tempAlarmHigh.map { String(format: "%.1f%@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) }
+                            )
+                        )
                         Divider()
+                        statusRow(
+                            "RH Resolution",
+                            status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "Disabled"
+                        )
+                        Divider()
+                        statusRow(
+                            "RH Alarms",
+                            alarmRangeText(
+                                low: status.humidityAlarmLow.map { String(format: "%.1f%%", $0) },
+                                high: status.humidityAlarmHigh.map { String(format: "%.1f%%", $0) }
+                            )
+                        )
+
+                        statusSectionHeader("DEVICE")
                         statusRow("Total Device Samples", "\(status.totalDeviceSamples)")
-                        Divider()
-                        statusRow(
-                            "Temperature Logging",
-                            status.tempLoggingEnabled ? (status.tempHighResolution ? "0.0625 C" : "0.5 C") : "disabled"
-                        )
-                        Divider()
-                        statusRow(
-                            "Temp High Alarm",
-                            status.tempAlarmHigh.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
-                        )
-                        Divider()
-                        statusRow(
-                            "Temp Low Alarm",
-                            status.tempAlarmLow.map { String(format: "%.1f %@", vm.temperatureUnit.convert(fromCelsius: $0), vm.temperatureUnit.rawValue) } ?? "disabled"
-                        )
-                        Divider()
-                        statusRow(
-                            "Humidity Logging",
-                            status.humidityLoggingEnabled ? (status.humidityHighResolution ? "0.04 %RH" : "0.6 %RH") : "disabled"
-                        )
-                        Divider()
-                        statusRow(
-                            "Humidity High Alarm",
-                            status.humidityAlarmHigh.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
-                        )
-                        Divider()
-                        statusRow(
-                            "Humidity Low Alarm",
-                            status.humidityAlarmLow.map { String(format: "%.1f %%RH", $0) } ?? "disabled"
-                        )
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
                 }
             }
         } else {
-            ContentUnavailableView("No Mission Status", systemImage: "info.circle", description: Text("Click Refresh to read the DS1923."))
+            VStack {
+                Spacer()
+                if vm.isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    ContentUnavailableView("No Mission Status", systemImage: "info.circle", description: Text("Click Refresh to read the DS1923."))
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private func statusRow(_ label: String, _ value: String) -> some View {
+    private func statusSectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+    }
+
+    private func statusRow(_ label: String, _ value: String, highlight: Color? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Text(value)
-                .font(.caption.monospaced())
-                .multilineTextAlignment(.trailing)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(highlight ?? .primary)
+                .lineLimit(1)
         }
         .padding(.vertical, 5)
+    }
+
+    private func alarmRangeText(low: String?, high: String?) -> String {
+        switch (low, high) {
+        case (nil, nil): return "Disabled"
+        case let (l?, h?): return "\(l) .. \(h)"
+        case let (l?, nil): return "Low \(l)"
+        case let (nil, h?): return "High \(h)"
+        }
     }
 
     private func batteryIcon(_ tier: DS1923BatteryEstimate.HealthTier) -> String {

@@ -38,8 +38,12 @@ struct MainWindowView: View {
                                 Text(tab.rawValue).tag(tab)
                             }
                         }
+                        .labelsHidden()
                         .pickerStyle(.segmented)
-                        .padding(8)
+                        .frame(maxWidth: 640)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
 
                         Divider()
 
@@ -64,6 +68,7 @@ struct MainWindowView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .windowBackgroundColor))
                     } else {
                         ContentUnavailableView(
                             "No 1-Wire Device Selected",
@@ -71,6 +76,7 @@ struct MainWindowView: View {
                             description: Text("Connect your DS9490R# + DS1923-F5 iButton, or enable Simulator Mode under Tools.")
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .windowBackgroundColor))
                     }
                 }
             }

@@ -92,7 +92,7 @@ struct MissionChartView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Text(title)
                     .font(.headline)
@@ -118,6 +118,7 @@ struct MissionChartView: View {
                         Text(win.rawValue).tag(win)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 170)
 
@@ -131,22 +132,42 @@ struct MissionChartView: View {
                     Label("Export CSV", systemImage: "square.and.arrow.up")
                 }
                 .controlSize(.small)
+                .fixedSize()
             }
 
             if visiblePoints.isEmpty {
+                Spacer()
                 ContentUnavailableView(
                     "No Data Points",
                     systemImage: "chart.xyaxis.line",
                     description: Text("No samples recorded for this channel.")
                 )
+                .frame(maxWidth: .infinity)
+                Spacer()
             } else {
+                let domain = yDomain
                 Chart {
                     ForEach(visiblePoints) { pt in
+                        AreaMark(
+                            x: .value("Time", pt.date),
+                            yStart: .value("Base", domain.lowerBound),
+                            yEnd: .value(yAxisLabel, pt.value)
+                        )
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [lineColor.opacity(0.18), lineColor.opacity(0.0)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .interpolationMethod(.linear)
+
                         LineMark(
                             x: .value("Time", pt.date),
                             y: .value(yAxisLabel, pt.value)
                         )
                         .foregroundStyle(lineColor)
+                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
                         .interpolationMethod(.linear)
                     }
                     if let pt = hoveredPoint {
@@ -155,12 +176,25 @@ struct MissionChartView: View {
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         PointMark(x: .value("Hover", pt.date), y: .value(yAxisLabel, pt.value))
                             .foregroundStyle(lineColor)
-                            .symbolSize(45)
+                            .symbolSize(48)
                     }
                 }
-                .chartYScale(domain: yDomain)
+                .chartYScale(domain: domain)
                 .chartYAxisLabel(yAxisLabel)
-                .chartXAxisLabel("Date / Time")
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                            .foregroundStyle(.separator.opacity(0.4))
+                        AxisValueLabel()
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                            .foregroundStyle(.separator.opacity(0.35))
+                        AxisValueLabel()
+                    }
+                }
                 .chartOverlay { proxy in
                     GeometryReader { geo in
                         Rectangle()
@@ -192,7 +226,7 @@ struct MissionChartView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
     }
 }
 
@@ -200,7 +234,7 @@ struct CombinedMissionChartView: View {
     let tempPoints: [MissionChartPoint]
     let rhPoints: [MissionChartPoint]
     let tempUnit: TemperatureUnit
-    let onExportCombinedCSV: () -> Void
+    var isLoading: Bool = false
 
     @State private var timeWindow: ChartTimeWindow = .all
     @State private var hoveredDate: Date?
@@ -228,9 +262,9 @@ struct CombinedMissionChartView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text("Combined Temperature & Humidity")
+                Text("Temperature & Humidity")
                     .font(.headline)
 
                 if let refDate = hoveredTemp?.date ?? hoveredRH?.date {
@@ -262,25 +296,33 @@ struct CombinedMissionChartView: View {
                         Text(win.rawValue).tag(win)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 170)
-
-                Button {
-                    onExportCombinedCSV()
-                } label: {
-                    Label("Export Combined CSV", systemImage: "square.and.arrow.up")
-                }
-                .controlSize(.small)
             }
 
             if visibleTemp.isEmpty && visibleRH.isEmpty {
-                ContentUnavailableView(
-                    "No Data Points",
-                    systemImage: "chart.xyaxis.line",
-                    description: Text("Click Refresh to download mission readings from the DS1923.")
-                )
+                Spacer()
+                if isLoading {
+                    VStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.regular)
+                        Text("Downloading mission data…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    ContentUnavailableView(
+                        "No Data Points",
+                        systemImage: "chart.xyaxis.line",
+                        description: Text("Click Refresh to download mission readings from the DS1923.")
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                Spacer()
             } else {
-                VStack(spacing: 10) {
+                VStack(spacing: 14) {
                     if !visibleTemp.isEmpty {
                         stackedChart(
                             points: visibleTemp,
@@ -302,7 +344,7 @@ struct CombinedMissionChartView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
     }
 
     private func stackedChart(
@@ -314,11 +356,26 @@ struct CombinedMissionChartView: View {
     ) -> some View {
         Chart {
             ForEach(points) { pt in
+                AreaMark(
+                    x: .value("Time", pt.date),
+                    yStart: .value("Base", domain.lowerBound),
+                    yEnd: .value(yLabel, pt.value)
+                )
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [color.opacity(0.18), color.opacity(0.0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .interpolationMethod(.linear)
+
                 LineMark(
                     x: .value("Time", pt.date),
                     y: .value(yLabel, pt.value)
                 )
                 .foregroundStyle(color)
+                .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
                 .interpolationMethod(.linear)
             }
             if let pt = hovered {
@@ -327,11 +384,25 @@ struct CombinedMissionChartView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 PointMark(x: .value("Hover", pt.date), y: .value(yLabel, pt.value))
                     .foregroundStyle(color)
-                    .symbolSize(45)
+                    .symbolSize(48)
             }
         }
         .chartYScale(domain: domain)
         .chartYAxisLabel(yLabel)
+        .chartYAxis {
+            AxisMarks { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                    .foregroundStyle(.separator.opacity(0.4))
+                AxisValueLabel()
+            }
+        }
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                    .foregroundStyle(.separator.opacity(0.35))
+                AxisValueLabel()
+            }
+        }
         .chartOverlay { proxy in
             GeometryReader { geo in
                 Rectangle()
