@@ -132,6 +132,14 @@ final class OneWireViewModel: ObservableObject {
         missionData?.status.isMissionActive == true
     }
 
+    var canStartNewMission: Bool {
+        !isBusy && selectedDS1923Driver != nil && !isMissionActive
+    }
+
+    var canStopMission: Bool {
+        !isBusy && selectedDS1923Driver != nil && isMissionActive
+    }
+
     var canSyncClock: Bool {
         !isBusy && selectedDS1923Driver != nil && !isMissionActive
     }

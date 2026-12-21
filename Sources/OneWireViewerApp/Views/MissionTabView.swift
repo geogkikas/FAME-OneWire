@@ -20,16 +20,20 @@ struct MissionTabView: View {
                     Button("Refresh Mission Results") {
                         Task { await vm.refreshMissionResults() }
                     }
+                    .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
                     Button("Start New Mission") {
                         vm.requestStartNewMission()
                     }
+                    .disabled(!vm.canStartNewMission)
+                    .help(vm.canStartNewMission ? "Configure and start a new mission" : "Disable the active mission first")
                     Button("Disable Mission") {
                         Task { await vm.disableMission() }
                     }
+                    .disabled(!vm.canStopMission)
+                    .help(vm.canStopMission ? "Stop the currently active mission" : "No active mission to disable")
                     Spacer()
                 }
                 .padding(.vertical, 6)
-                .disabled(vm.isBusy)
             }
 
             // Graph Settings (Temperature + Humidity boxes)
