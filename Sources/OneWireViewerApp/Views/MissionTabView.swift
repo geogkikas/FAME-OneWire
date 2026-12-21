@@ -103,7 +103,14 @@ struct MissionTabView: View {
                     .padding(.vertical, 4)
                     .background((status.isMissionActive ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
 
-                if let clock = vm.deviceClock {
+                if !vm.isClockRunning {
+                    Label("Clock Halted", systemImage: "pause.circle.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.orange.opacity(0.12), in: Capsule())
+                } else if let clock = vm.deviceClock {
                     let drift = Int(round(Date().timeIntervalSince(clock)))
                     let driftColor: Color = abs(drift) > 5 ? .orange : .secondary
                     Label("Drift: \(drift >= 0 ? "+" : "")\(drift)s", systemImage: "clock")

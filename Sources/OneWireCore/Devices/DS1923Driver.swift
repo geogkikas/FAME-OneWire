@@ -130,9 +130,15 @@ public final class DS1923Driver: Sendable {
         )
     }
 
-    public func readClock() async throws -> Date {
+    public func readClockState() async throws -> (date: Date, isRunning: Bool) {
         let page16 = try await readMemoryPage(page: 16)
-        return decodeBCDDate(Array(page16[0x00..<0x06])) ?? Date()
+        let date = decodeBCDDate(Array(page16[0x00..<0x06])) ?? Date()
+        let isRunning = (page16[0x12] & 0x01) != 0
+        return (date, isRunning)
+    }
+
+    public func readClock() async throws -> Date {
+        try await readClockState().date
     }
 
     public func readCalibration() async throws -> DS1923CalibrationData {

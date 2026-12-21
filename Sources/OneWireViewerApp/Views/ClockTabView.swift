@@ -11,18 +11,49 @@ struct ClockTabView: View {
         return df
     }()
 
+    private func currentTimeText() -> String {
+        guard let clock = vm.deviceClock else { return "—" }
+        let formatted = Self.windowsClockFormatter.string(from: clock)
+        return vm.isClockRunning ? formatted : "\(formatted) (Halted)"
+    }
+
+    private func differenceText(now: Date) -> String {
+        guard vm.isClockRunning else { return "Clock Halted" }
+        guard let clock = vm.deviceClock else { return "—" }
+        let diffSeconds = Int(round(now.timeIntervalSince(clock)))
+        return "\(abs(diffSeconds)) seconds\(diffSeconds < 0 ? " ahead" : "")"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             GroupBox("Info") {
                 TimelineView(.periodic(from: .now, by: 1.0)) { context in
-                    let diffSeconds = vm.deviceClock.map { Int(round(context.date.timeIntervalSince($0))) }
                     VStack(spacing: 0) {
+                        HStack {
+                            Text("Clock Status")
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            HStack(spacing: 6) {
+                                Image(systemName: vm.isClockRunning ? "clock.fill" : "pause.circle.fill")
+                                    .foregroundStyle(vm.isClockRunning ? .green : .orange)
+                                Text(vm.isClockRunning ? "Running" : "Halted (Low-Power Mode)")
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(vm.isClockRunning ? Color.primary : Color.orange)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+
+                        Divider()
+
                         HStack {
                             Text("Current Time")
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(vm.deviceClock.map { Self.windowsClockFormatter.string(from: $0) } ?? "—")
+                            Text(currentTimeText())
                                 .font(.system(.body, design: .monospaced))
+                                .foregroundStyle(vm.isClockRunning ? Color.primary : Color.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.horizontal, 12)
@@ -34,8 +65,9 @@ struct ClockTabView: View {
                             Text("Difference from PC Time")
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(diffSeconds.map { "\(abs($0)) seconds\($0 < 0 ? " ahead" : "")" } ?? "—")
+                            Text(differenceText(now: context.date))
                                 .font(.system(.body, design: .monospaced))
+                                .foregroundStyle(vm.isClockRunning ? Color.primary : Color.orange)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.horizontal, 12)
@@ -53,6 +85,7 @@ struct ClockTabView: View {
                     Button("Halt Real-Time Clock") {
                         Task { await vm.haltClock() }
                     }
+                    .disabled(!vm.isClockRunning)
                     Spacer()
                 }
                 .padding(.vertical, 12)
