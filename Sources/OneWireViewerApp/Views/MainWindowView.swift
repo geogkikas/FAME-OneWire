@@ -111,14 +111,6 @@ struct MainWindowView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 82)
-
-                Picker("Interface Mode", selection: $vm.isMinimalMode) {
-                    Text("Classic").tag(false)
-                    Text("Minimal").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 150)
-                .help("Classic: all 8 Windows tabs. Minimal: single-page Clock & Mission view.")
             }
         }
     }

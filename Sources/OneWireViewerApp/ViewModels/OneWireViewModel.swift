@@ -68,12 +68,7 @@ final class OneWireViewModel: ObservableObject {
     @Published var isSimulatorMode: Bool = false {
         didSet { Task { await reconnectTransport() } }
     }
-    @Published var isMinimalMode: Bool = UserDefaults.standard.bool(forKey: OneWireViewModel.minimalModeKey) {
-        didSet {
-            UserDefaults.standard.set(isMinimalMode, forKey: Self.minimalModeKey)
-            ensureValidSelectedTab()
-        }
-    }
+    let isMinimalMode: Bool = true
     @Published var searchMode: SearchMode = .normal {
         didSet { Task { await pollDevices() } }
     }

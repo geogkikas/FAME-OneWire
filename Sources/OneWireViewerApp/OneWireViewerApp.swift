@@ -45,11 +45,6 @@ struct OneWireViewerApp: App {
                         Text(unit.label).tag(unit)
                     }
                 }
-
-                Divider()
-
-                Toggle("Minimal Mode", isOn: $vm.isMinimalMode)
-                    .keyboardShortcut("m", modifiers: [.command, .shift])
             }
 
             CommandMenu("Tools") {
