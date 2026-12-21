@@ -24,7 +24,7 @@ public final class OneWireFileSystem: Sendable {
     public func format() async throws {
         var buffer = [UInt8](repeating: 0x00, count: Self.totalBytes)
         for i in 0..<4 { buffer[i] = Self.magic[i] }
-        buffer[4] = 0 // 0 entries
+        buffer[4] = 0
         try await writeAllPages(buffer)
     }
 
@@ -92,8 +92,6 @@ public final class OneWireFileSystem: Sendable {
         entries.removeAll { $0.name == name }
         try await saveEntries(entries)
     }
-
-    // MARK: - Helpers
 
     private func readDirectoryOrEmpty() async throws -> [OneWireFileEntry] {
         let buffer = try await readAllPages()

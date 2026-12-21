@@ -103,4 +103,58 @@ final class DS1923DriverTests: XCTestCase {
         XCTAssertNil(status.humidityAlarmLow)
         XCTAssertNil(status.humidityAlarmHigh)
     }
+
+    func testStartMissionWritesAlarmsAndOneSecondTestMode() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let driver = DS1923Driver(transport: sim, rom: sim.ds1923ROM)
+
+        var config = DS1923MissionConfig()
+        config.useOneSecondTest = true
+        config.sampleRateSeconds = 600
+        config.enableTempAlarms = true
+        config.tempLowAlarmC = -5.0
+        config.tempHighAlarmC = 45.0
+        config.enableHumidityAlarms = true
+        config.humidityLowAlarmRH = 25.0
+        config.humidityHighAlarmRH = 85.0
+
+        try await driver.startMission(config: config)
+        let status = try await driver.readStatus()
+
+        XCTAssertEqual(status.sampleRateSeconds, 1)
+        XCTAssertEqual(status.tempAlarmLow ?? -999, -5.0, accuracy: 0.5)
+        XCTAssertEqual(status.tempAlarmHigh ?? -999, 45.0, accuracy: 0.5)
+        XCTAssertEqual(status.humidityAlarmLow ?? -999, 25.0, accuracy: 1.0)
+        XCTAssertEqual(status.humidityAlarmHigh ?? -999, 85.0, accuracy: 1.0)
+    }
+
+    func testForceConversionAppliesFactoryHumidityCalibration() async throws {
+        let sim = SimulatedDS1923Transport()
+        func encodeRH(_ rh: Double) -> (UInt8, UInt8) {
+            let word = Int(round(((rh * 0.0307) + 0.958) * 65536.0 / 5.02))
+            return (UInt8((word >> 8) & 0xFF), UInt8(word & 0xFF))
+        }
+        let pts: [(Double, Double)] = [(20.0, 17.65), (60.0, 56.41), (90.0, 89.57)]
+        for (idx, (hr, hc)) in pts.enumerated() {
+            let (hrHi, hrLo) = encodeRH(hr)
+            let (hcHi, hcLo) = encodeRH(hc)
+            let base = 0x0248 + idx * 4
+            sim.memory[base] = hrHi
+            sim.memory[base + 1] = hrLo
+            sim.memory[base + 2] = hcHi
+            sim.memory[base + 3] = hcLo
+        }
+        try await sim.open()
+        let driver = DS1923Driver(transport: sim, rom: sim.ds1923ROM)
+        let cal = try await driver.readCalibration()
+        let reading = try await driver.forceConversion()
+        let rawRH = DS1923Calibration.rawHumidityPercent(
+            lowByte: sim.memory[0x020E],
+            highByte: sim.memory[0x020F],
+            highResolution: true
+        )
+        XCTAssertEqual(reading.humidityPercent, cal.correctHumidity(rawRH), accuracy: 0.001)
+        XCTAssertGreaterThan(abs(reading.humidityPercent - rawRH), 1.0)
+    }
 }

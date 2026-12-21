@@ -9,7 +9,6 @@ struct MemoryTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Top Banks List (matching Windows Screenshot 5)
             GroupBox("Banks") {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(OneWireViewModel.MemoryBank.allCases) { bank in
@@ -35,7 +34,6 @@ struct MemoryTabView: View {
             }
 
             HStack(alignment: .top, spacing: 10) {
-                // Left Info Table
                 GroupBox("Info") {
                     let bank = vm.selectedMemoryBank
                     VStack(spacing: 0) {
@@ -56,7 +54,6 @@ struct MemoryTabView: View {
                     .frame(width: 240)
                 }
 
-                // Right Contents + Refresh / Commit Changes
                 GroupBox("Contents") {
                     VStack(alignment: .leading, spacing: 8) {
                         ScrollView {

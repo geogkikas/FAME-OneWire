@@ -4,7 +4,6 @@ import SwiftUI
 
 struct RealTimeTemperatureTabView: View {
     @ObservedObject var vm: OneWireViewModel
-    @State private var resolution: DS1923Resolution = .high11Or12Bit
     @State private var autoScale = false
 
     private var latestDisplayValue: Double? {
@@ -62,13 +61,9 @@ struct RealTimeTemperatureTabView: View {
                         Text("Resolution")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .trailing)
-                        Picker("", selection: $resolution) {
-                            Text("0.5").tag(DS1923Resolution.low8Bit)
-                            Text("0.0625").tag(DS1923Resolution.high11Or12Bit)
-                        }
-                        .labelsHidden()
-                        .frame(width: 90, alignment: .leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("0.0625 °C (11-bit)")
+                            .font(.system(.body, design: .monospaced))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.vertical, 5)
                 }
@@ -115,7 +110,7 @@ struct RealTimeTemperatureTabView: View {
         .padding(10)
         .task(id: vm.selectedROM) {
             while !Task.isCancelled {
-                if !vm.isBusy {
+                if !vm.isBusy && vm.missionData?.status.isMissionActive != true {
                     await vm.pollRealTimeTemperature()
                 }
                 let ns = UInt64(max(2.0, vm.pollingIntervalSeconds) * 1_000_000_000)

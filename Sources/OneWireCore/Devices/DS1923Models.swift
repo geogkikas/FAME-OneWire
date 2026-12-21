@@ -115,6 +115,48 @@ public struct DS1923Status: Sendable, Equatable {
     }
 }
 
+/// Single source of truth for DS1923 Data-Log memory partitioning and sample capacity.
+public struct DS1923DataLogLayout: Sendable, Equatable {
+    public let tempStartPage: Int
+    public let rhStartPage: Int
+    public let tempPartitionBytes: Int
+    public let rhPartitionBytes: Int
+    public let tempBytesPerSample: Int
+    public let rhBytesPerSample: Int
+    public let capacitySamples: Int
+
+    public init(tempEnabled: Bool, humidityEnabled: Bool, tempHighRes: Bool, humidityHighRes: Bool) {
+        self.tempBytesPerSample = tempEnabled ? (tempHighRes ? 2 : 1) : 0
+        self.rhBytesPerSample = humidityEnabled ? (humidityHighRes ? 2 : 1) : 0
+        self.tempStartPage = 128
+
+        if !tempEnabled {
+            self.rhStartPage = 128
+        } else {
+            switch (tempHighRes, humidityHighRes) {
+            case (false, false), (true, true): self.rhStartPage = 256 // 0x2000
+            case (false, true): self.rhStartPage = 208                // 0x1A00
+            case (true, false): self.rhStartPage = 288                // 0x2400
+            }
+        }
+
+        let tempBytes = humidityEnabled ? ((rhStartPage - tempStartPage) * 32) : 8192
+        let rhBytes = 8192 - (tempEnabled ? ((rhStartPage - tempStartPage) * 32) : 0)
+        self.tempPartitionBytes = tempBytes
+        self.rhPartitionBytes = rhBytes
+
+        if tempEnabled && humidityEnabled {
+            self.capacitySamples = min(tempBytes / tempBytesPerSample, rhBytes / rhBytesPerSample)
+        } else if tempEnabled {
+            self.capacitySamples = tempBytes / tempBytesPerSample
+        } else if humidityEnabled {
+            self.capacitySamples = rhBytes / rhBytesPerSample
+        } else {
+            self.capacitySamples = 0
+        }
+    }
+}
+
 public struct DS1923MissionConfig: Sendable, Equatable {
     public var synchronizeClock: Bool = true
     public var enableRollover: Bool = true
@@ -137,22 +179,13 @@ public struct DS1923MissionConfig: Sendable, Equatable {
 
     public init() {}
 
-    /// Exact DS1923 capacity table from the OneWireViewer manual (2048 / 2560 / 4096 / 8192 readings).
     public var maxSamples: Int {
-        switch (enableTemperature, enableHumidity, temperatureResolution, humidityResolution) {
-        case (true, false, .low8Bit, _), (false, true, _, .low8Bit):
-            return 8192
-        case (true, false, .high11Or12Bit, _), (false, true, _, .high11Or12Bit):
-            return 4096
-        case (true, true, .low8Bit, .low8Bit):
-            return 4096
-        case (true, true, .high11Or12Bit, .high11Or12Bit):
-            return 2048
-        case (true, true, _, _):
-            return 2560 // One Low & One High
-        case (false, false, _, _):
-            return 0
-        }
+        DS1923DataLogLayout(
+            tempEnabled: enableTemperature,
+            humidityEnabled: enableHumidity,
+            tempHighRes: temperatureResolution == .high11Or12Bit,
+            humidityHighRes: humidityResolution == .high11Or12Bit
+        ).capacitySamples
     }
 }
 

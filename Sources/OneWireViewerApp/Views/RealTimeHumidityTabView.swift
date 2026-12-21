@@ -4,7 +4,6 @@ import SwiftUI
 
 struct RealTimeHumidityTabView: View {
     @ObservedObject var vm: OneWireViewModel
-    @State private var resolution: DS1923Resolution = .low8Bit
     @State private var autoScale = false
 
     private var latestRH: Double? {
@@ -37,13 +36,9 @@ struct RealTimeHumidityTabView: View {
                         Text("Resolution")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .trailing)
-                        Picker("", selection: $resolution) {
-                            Text("0.6").tag(DS1923Resolution.low8Bit)
-                            Text("0.04").tag(DS1923Resolution.high11Or12Bit)
-                        }
-                        .labelsHidden()
-                        .frame(width: 90, alignment: .leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("0.04 %RH (12-bit)")
+                            .font(.system(.body, design: .monospaced))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.vertical, 5)
                 }
@@ -90,7 +85,7 @@ struct RealTimeHumidityTabView: View {
         .padding(10)
         .task(id: vm.selectedROM) {
             while !Task.isCancelled {
-                if !vm.isBusy {
+                if !vm.isBusy && vm.missionData?.status.isMissionActive != true {
                     await vm.pollRealTimeHumidity()
                 }
                 let ns = UInt64(max(2.0, vm.pollingIntervalSeconds) * 1_000_000_000)

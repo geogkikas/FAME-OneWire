@@ -51,7 +51,6 @@ struct FileTabView: View {
             }
 
             HStack(spacing: 10) {
-                // Left Directory Tree + Read Dir
                 VStack(alignment: .leading, spacing: 6) {
                     List(entries, selection: $selectedEntryName) { entry in
                         HStack(spacing: 6) {
@@ -83,7 +82,6 @@ struct FileTabView: View {
                 }
                 .frame(width: 210)
 
-                // Right Hex / Ascii Editor + Read/Write/Resize File
                 VStack(alignment: .leading, spacing: 8) {
                     Picker("View", selection: $viewMode) {
                         ForEach(ContentMode.allCases) { m in
@@ -192,46 +190,46 @@ struct FileTabView: View {
 
     private func refreshDirectory() async {
         guard let driver = vm.selectedDS1923Driver else { return }
-        vm.isBusy = true
-        defer { vm.isBusy = false }
-        let fs = OneWireFileSystem(driver: driver)
-        do {
-            entries = try await fs.readDirectory()
-            vm.errorMessage = nil
-            vm.statusBanner = "Read \(entries.count) file system entries."
-        } catch {
-            entries = []
-            vm.errorMessage = error.localizedDescription
+        await vm.withBusy {
+            let fs = OneWireFileSystem(driver: driver)
+            do {
+                entries = try await fs.readDirectory()
+                vm.errorMessage = nil
+                vm.statusBanner = "Read \(entries.count) file system entries."
+            } catch {
+                entries = []
+                vm.errorMessage = error.localizedDescription
+            }
         }
     }
 
     private func runFS(_ op: (OneWireFileSystem) async throws -> Void) async {
         guard let driver = vm.selectedDS1923Driver else { return }
-        vm.isBusy = true
-        defer { vm.isBusy = false }
-        let fs = OneWireFileSystem(driver: driver)
-        do {
-            try await op(fs)
-            entries = try await fs.readDirectory()
-            syncEditorFromSelection()
-            vm.errorMessage = nil
-        } catch {
-            vm.errorMessage = error.localizedDescription
+        await vm.withBusy {
+            let fs = OneWireFileSystem(driver: driver)
+            do {
+                try await op(fs)
+                entries = try await fs.readDirectory()
+                syncEditorFromSelection()
+                vm.errorMessage = nil
+            } catch {
+                vm.errorMessage = error.localizedDescription
+            }
         }
     }
 
     private func readSelectedFile(name: String) async {
         guard let driver = vm.selectedDS1923Driver else { return }
-        vm.isBusy = true
-        defer { vm.isBusy = false }
-        let fs = OneWireFileSystem(driver: driver)
-        do {
-            let data = try await fs.readFile(name: name)
-            entries = try await fs.readDirectory()
-            fileText = formatBytes(data)
-            vm.errorMessage = nil
-        } catch {
-            vm.errorMessage = error.localizedDescription
+        await vm.withBusy {
+            let fs = OneWireFileSystem(driver: driver)
+            do {
+                let data = try await fs.readFile(name: name)
+                entries = try await fs.readDirectory()
+                fileText = formatBytes(data)
+                vm.errorMessage = nil
+            } catch {
+                vm.errorMessage = error.localizedDescription
+            }
         }
     }
 

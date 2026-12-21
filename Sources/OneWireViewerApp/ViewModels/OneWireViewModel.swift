@@ -116,7 +116,8 @@ final class OneWireViewModel: ObservableObject {
     @Published var limitSaturationDrift: Bool = true
 
     // UI state
-    @Published var isBusy: Bool = false
+    @Published private(set) var isBusy: Bool = false
+    private var busyDepth: Int = 0
     @Published var downloadProgress: Double = 0
     @Published var errorMessage: String?
     @Published var statusBanner: String?
@@ -211,6 +212,16 @@ final class OneWireViewModel: ObservableObject {
         }
     }
 
+    func withBusy<T>(_ body: () async throws -> T) async rethrows -> T {
+        busyDepth += 1
+        isBusy = true
+        defer {
+            busyDepth -= 1
+            isBusy = busyDepth > 0
+        }
+        return try await body()
+    }
+
     func loadSelectedDeviceData() async {
         guard !isBusy, let driver = selectedDS1923Driver else {
             if selectedDS1923Driver == nil {
@@ -224,27 +235,28 @@ final class OneWireViewModel: ObservableObject {
             }
             return
         }
-        await refreshMissionResults(driver: driver)
-        await refreshClock(driver: driver)
-        await refreshPasswordStatus(driver: driver)
-        await loadMemoryBank(driver: driver)
+        await withBusy {
+            await refreshMissionResults(driver: driver)
+            await refreshClock(driver: driver)
+            await refreshPasswordStatus(driver: driver)
+            await loadMemoryBank(driver: driver)
+        }
     }
 
     func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
-        isBusy = true
-        downloadProgress = 0
-        defer { isBusy = false }
-
-        do {
-            let data = try await driver.readMissionData { [weak self] prog in
-                Task { @MainActor in self?.downloadProgress = prog }
+        await withBusy {
+            downloadProgress = 0
+            do {
+                let data = try await driver.readMissionData { [weak self] prog in
+                    Task { @MainActor in self?.downloadProgress = prog }
+                }
+                missionData = data
+                errorMessage = nil
+                statusBanner = "Loaded \(data.samples.count) samples from \(data.rom.hexString)"
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            missionData = data
-            errorMessage = nil
-            statusBanner = "Loaded \(data.samples.count) samples from \(data.rom.hexString)"
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
@@ -258,47 +270,53 @@ final class OneWireViewModel: ObservableObject {
 
     func startNewMission(config: DS1923MissionConfig) async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.startMission(config: config)
-            statusBanner = "Mission started."
-            errorMessage = nil
-            await refreshMissionResults(driver: driver)
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.startMission(config: config)
+                statusBanner = "Mission started."
+                errorMessage = nil
+                await refreshMissionResults(driver: driver)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func disableMission() async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.stopMission()
-            statusBanner = "Mission disabled."
-            errorMessage = nil
-            await refreshMissionResults(driver: driver)
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.stopMission()
+                statusBanner = "Mission disabled."
+                errorMessage = nil
+                await refreshMissionResults(driver: driver)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func performForcedConversion() async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            let reading = try await driver.forceConversion()
-            realTimeReading = reading
-            let nextID = (liveTempHistory.last?.id ?? -1) + 1
-            liveTempHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.temperatureC))
-            liveHumidityHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.humidityPercent))
-            statusBanner = "Done polling."
-            errorMessage = nil
-        } catch {
-            statusBanner = "Error reading device: \(error.localizedDescription)"
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                let reading = try await driver.forceConversion()
+                realTimeReading = reading
+                let nextID = (liveTempHistory.last?.id ?? -1) + 1
+                liveTempHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.temperatureC))
+                liveHumidityHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.humidityPercent))
+                if liveTempHistory.count > 500 {
+                    liveTempHistory.removeFirst(liveTempHistory.count - 500)
+                }
+                if liveHumidityHistory.count > 500 {
+                    liveHumidityHistory.removeFirst(liveHumidityHistory.count - 500)
+                }
+                statusBanner = "Done polling."
+                errorMessage = nil
+            } catch {
+                statusBanner = "Error reading device: \(error.localizedDescription)"
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -314,68 +332,70 @@ final class OneWireViewModel: ObservableObject {
 
     func refreshClock(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
-        do {
-            deviceClock = try await driver.readClock()
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                deviceClock = try await driver.readClock()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func syncClock() async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.syncClock(to: Date())
-            deviceClock = try await driver.readClock()
-            statusBanner = "Real-Time Clock synchronized with Mac system time."
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.syncClock(to: Date())
+                deviceClock = try await driver.readClock()
+                statusBanner = "Real-Time Clock synchronized with Mac system time."
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func haltClock() async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.haltClock()
-            statusBanner = "Real-Time Clock halted (low-power battery preservation mode)."
-            await refreshMissionResults(driver: driver)
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.haltClock()
+                statusBanner = "Real-Time Clock halted (low-power battery preservation mode)."
+                await refreshMissionResults(driver: driver)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func loadMemoryBank(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            if let range = selectedMemoryBank.pageRange {
-                memoryPages = try await driver.readMemoryPages(range: range)
-            } else {
-                let sp = try await driver.readScratchpad()
-                memoryPages = [(page: 0, bytes: sp)]
+        await withBusy {
+            do {
+                if let range = selectedMemoryBank.pageRange {
+                    memoryPages = try await driver.readMemoryPages(range: range)
+                } else {
+                    let sp = try await driver.readScratchpad()
+                    memoryPages = [(page: 0, bytes: sp)]
+                }
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
     func commitUserMemoryPage(page: Int, bytes: [UInt8]) async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.writeUserMemoryPage(page: page, bytes: bytes)
-            await loadMemoryBank(driver: driver)
-            statusBanner = "Committed page \(page) to User Data Memory."
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.writeUserMemoryPage(page: page, bytes: bytes)
+                await loadMemoryBank(driver: driver)
+                statusBanner = "Committed page \(page) to User Data Memory."
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -383,10 +403,12 @@ final class OneWireViewModel: ObservableObject {
 
     func refreshPasswordStatus(driver explicitDriver: DS1923Driver? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
-        do {
-            passwordStatus = try await driver.readPasswordStatus()
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                passwordStatus = try await driver.readPasswordStatus()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -406,32 +428,32 @@ final class OneWireViewModel: ObservableObject {
 
     func setDevicePasswords(readOnlyText: String, fullAccessText: String) async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            let ro = try DS1923PasswordConfig.parsePassword(readOnlyText)
-            let fa = try DS1923PasswordConfig.parsePassword(fullAccessText)
-            try await driver.setDevicePasswords(readOnly: ro, fullAccess: fa)
-            passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
-            await refreshPasswordStatus(driver: driver)
-            statusBanner = "Device passwords updated."
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                let ro = try DS1923PasswordConfig.parsePassword(readOnlyText)
+                let fa = try DS1923PasswordConfig.parsePassword(fullAccessText)
+                try await driver.setDevicePasswords(readOnly: ro, fullAccess: fa)
+                passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
+                await refreshPasswordStatus(driver: driver)
+                statusBanner = "Device passwords updated."
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func setDevicePasswordProtection(enabled: Bool) async {
         guard let driver = selectedDS1923Driver else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await driver.setPasswordProtectionEnabled(enabled)
-            await refreshPasswordStatus(driver: driver)
-            statusBanner = enabled ? "Device passwords enabled." : "Device passwords disabled."
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
+        await withBusy {
+            do {
+                try await driver.setPasswordProtectionEnabled(enabled)
+                await refreshPasswordStatus(driver: driver)
+                statusBanner = enabled ? "Device passwords enabled." : "Device passwords disabled."
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
