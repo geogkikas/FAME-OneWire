@@ -80,6 +80,7 @@ struct MissionTabView: View {
             InitializeNewMissionSheet(
                 presets: vm.studyPresets,
                 supportsHumidity: vm.supportsHumidity,
+                isDS1921: vm.isDS1921,
                 onSavePreset: { name, cfg in vm.savePreset(name: name, config: cfg) },
                 onDeletePreset: { id in vm.deletePreset(id: id) },
                 onConfirm: { config in Task { await vm.startNewMission(config: config) } }

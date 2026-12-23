@@ -128,7 +128,7 @@ public struct DS1923DataLogLayout: Sendable, Equatable {
     public let rhBytesPerSample: Int
     public let capacitySamples: Int
 
-    public init(tempEnabled: Bool, humidityEnabled: Bool, tempHighRes: Bool, humidityHighRes: Bool) {
+    public init(tempEnabled: Bool, humidityEnabled: Bool, tempHighRes: Bool, humidityHighRes: Bool, totalBytes: Int = 8192) {
         self.tempBytesPerSample = tempEnabled ? (tempHighRes ? 2 : 1) : 0
         self.rhBytesPerSample = humidityEnabled ? (humidityHighRes ? 2 : 1) : 0
         self.tempStartPage = 128
@@ -143,8 +143,8 @@ public struct DS1923DataLogLayout: Sendable, Equatable {
             }
         }
 
-        let tempBytes = humidityEnabled ? ((rhStartPage - tempStartPage) * 32) : 8192
-        let rhBytes = 8192 - (tempEnabled ? ((rhStartPage - tempStartPage) * 32) : 0)
+        let tempBytes = humidityEnabled ? ((rhStartPage - tempStartPage) * 32) : totalBytes
+        let rhBytes = totalBytes - (tempEnabled ? ((rhStartPage - tempStartPage) * 32) : 0)
         self.tempPartitionBytes = tempBytes
         self.rhPartitionBytes = rhBytes
 

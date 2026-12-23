@@ -3,11 +3,13 @@ import Foundation
 /// High-level driver for the DS1923-F5# Hygrochron (family 0x41).
 /// Every 32-byte page read uses `0x69` (Read Memory with Password & CRC) and verifies CRC-16/ARC,
 /// retrying up to `maxPageRetries` times before aborting cleanly with `OneWireError.contactLost(page:)`.
-public final class DS1923Driver: Sendable {
+public final class DS1923Driver: ThermochronDriver, Sendable {
     public let transport: OneWireTransport
     public let rom: ROMAddress
     public let maxPageRetries: Int
     public let passwords: DS1923PasswordConfig
+    public var supportsPasswords: Bool { true }
+    public var sampleRateUnitIsMinutes: Bool { false }
 
     public init(
         transport: OneWireTransport,

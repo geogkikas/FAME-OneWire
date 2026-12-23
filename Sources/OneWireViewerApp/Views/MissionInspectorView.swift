@@ -25,7 +25,8 @@ struct MissionInspectorView: View {
                 tempEnabled: status.tempLoggingEnabled,
                 humidityEnabled: status.humidityLoggingEnabled,
                 tempHighRes: status.tempHighResolution,
-                humidityHighRes: status.humidityHighResolution
+                humidityHighRes: status.humidityHighResolution,
+                totalBytes: status.deviceModel.dataLogCapacityBytes
             ).capacitySamples
             let fillFraction = capacity > 0 ? min(1.0, Double(status.sampleCount) / Double(capacity)) : 0.0
             let fillPercent = Int(round(fillFraction * 100))
@@ -91,13 +92,18 @@ struct MissionInspectorView: View {
 
                         // Channel Mini-Cards
                         HStack(spacing: 8) {
+                            let tempResText: String = {
+                                guard status.tempLoggingEnabled else { return "Disabled" }
+                                if status.deviceModel.isDS1921 {
+                                    return status.deviceModel == .ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit"
+                                }
+                                return status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"
+                            }()
                             channelMiniCard(
                                 icon: "thermometer.medium",
                                 title: "Temp",
                                 tint: .red,
-                                resolution: status.tempLoggingEnabled
-                                    ? (status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit")
-                                    : "Disabled",
+                                resolution: tempResText,
                                 qualityLabel: status.tempLoggingEnabled ? (status.tempHighResolution ? "High" : "Low") : "Off",
                                 qualityColor: status.tempLoggingEnabled ? (status.tempHighResolution ? Color.green : Color.orange) : Color.secondary,
                                 alarms: alarmRangeText(

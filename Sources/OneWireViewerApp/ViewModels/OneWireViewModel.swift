@@ -251,11 +251,11 @@ final class OneWireViewModel {
     }
 
     func availableTabs(for rom: ROMAddress) -> [MainTab] {
-        if rom.familyCode == 0x41 {
+        if rom.familyCode == 0x41 || rom.familyCode == 0x21 {
             if isMinimalMode {
                 return [.mission]
             }
-            return MainTab.allCases
+            return rom.familyCode == 0x21 ? [.mission, .clock, .memory, .description] : MainTab.allCases
         }
         return [.description]
     }
@@ -271,9 +271,28 @@ final class OneWireViewModel {
         }
     }
 
-    var selectedDS1923Driver: DS1923Driver? {
-        guard let rom = selectedROM, rom.familyCode == 0x41 else { return nil }
-        return DS1923Driver(transport: transport, rom: rom, passwords: passwordConfig)
+    var isDS1921: Bool {
+        selectedROM?.familyCode == 0x21
+    }
+
+    var supportsPasswords: Bool {
+        selectedDS1923Driver?.supportsPasswords ?? false
+    }
+
+    var selectedDS1923OnlyDriver: DS1923Driver? {
+        selectedDS1923Driver as? DS1923Driver
+    }
+
+    var selectedDS1923Driver: (any ThermochronDriver)? {
+        guard let rom = selectedROM else { return nil }
+        switch rom.familyCode {
+        case 0x41:
+            return DS1923Driver(transport: transport, rom: rom, passwords: passwordConfig)
+        case 0x21:
+            return DS1921Driver(transport: transport, rom: rom)
+        default:
+            return nil
+        }
     }
 
     func reconnectTransport() async {
@@ -327,9 +346,9 @@ final class OneWireViewModel {
             errorMessage = nil
             devices = found
             if let current = selectedROM, !found.contains(current) {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 }) ?? found.first
+                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ?? found.first
             } else if selectedROM == nil {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 }) ?? found.first
+                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ?? found.first
             } else if let driver = selectedDS1923Driver, missionData != nil {
                 await checkForNewMissionSamples(driver: driver)
             }
@@ -348,7 +367,7 @@ final class OneWireViewModel {
         }
     }
 
-    func checkForNewMissionSamples(driver: DS1923Driver) async {
+    func checkForNewMissionSamples(driver: any ThermochronDriver) async {
         guard !isBusy, !isRefreshingClock,
               let currentStatus = missionData?.status,
               currentStatus.isMissionActive else {
@@ -400,7 +419,7 @@ final class OneWireViewModel {
         }
     }
 
-    func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil, silent: Bool = false) async {
+    func refreshMissionResults(driver explicitDriver: (any ThermochronDriver)? = nil, silent: Bool = false) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         await withBusy {
             if !silent {
@@ -509,7 +528,7 @@ final class OneWireViewModel {
         return clock.addingTimeInterval(max(0, now.timeIntervalSince(anchor)))
     }
 
-    func refreshClock(driver explicitDriver: DS1923Driver? = nil, silent: Bool = false) async {
+    func refreshClock(driver explicitDriver: (any ThermochronDriver)? = nil, silent: Bool = false) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         if silent {
             guard !isBusy, !isRefreshingClock else { return }
@@ -569,15 +588,17 @@ final class OneWireViewModel {
         }
     }
 
-    func loadMemoryBank(driver explicitDriver: DS1923Driver? = nil) async {
+    func loadMemoryBank(driver explicitDriver: (any ThermochronDriver)? = nil) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         await withBusy {
             do {
                 if let range = selectedMemoryBank.pageRange {
                     memoryPages = try await driver.readMemoryPages(range: range)
-                } else {
-                    let sp = try await driver.readScratchpad()
+                } else if let ds1923 = driver as? DS1923Driver {
+                    let sp = try await ds1923.readScratchpad()
                     memoryPages = [(page: 0, bytes: sp)]
+                } else {
+                    memoryPages = []
                 }
                 errorMessage = nil
             } catch {
@@ -587,7 +608,7 @@ final class OneWireViewModel {
     }
 
     func commitUserMemoryPage(page: Int, bytes: [UInt8]) async {
-        guard let driver = selectedDS1923Driver else { return }
+        guard let driver = selectedDS1923OnlyDriver else { return }
         await withBusy {
             do {
                 try await driver.writeUserMemoryPage(page: page, bytes: bytes)
@@ -602,8 +623,11 @@ final class OneWireViewModel {
 
     // MARK: - Passwords
 
-    func refreshPasswordStatus(driver explicitDriver: DS1923Driver? = nil) async {
-        guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
+    func refreshPasswordStatus(driver explicitDriver: (any ThermochronDriver)? = nil) async {
+        guard let driver = (explicitDriver ?? selectedDS1923Driver) as? DS1923Driver else {
+            passwordStatus = nil
+            return
+        }
         await withBusy {
             do {
                 passwordStatus = try await driver.readPasswordStatus()
@@ -628,7 +652,7 @@ final class OneWireViewModel {
     }
 
     func setDevicePasswords(readOnlyText: String, fullAccessText: String) async {
-        guard let driver = selectedDS1923Driver else { return }
+        guard let driver = selectedDS1923OnlyDriver else { return }
         await withBusy {
             do {
                 let ro = try DS1923PasswordConfig.parsePassword(readOnlyText)
@@ -645,7 +669,7 @@ final class OneWireViewModel {
     }
 
     func setDevicePasswordProtection(enabled: Bool) async {
-        guard let driver = selectedDS1923Driver else { return }
+        guard let driver = selectedDS1923OnlyDriver else { return }
         await withBusy {
             do {
                 try await driver.setPasswordProtectionEnabled(enabled)

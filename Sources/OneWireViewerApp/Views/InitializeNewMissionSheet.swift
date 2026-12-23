@@ -5,6 +5,7 @@ struct InitializeNewMissionSheet: View {
     @Environment(\.dismiss) private var dismiss
     let presets: [DS1923StudyPreset]
     var supportsHumidity: Bool = true
+    var isDS1921: Bool = false
     let onSavePreset: (String, DS1923MissionConfig) -> Void
     let onDeletePreset: (UUID) -> Void
     let onConfirm: (DS1923MissionConfig) -> Void
@@ -39,7 +40,11 @@ struct InitializeNewMissionSheet: View {
         if !config.enableTemperature && !humEnabled {
             errors.append(supportsHumidity ? "Enable at least one channel (Temperature or Humidity)." : "Temperature channel must be enabled.")
         }
-        if !config.useOneSecondTest && config.sampleRateSeconds < 1 {
+        if isDS1921 {
+            if config.sampleRateSeconds < 60 || config.sampleRateSeconds > 255 * 60 {
+                errors.append("DS1921 sampling rate must be between 60s (1m) and 15300s (255m).")
+            }
+        } else if !config.useOneSecondTest && config.sampleRateSeconds < 1 {
             errors.append("Sampling rate must be at least 1 second.")
         }
         if config.startDelayMinutes < 0 {
@@ -162,7 +167,7 @@ struct InitializeNewMissionSheet: View {
                             .disabled(config.useOneSecondTest)
 
                         HStack(spacing: 4) {
-                            ForEach(quickRates, id: \.seconds) { item in
+                            ForEach(quickRates.filter { !isDS1921 || $0.seconds >= 60 }, id: \.seconds) { item in
                                 Button(item.label) {
                                     config.useOneSecondTest = false
                                     config.sampleRateSeconds = item.seconds
@@ -192,7 +197,9 @@ struct InitializeNewMissionSheet: View {
 
                     HStack(spacing: 18) {
                         Toggle("Memory Rollover", isOn: $config.enableRollover)
-                        Toggle("1-Second Test", isOn: $config.useOneSecondTest)
+                        if !isDS1921 {
+                            Toggle("1-Second Test", isOn: $config.useOneSecondTest)
+                        }
                         Spacer()
                     }
                     .toggleStyle(.switch)
@@ -212,18 +219,26 @@ struct InitializeNewMissionSheet: View {
                         Text("Resolution")
                             .font(.subheadline)
                             .frame(width: 130, alignment: .leading)
-                        Picker("Temp Resolution", selection: $config.temperatureResolution) {
-                            Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
-                            Text("0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
+                        if isDS1921 {
+                            Text("Fixed 8-bit (0.5 °C on G / 0.125 °C on H & Z)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Picker("Temp Resolution", selection: $config.temperatureResolution) {
+                                Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
+                                Text("0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(width: 280)
+                            .disabled(!config.enableTemperature)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 280)
-                        .disabled(!config.enableTemperature)
                         Spacer()
-                        Toggle("Enable", isOn: $config.enableTemperature)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
+                        if !isDS1921 {
+                            Toggle("Enable", isOn: $config.enableTemperature)
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                        }
                     }
 
                     HStack(spacing: 12) {
@@ -247,10 +262,12 @@ struct InitializeNewMissionSheet: View {
                                 .disabled(!config.enableTempAlarms)
                         }
                         Spacer()
-                        Toggle("SUTA", isOn: $config.enableSUTA)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .help("Start Upon Temperature Alarm")
+                        if !isDS1921 {
+                            Toggle("SUTA", isOn: $config.enableSUTA)
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .help("Start Upon Temperature Alarm")
+                        }
                     }
                     .disabled(!config.enableTemperature)
                 }

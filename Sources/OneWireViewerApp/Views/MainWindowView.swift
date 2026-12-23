@@ -14,13 +14,13 @@ struct MainWindowView: View {
     private var connectionColor: Color {
         if vm.isSimulatorMode { return .orange }
         if !vm.isAdapterConnected { return .red }
-        return vm.devices.contains(where: { $0.familyCode == 0x41 }) ? .green : .yellow
+        return vm.devices.contains(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ? .green : .yellow
     }
 
     private var adapterTitle: String {
         if vm.isSimulatorMode { return "Simulator Mode" }
         if !vm.isAdapterConnected { return "No USB Adapter" }
-        return vm.devices.contains(where: { $0.familyCode == 0x41 }) ? "DS9490R# Ready" : "Waiting for iButton"
+        return vm.devices.contains(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ? "DS9490R# Ready" : "Waiting for iButton"
     }
 
     private var toolbarDeviceLabel: String {
@@ -213,8 +213,8 @@ struct MainWindowView: View {
                             showDevicePopover = false
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: rom.familyCode == 0x41 ? "thermometer.medium" : "cable.connector")
-                                    .foregroundStyle(rom.familyCode == 0x41 ? Color.accentColor : .secondary)
+                                Image(systemName: (rom.familyCode == 0x41 || rom.familyCode == 0x21) ? "thermometer.medium" : "cable.connector")
+                                    .foregroundStyle((rom.familyCode == 0x41 || rom.familyCode == 0x21) ? Color.accentColor : .secondary)
                                     .frame(width: 16)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(vm.displayName(for: rom))
@@ -275,7 +275,7 @@ struct MainWindowView: View {
     @ViewBuilder
     private var detailContent: some View {
         if let rom = vm.selectedROM {
-            if rom.familyCode == 0x41 {
+            if rom.familyCode == 0x41 || rom.familyCode == 0x21 {
                 MissionTabView(vm: vm)
             } else {
                 DescriptionTabView(rom: rom)
@@ -305,7 +305,7 @@ struct MainWindowView: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         emptyStateStepRow(number: "1", text: "Plug the DS9490R# adapter into a USB port")
-                        emptyStateStepRow(number: "2", text: "Seat a DS1923 or DS1922L/T/E iButton on the probe")
+                        emptyStateStepRow(number: "2", text: "Seat a DS1923, DS1922L/T/E, or DS1921G/H/Z iButton on the probe")
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)

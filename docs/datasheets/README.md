@@ -1,6 +1,6 @@
 # Official Datasheets & Technical References
 
-This directory contains the technical protocol, register map, calibration, and multi-sensor migration documentation for the **DS9490R#** USB-to-1-Wire adapter (built on the **DS2490** bridge chip) and the Analog Devices / Maxim Integrated **Thermochron & Hygrochron** iButton family.
+This directory contains the technical protocol, register map, calibration, and multi-sensor migration documentation for **FAME OneWire** — covering the **DS9490R#** USB-to-1-Wire adapter (built on the **DS2490** bridge chip) and the Analog Devices / Maxim Integrated **Thermochron & Hygrochron** iButton family.
 
 ## Technical Reference Documents (Included)
 - [DS1923_REGISTER_MAP.md](./DS1923_REGISTER_MAP.md) — DS1923 memory map, 1-Wire function commands, RTC/Mission register bitfields, raw-to-physical conversion, factory polynomial calibration, temperature-compensated humidity, and saturation drift formulas.

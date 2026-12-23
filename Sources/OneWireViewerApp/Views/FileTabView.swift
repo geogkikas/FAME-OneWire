@@ -189,7 +189,7 @@ struct FileTabView: View {
     }
 
     private func refreshDirectory() async {
-        guard let driver = vm.selectedDS1923Driver else { return }
+        guard let driver = vm.selectedDS1923OnlyDriver else { return }
         await vm.withBusy {
             let fs = OneWireFileSystem(driver: driver)
             do {
@@ -204,7 +204,7 @@ struct FileTabView: View {
     }
 
     private func runFS(_ op: (OneWireFileSystem) async throws -> Void) async {
-        guard let driver = vm.selectedDS1923Driver else { return }
+        guard let driver = vm.selectedDS1923OnlyDriver else { return }
         await vm.withBusy {
             let fs = OneWireFileSystem(driver: driver)
             do {
@@ -219,7 +219,7 @@ struct FileTabView: View {
     }
 
     private func readSelectedFile(name: String) async {
-        guard let driver = vm.selectedDS1923Driver else { return }
+        guard let driver = vm.selectedDS1923OnlyDriver else { return }
         await vm.withBusy {
             let fs = OneWireFileSystem(driver: driver)
             do {

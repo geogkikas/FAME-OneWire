@@ -81,4 +81,53 @@ public enum ThermochronModel: String, Sendable, Equatable, Hashable, Codable, Ca
             return 122_880
         }
     }
+
+    public var isDS1921: Bool {
+        self == .ds1921G || self == .ds1921H || self == .ds1921Z
+    }
+
+    public var supportsPasswords: Bool {
+        !isDS1921
+    }
+
+    public var sampleRateUnitIsMinutes: Bool {
+        isDS1921
+    }
+
+    /// Identifies DS1921G/H/Z from the 12-bit temperature range code in the 64-bit ROM
+    /// (`wireBytes[5]` upper nibble + `wireBytes[6]`):
+    /// - `0x4F2`: DS1921H (+15..+46 °C, 0.125 °C)
+    /// - `0x3B2`: DS1921Z (-5..+26 °C, 0.125 °C)
+    /// - otherwise: DS1921G (-40..+85 °C, 0.5 °C)
+    public static func fromDS1921ROM(_ rom: ROMAddress) -> ThermochronModel {
+        guard rom.wireBytes.count == 8 else { return .ds1921G }
+        let code = (UInt16(rom.wireBytes[6]) << 4) | (UInt16(rom.wireBytes[5]) >> 4)
+        switch code {
+        case 0x4F2: return .ds1921H
+        case 0x3B2: return .ds1921Z
+        default: return .ds1921G
+        }
+    }
+
+    public func decodeDS1921Temperature(_ rawByte: UInt8) -> Double {
+        switch self {
+        case .ds1921H:
+            return Double(rawByte) / 8.0 + 14.5
+        case .ds1921Z:
+            return Double(rawByte) / 8.0 - 5.5
+        default:
+            return Double(rawByte) / 2.0 - 40.0
+        }
+    }
+
+    public func encodeDS1921Temperature(_ celsius: Double) -> UInt8 {
+        switch self {
+        case .ds1921H:
+            return UInt8(clamping: Int(round((celsius - 14.5) * 8.0)))
+        case .ds1921Z:
+            return UInt8(clamping: Int(round((celsius + 5.5) * 8.0)))
+        default:
+            return UInt8(clamping: Int(round((celsius + 40.0) * 2.0)))
+        }
+    }
 }

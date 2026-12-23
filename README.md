@@ -1,31 +1,41 @@
 <div align="center">
   <img src="Resources/AppIcon.png" alt="FAME OneWire App Icon" width="112" />
   <h1>FAME OneWire</h1>
-  <p><strong>Native Apple Silicon macOS app by FAME Lab for the DS9490R# 1-Wire USB adapter and Family 0x41 iButton loggers (DS1923, DS1922L, DS1922T, DS1922E).</strong></p>
+  <p><strong>Native Apple Silicon macOS app by FAME Lab for the DS9490R# 1-Wire USB adapter and Thermochron / Hygrochron iButton data loggers.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
-    <img src="https://img.shields.io/badge/hardware-DS1923%20%2F%20DS1922%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 / DS1922 + DS9490R#" />
+    <img src="https://img.shields.io/badge/hardware-DS1923%20%7C%20DS1922%20%7C%20DS1921%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 | DS1922 | DS1921 + DS9490R#" />
     <img src="https://img.shields.io/badge/swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   </p>
 </div>
 
 ---
 
+## Supported Hardware
+
+| Model | Family | Sensors | Resolution | Status |
+| :--- | :---: | :--- | :--- | :--- |
+| **DS1923** | `0x41` (`0x20`) | Temperature + Humidity | `0.5 / 0.0625 °C`, `0.6 / 0.04 %RH` | Supported |
+| **DS1922L** | `0x41` (`0x40`) | Temperature | `0.5 / 0.0625 °C` | Supported |
+| **DS1922T** | `0x41` (`0x60`) | Temperature | `0.5 / 0.0625 °C` | Supported |
+| **DS1922E** | `0x41` (`0x80`) | Temperature | `0.5 / 0.0625 °C` | Supported |
+| **DS1921G** | `0x21` | Temperature | `0.5 °C` (`-40` to `+85 °C`) | Supported |
+| **DS1921H** | `0x21` | Temperature | `0.125 °C` (`+15` to `+46 °C`) | Supported |
+| **DS1921Z** | `0x21` | Temperature | `0.125 °C` (`-5` to `+26 °C`) | Supported |
+| **DS1925** | `0x53` | Temperature | `0.5 / 0.0625 °C` | Planned (Wave 3) |
+
 > [!IMPORTANT]
-> **Supported Hardware & Scope**
-> - **Verified & Supported:** **DS1923-F5# Hygrochron** and **DS1922L / DS1922T / DS1922E Thermochron** (family `0x41`) via the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
-> - **Other iButton Models (`DS1921`, `DS1925`, `DS199x`):** Currently **unsupported / untested** for mission logging, calibration, or clock control. Their ROM address is detected on the bus with read-only device info and an in-app warning banner.
-> - **Multiple Simultaneous Sensors:** Untested — connect **1 sensor at a time** on the probe.
+> Connect **1 iButton sensor at a time** on the **DS9490R#** probe. Multi-sensor simultaneous polling is untested.
 
 ## Key Features
 
-- **1-Click Download & Restart:** Downloads all mission readings, writes and verifies CSV files on disk, then clears memory, syncs the RTC, and starts the next mission.
+- **1-Click Download & Restart:** Downloads all mission readings, writes and verifies CSV / `.xlsx` exports on disk, then clears memory, syncs the RTC, and starts the next mission.
+- **Model-Aware Calibration & UI:** Automatically adapts KPIs, dual-axis charts, mission configuration, and exports for humidity-capable (`DS1923`) vs. temperature-only (`DS1922L/T/E`, `DS1921G/H/Z`) loggers.
 - **Full 4-Stage DS1923 Calibration:** Factory Page 18 coefficients, temperature-compensated humidity, saturation drift compensation, and `0–100 %RH` clamping with `QC_Flag` (`OK`, `CLAMPED_OVER_100`, `INVALID_BELOW_0`).
-- **Streamlined Researcher UX:** Single-page `#28282A` interface with interactive Temperature & Humidity charts, Rollover & Resolution badges, and Battery Health Estimate.
-- **Study Presets & Live Calculator:** Quick sampling-rate chips (`30s`–`30m`), reusable presets, and real-time capacity/duration/end-date preview.
-- **Hardware Clock Safety:** Automatically synchronizes the RTC on mission start (`CENT = 0` for 2000–2099) and halts the RTC on mission stop to preserve battery life.
-- **Built-in Updates:** Check for new releases directly via **FAME OneWire → Check for Updates…**.
+- **Excel Template Export (`.xlsx`):** Exports clean multi-sheet (`temperature`, `humidity`) or single-sheet (`temperature`) workbooks with real Excel date/time serials and metadata headers.
+- **Hardware Clock Safety:** Automatically syncs the RTC on mission start (`CENT = 0` for 2000–2099) and halts the oscillator on stop to preserve battery life.
+- **Built-in Updates:** Check for new releases via **FAME OneWire → Check for Updates…**.
 
 ## Installation
 
@@ -36,18 +46,18 @@
 
 1. Download the latest `FAME-OneWire-v...-macOS-arm64.zip` from **Releases**.
 2. Unzip and move `FAME OneWire.app` into `/Applications`.
-3. Clear the macOS quarantine attribute once in **Terminal** (the bundle is ad-hoc signed, with `libusb` bundled inside):
+3. Clear the macOS quarantine attribute once in **Terminal**:
    ```bash
    xattr -cr "/Applications/FAME OneWire.app"
    ```
-4. Launch from `/Applications` or Spotlight.
+4. Launch from `/Applications` or Spotlight. Existing presets and sensor aliases from `FAME Hygrochron` migrate automatically on first launch.
 
-### Option 2: One-Command Source Install
+### Option 2: Build from Source
 
-Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-select --install`), and **[Homebrew](https://brew.sh)**. Temporary clones and build caches are removed automatically on exit.
+Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-select --install`), and **[Homebrew](https://brew.sh)**.
 
 <details>
-<summary><strong>Build & Install FAME OneWire from Source</strong></summary>
+<summary><strong>One-Command Source Install</strong></summary>
 
 ```bash
 (
@@ -69,28 +79,29 @@ Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-sel
 
 ## Usage
 
-1. Connect the **DS9490R#** USB adapter directly to your Mac (or a powered USB hub) and seat one **DS1923-F5#** iButton in the probe.
-2. Select the device (`...41`) in the **Devices** sidebar.
-3. Use the top Command Bar to **Download & Restart…**, configure a **New Mission…**, **Stop** logging, or **Export** `Temperature`, `Humidity`, or `Combined` CSVs (`yyyy-MM-dd HH:mm:ss`).
+1. Connect the **DS9490R#** USB adapter directly to your Mac (or a powered USB hub) and seat one supported iButton on the probe.
+2. Review live KPIs, dual-axis charts, and inspector diagnostics (memory usage, resolution, battery estimate).
+3. Use the command bar to **Download & Restart…**, configure a **New Mission…**, **Stop** logging, or **Export** CSV / `.xlsx` template files.
 
 > [!TIP]
-> **Sync Clock** and **Halt** are locked during an active mission because DS1923 register pages are hardware write-protected while logging (datasheet p. 28). See [docs/datasheets/DS1923_REGISTER_MAP.md](docs/datasheets/DS1923_REGISTER_MAP.md) for calibration formulas and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module and concurrency blueprint.
+> **Sync Clock** and **Halt** are disabled during an active mission on Family `0x41` / `0x21` loggers to protect hardware timing and register integrity. See [docs/datasheets/THERMOCHRON_FAMILY_MIGRATION.md](docs/datasheets/THERMOCHRON_FAMILY_MIGRATION.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for protocol and architecture details.
 
 ## Development
 
 ```text
 Sources/
   CLibUSB/           # libusb-1.0 C module map
-  OneWireCore/       # DS2490 USB transport, 1-Wire CRC/search, DS1923 driver, calibration & CSV exporter
+  OneWireCore/       # DS2490 USB transport, CRC/search, DS1923 & DS1921 drivers, calibration & exporters
   OneWireProbe/      # Read-only hardware diagnostic CLI
   OneWireViewerApp/  # SwiftUI macOS app, ViewModel, Charts & GitHub Releases update checker
 Tests/
-  OneWireCoreTests/  # Protocol, calibration, analytics, driver & CSV export tests (SimulatedDS1923Transport)
+  OneWireCoreTests/  # Protocol, calibration, analytics, DS1921/DS1923 driver & CSV/XLSX export tests
 scripts/
+  dev.sh             # Local debug/watch/release runner
   bundle_app.sh      # Release build, dylib relinking, Info.plist, icon & ad-hoc codesign
 ```
 
-Run the test suite locally (uses `SimulatedDS1923Transport` — safe with live hardware plugged in):
+Run the test suite locally (uses simulated transports — safe with live hardware connected):
 
 ```bash
 swift test
@@ -98,9 +109,9 @@ swift test
 
 ## Troubleshooting
 
-- **Adapter not detected:** Connect the DS9490R# directly to the Mac (not an unpowered hub) and ensure no other process (`FAME Hygrochron` or `OneWireProbe`) is claiming the USB interface.
-- **Gatekeeper blocks launch:** Run `xattr -cr "/Applications/FAME Hygrochron.app"`.
+- **Adapter not detected:** Connect the DS9490R# directly to the Mac (avoid unpowered hubs) and ensure no other process (`FAME OneWire` or `OneWireProbe`) holds the USB interface.
+- **Gatekeeper blocks launch:** Run `xattr -cr "/Applications/FAME OneWire.app"`.
 
 ## Classic Edition
 
-Need 1:1 parity with the original Windows 1-Wire Viewer tabs? **FAME Hygrochron Classic** is maintained on the [`classic` branch](https://github.com/geogkikas/FAME-Hygrochron/tree/classic) with a separate app name and bundle ID so both editions can be installed side-by-side in `/Applications`.
+Need 1:1 parity with the original Windows 1-Wire Viewer tabs? **FAME Hygrochron Classic** is maintained on the [`classic` branch](https://github.com/geogkikas/FAME-OneWire/tree/classic) with a separate app name and bundle ID so both editions can be installed side-by-side in `/Applications`.
