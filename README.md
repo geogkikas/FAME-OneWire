@@ -101,7 +101,7 @@ Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-sel
 > [!TIP]
 > Starting any mission automatically wakes and synchronizes the DS1923 RTC to Mac time (with `CENT = 0` for 2000–2099). **Sync Clock** and **Halt** are locked during an active mission because DS1923 register pages are hardware write-protected while logging (datasheet p. 28).
 
-See [docs/HUMIDITY_CALIBRATION_GUIDE.md](docs/HUMIDITY_CALIBRATION_GUIDE.md) for downstream data-analysis guidance and legacy Windows CSV differences.
+See [docs/HUMIDITY_CALIBRATION_GUIDE.md](docs/HUMIDITY_CALIBRATION_GUIDE.md) for downstream data-analysis guidance and legacy Windows CSV differences, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module and concurrency blueprint.
 
 ## Architecture & Development
 
