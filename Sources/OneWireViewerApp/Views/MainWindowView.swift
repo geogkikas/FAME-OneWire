@@ -117,8 +117,8 @@ struct MainWindowView: View {
 
     private var windowTitle: String {
         if let rom = vm.selectedROM {
-            return "OneWireViewer - \(rom.hexString) \(rom.partName)"
+            return "FAME Hygrochron - \(rom.hexString) \(rom.partName)"
         }
-        return "OneWireViewer - \(vm.adapterStatusText)"
+        return "FAME Hygrochron - \(vm.adapterStatusText)"
     }
 }

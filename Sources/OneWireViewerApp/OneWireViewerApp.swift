@@ -6,10 +6,16 @@ struct OneWireViewerApp: App {
     @StateObject private var vm = OneWireViewModel()
 
     var body: some Scene {
-        WindowGroup("OneWireViewer") {
+        WindowGroup("FAME Hygrochron") {
             MainWindowView(vm: vm)
         }
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    Task { await vm.checkForUpdates() }
+                }
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("Export Temperature CSV...") {
                     vm.exportCSV(.temperature)

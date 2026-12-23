@@ -2,7 +2,7 @@
 
 ## 1. Πώς ξεχωρίζεις κάθε αρχείο
 
-Άνοιξε το header μέχρι τη γραμμή `Date/Time,Unit,Value` και ψάξε τη γραμμή `Exported By:  OneWireViewer-macOS`.
+Άνοιξε το header μέχρι τη γραμμή `Date/Time,Unit,Value` και ψάξε τη γραμμή `Exported By:` (π.χ. `Exported By:  FAME Hygrochron (macOS)`, `FAME Hygrochron Classic (macOS)`, ή παλαιότερα `OneWireViewer-macOS`).
 
 Αν λείπει, το αρχείο προέρχεται από το παλιό Windows OneWireViewer. Αν υπάρχει, προέρχεται από τη macOS εφαρμογή και ακριβώς από κάτω γράφει με `true` ή `false` ποιες διορθώσεις έχουν ήδη εφαρμοστεί.
 

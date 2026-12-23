@@ -3,18 +3,23 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SCRATCH_PATH="${SCRATCH_PATH:-/tmp/owv-build}"
-APP_NAME="OneWireViewer"
+PRODUCT_NAME="OneWireViewer"
+APP_NAME="FAME Hygrochron"
+EXECUTABLE_NAME="FAMEHygrochron"
+BUNDLE_ID="gr.famelab.hygrochron"
+VERSION="2.0.0"
+BUILD_NUMBER="200"
 APP_BUNDLE="$ROOT_DIR/build/$APP_NAME.app"
 LIBUSB_DYLIB="/opt/homebrew/opt/libusb/lib/libusb-1.0.0.dylib"
 
-echo "==> Building release binary..."
+echo "==> Building release binary ($APP_NAME)..."
 TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift build \
     -c release \
     --disable-sandbox \
     --scratch-path "$SCRATCH_PATH" \
-    --product "$APP_NAME"
+    --product "$PRODUCT_NAME"
 
-BIN_PATH="$SCRATCH_PATH/release/$APP_NAME"
+BIN_PATH="$SCRATCH_PATH/release/$PRODUCT_NAME"
 if [[ ! -f "$BIN_PATH" ]]; then
     echo "Error: release binary not found at $BIN_PATH" >&2
     exit 1
@@ -30,38 +35,40 @@ if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
 
-cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME"
 cp "$LIBUSB_DYLIB" "$APP_BUNDLE/Contents/Frameworks/libusb-1.0.0.dylib"
 chmod 755 "$APP_BUNDLE/Contents/Frameworks/libusb-1.0.0.dylib"
 
 install_name_tool -change \
     "$LIBUSB_DYLIB" \
     "@executable_path/../Frameworks/libusb-1.0.0.dylib" \
-    "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+    "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME"
 
-cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
+cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>$APP_NAME</string>
     <key>CFBundleExecutable</key>
-    <string>OneWireViewer</string>
+    <string>$EXECUTABLE_NAME</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.onewireviewer.macos</string>
+    <string>$BUNDLE_ID</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>OneWireViewer</string>
+    <string>$APP_NAME</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.0</string>
+    <string>$VERSION</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>$BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
@@ -74,5 +81,5 @@ echo "==> Signing $APP_BUNDLE (ad-hoc)..."
 codesign --force --deep --sign - "$APP_BUNDLE"
 
 echo "==> Verifying bundled dylib linkage..."
-otool -L "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+otool -L "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME"
 echo "Done: $APP_BUNDLE"
