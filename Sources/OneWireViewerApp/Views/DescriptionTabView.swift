@@ -15,7 +15,7 @@ struct DescriptionTabView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Unsupported / Untested iButton Model (Family 0x\(String(format: "%02X", rom.familyCode)))")
                                 .font(.subheadline.weight(.semibold))
-                            Text("OneWireViewer for macOS is currently verified exclusively for the DS1923-F5# Hygrochron (Family 0x41), one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
+                            Text("FAME Hygrochron Classic is currently verified exclusively for the DS1923-F5# Hygrochron (Family 0x41), one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)

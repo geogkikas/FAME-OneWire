@@ -569,6 +569,14 @@ final class OneWireViewModel: ObservableObject {
         }
     }
 
+    func checkForUpdates() async {
+        await UpdateChecker.checkForUpdates(
+            appName: "FAME Hygrochron Classic",
+            isClassic: true,
+            fallbackVersion: "1.1.0"
+        )
+    }
+
     private func restartPollingTimer() {
         pollingTask?.cancel()
         let intervalNs = UInt64(max(1.0, pollingIntervalSeconds) * 1_000_000_000)

@@ -1,0 +1,52 @@
+name: Release macOS App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install libusb & pkg-config
+        run: brew install libusb pkg-config
+
+      - name: Run unit tests
+        run: TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift test --disable-sandbox --scratch-path /tmp/owv-build
+
+      - name: Build & bundle macOS .app
+        run: ./scripts/bundle_app.sh
+
+      - name: Package .zip & SHA-256 checksum
+        run: |
+          APP_PATH="$(find build -maxdepth 1 -name '*.app' -print -quit)"
+          if [[ -z "$APP_PATH" ]]; then
+            echo "No .app bundle found in build/" >&2
+            exit 1
+          fi
+          APP_BASE="$(basename "$APP_PATH" .app)"
+          SLUG="${APP_BASE// /-}"
+          TAG="${GITHUB_REF_NAME:-manual}"
+          ZIP_NAME="${SLUG}-${TAG}-macOS-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_NAME"
+          shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256"
+          echo "RELEASE_ZIP=$ZIP_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_SHA=${ZIP_NAME}.sha256" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.RELEASE_ZIP }}
+            ${{ env.RELEASE_SHA }}
+          generate_release_notes: true

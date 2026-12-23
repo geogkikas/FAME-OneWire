@@ -84,7 +84,7 @@ public enum CSVExporter {
         let df = csvDateFormatter()
         let numFmt = windowsNumberFormatter()
         var lines = windowsStatusHeaderLines(data: data, unit: unit)
-        lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Exported By:  FAME Hygrochron Classic (macOS)")
         lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
         lines.append("Factory Temperature Calibration:  true")
         lines.append("")
@@ -114,7 +114,7 @@ public enum CSVExporter {
             limitSaturationDrift: limitSaturationDrift
         )
         var lines = windowsStatusHeaderLines(data: data, unit: .celsius)
-        lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Exported By:  FAME Hygrochron Classic (macOS)")
         lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
         lines.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
         lines.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
@@ -149,7 +149,7 @@ public enum CSVExporter {
             limitSaturationDrift: limitSaturationDrift
         )
         var lines = windowsStatusHeaderLines(data: data, unit: unit)
-        lines.append("Exported By:  OneWireViewer-macOS")
+        lines.append("Exported By:  FAME Hygrochron Classic (macOS)")
         lines.append("Date/Time Format:  yyyy-MM-dd HH:mm:ss (local)")
         lines.append("Factory Temperature Calibration:  true")
         lines.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
