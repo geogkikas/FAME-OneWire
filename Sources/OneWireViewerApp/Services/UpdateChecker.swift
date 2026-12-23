@@ -3,7 +3,7 @@ import Foundation
 
 @MainActor
 enum UpdateChecker {
-    private static let releasesURL = URL(string: "https://api.github.com/repos/geogkikas/OneWireViewer_MacOS/releases")!
+    private static let releasesURL = URL(string: "https://api.github.com/repos/geogkikas/FAME-Hygrochron/releases")!
 
     private struct GitHubRelease: Decodable {
         let tagName: String

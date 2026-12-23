@@ -156,13 +156,6 @@ public struct DS1923StudyPreset: Codable, Identifiable, Equatable, Sendable {
     }
 
     public static let builtInDefaults: [DS1923StudyPreset] = {
-        var standard = DS1923MissionConfig()
-        standard.sampleRateSeconds = 600
-        standard.temperatureResolution = .high11Or12Bit
-        standard.humidityResolution = .low8Bit
-        standard.enableRollover = false
-        standard.synchronizeClock = true
-
         var highResShort = DS1923MissionConfig()
         highResShort.sampleRateSeconds = 60
         highResShort.temperatureResolution = .high11Or12Bit
@@ -178,7 +171,6 @@ public struct DS1923StudyPreset: Codable, Identifiable, Equatable, Sendable {
         longTerm8Bit.synchronizeClock = true
 
         return [
-            DS1923StudyPreset(name: "ISMED-CLIM Standard (10 min, 0.0625°C / 0.6%RH)", config: standard),
             DS1923StudyPreset(name: "High-Res Short (1 min, 0.0625°C / 0.04%RH)", config: highResShort),
             DS1923StudyPreset(name: "Long-Term 8-Bit (15 min, 0.5°C / 0.6%RH)", config: longTerm8Bit)
         ]

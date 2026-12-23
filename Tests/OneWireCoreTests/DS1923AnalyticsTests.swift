@@ -77,7 +77,7 @@ final class DS1923AnalyticsTests: XCTestCase {
         let encoded = try JSONEncoder().encode(presets)
         let decoded = try JSONDecoder().decode([DS1923StudyPreset].self, from: encoded)
         XCTAssertEqual(decoded, presets)
-        XCTAssertEqual(decoded.count, 3)
+        XCTAssertEqual(decoded.count, 2)
     }
 
     func testMissionSummaryAndSuggestedStudyFilename() throws {

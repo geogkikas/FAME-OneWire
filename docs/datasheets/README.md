@@ -7,6 +7,6 @@ This directory contains the technical protocol, register map, and calibration do
 - [DS2490_USB_PROTOCOL.md](./DS2490_USB_PROTOCOL.md) — USB VID/PID (`0x04FA:0x2490`), endpoints, alternate setting 3, vendor-specific `CONTROL_CMD` / `COMM_CMD` / `MODE_CMD` setup packets, and 16-byte status register layout.
 
 ## Official Analog Devices / Maxim Integrated PDF Datasheets
-- **DS1923 Hygrochron Temperature/Humidity Logger iButton (53 pages, included):** [DS1923_Hygrochron_Datasheet.pdf](./DS1923_Hygrochron_Datasheet.pdf)
+- **DS1923 Hygrochron Temperature/Humidity Logger iButton (53 pages):** <https://www.analog.com/media/en/technical-documentation/data-sheets/ds1923.pdf>
 - **DS2490 USB to 1-Wire Bridge Chip:** <https://www.analog.com/media/en/technical-documentation/data-sheets/ds2490.pdf>
 - **DS9490R / DS9490B USB to 1-Wire / iButton Adapter:** <https://www.analog.com/media/en/technical-documentation/data-sheets/ds9490-ds9490r.pdf>

@@ -1,6 +1,6 @@
 # Contributing to FAME Hygrochron
 
-Thank you for contributing to **FAME Hygrochron** (`OneWireViewer_MacOS`).
+Thank you for contributing to **FAME Hygrochron** (`FAME-Hygrochron`).
 
 ## Branch Model
 

@@ -1,6 +1,6 @@
 # Architecture Blueprint — FAME Hygrochron
 
-This document describes the architecture, module boundaries, concurrency model, hardware safety invariants, and build/release pipeline of **FAME Hygrochron** (`OneWireViewer_MacOS`).
+This document describes the architecture, module boundaries, concurrency model, hardware safety invariants, and build/release pipeline of **FAME Hygrochron** (`FAME-Hygrochron`).
 
 ## 1. System Overview
 
