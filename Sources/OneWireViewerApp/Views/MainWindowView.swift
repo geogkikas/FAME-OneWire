@@ -84,18 +84,20 @@ struct MainWindowView: View {
                         .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
                         .help("Refresh Mission & Clock")
 
-                        Button {
-                            vm.showCalibrationPopover.toggle()
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "slider.horizontal.3")
-                                Text("Calibration")
+                        if vm.supportsHumidity {
+                            Button {
+                                vm.showCalibrationPopover.toggle()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "slider.horizontal.3")
+                                    Text("Calibration")
+                                }
                             }
-                        }
-                        .fixedSize()
-                        .help("Humidity Calibration Settings")
-                        .popover(isPresented: $vm.showCalibrationPopover, arrowEdge: .bottom) {
-                            calibrationPopoverContent
+                            .fixedSize()
+                            .help("Humidity Calibration Settings")
+                            .popover(isPresented: $vm.showCalibrationPopover, arrowEdge: .bottom) {
+                                calibrationPopoverContent
+                            }
                         }
 
                         Button {
@@ -380,13 +382,15 @@ struct MainWindowView: View {
                         Text("\(convertedTemp, format: .number.precision(.fractionLength(2))) \(vm.temperatureUnit.label)")
                             .font(.title3.weight(.semibold).monospacedDigit())
                     }
-                    Divider().frame(height: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Humidity")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("\(reading.humidityPercent, format: .number.precision(.fractionLength(1))) %RH")
-                            .font(.title3.weight(.semibold).monospacedDigit())
+                    if vm.supportsHumidity {
+                        Divider().frame(height: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Humidity")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("\(reading.humidityPercent, format: .number.precision(.fractionLength(1))) %RH")
+                                .font(.title3.weight(.semibold).monospacedDigit())
+                        }
                     }
                 }
                 Text("Measured at \(reading.timestamp.formatted(date: .omitted, time: .standard))")

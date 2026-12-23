@@ -85,4 +85,26 @@ final class DS1923CalibrationTests: XCTestCase {
         XCTAssertLessThan(unclamped[0], 0.0)
         XCTAssertGreaterThan(unclamped[2], 100.0)
     }
+
+    func testDS1922TTemperatureOffsetAndTr1() {
+        let model = ThermochronModel.ds1922T
+        XCTAssertEqual(model.tempOffsetC, 1.0)
+        XCTAssertEqual(model.tempTr1, 90.0)
+        XCTAssertFalse(model.supportsHumidity)
+
+        let raw100 = DS1923Calibration.rawTemperatureCelsius(
+            lowByte: 0x00,
+            highByte: 202,
+            highResolution: true,
+            offset: model.tempOffsetC
+        )
+        XCTAssertEqual(raw100, 100.0, accuracy: 0.0001)
+
+        let cal = DS1923CalibrationData(
+            tr2: 20.0, tc2: 20.5,
+            tr3: 120.0, tc3: 120.0,
+            tr1: model.tempTr1
+        )
+        XCTAssertEqual(cal.correctTemperature(20.5), 20.0, accuracy: 0.01)
+    }
 }

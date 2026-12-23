@@ -79,6 +79,7 @@ struct MissionTabView: View {
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(
                 presets: vm.studyPresets,
+                supportsHumidity: vm.supportsHumidity,
                 onSavePreset: { name, cfg in vm.savePreset(name: name, config: cfg) },
                 onDeletePreset: { id in vm.deletePreset(id: id) },
                 onConfirm: { config in Task { await vm.startNewMission(config: config) } }
@@ -249,20 +250,20 @@ struct MissionTabView: View {
         let status = vm.missionData?.status
         CombinedMissionChartView(
             tempPoints: temperaturePoints,
-            rhPoints: humidityPoints,
-            dewPointPoints: dewPointPoints,
+            rhPoints: vm.supportsHumidity ? humidityPoints : [],
+            dewPointPoints: vm.supportsHumidity ? dewPointPoints : [],
             tempUnit: vm.temperatureUnit,
             tempAlarmLow: status?.tempAlarmLow.map { vm.temperatureUnit.convert(fromCelsius: $0) },
             tempAlarmHigh: status?.tempAlarmHigh.map { vm.temperatureUnit.convert(fromCelsius: $0) },
-            rhAlarmLow: status?.humidityAlarmLow,
-            rhAlarmHigh: status?.humidityAlarmHigh,
+            rhAlarmLow: vm.supportsHumidity ? status?.humidityAlarmLow : nil,
+            rhAlarmHigh: vm.supportsHumidity ? status?.humidityAlarmHigh : nil,
             isMissionActive: status?.isMissionActive ?? false,
             isLoading: vm.isDownloadingMission,
             canExport: vm.canExportMission,
             onCopyImage: { vm.showStatus("Copied chart image to clipboard.") },
             onExportTemp: { vm.exportCSV(.temperature) },
-            onExportHum: { vm.exportCSV(.humidity) },
-            onExportCombined: { vm.exportCSV(.combined) },
+            onExportHum: vm.supportsHumidity ? { vm.exportCSV(.humidity) } : nil,
+            onExportCombined: vm.supportsHumidity ? { vm.exportCSV(.combined) } : nil,
             onExportTemplateXLSX: { vm.exportCSV(.templateXLSX) }
         )
     }

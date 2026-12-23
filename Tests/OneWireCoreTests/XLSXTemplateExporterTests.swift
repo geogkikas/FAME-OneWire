@@ -115,4 +115,54 @@ final class XLSXTemplateExporterTests: XCTestCase {
         XCTAssertTrue(filename.hasPrefix("HA07_ibutton_TEMPLATE_part1_"))
         XCTAssertTrue(filename.hasSuffix(".xlsx"))
     }
+
+    func testTempOnlyDeviceExportsSingleTemperatureSheet() throws {
+        var utcCal = Calendar(identifier: .gregorian)
+        utcCal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try XCTUnwrap(utcCal.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 17, minute: 31)))
+
+        let status = DS1923Status(
+            deviceModel: .ds1922L,
+            isMissionActive: true,
+            isWaitingForTemperatureAlarm: false,
+            isOscillatorEnabled: true,
+            isMemoryCleared: false,
+            rolloverEnabled: false,
+            sutaEnabled: false,
+            tempLoggingEnabled: true,
+            humidityLoggingEnabled: false,
+            tempHighResolution: true,
+            humidityHighResolution: false,
+            sampleRateSeconds: 300,
+            startDelayMinutes: 0,
+            missionStartDate: start,
+            firstSampleTimestamp: start,
+            sampleCount: 1,
+            totalDeviceSamples: 100,
+            rolloverOccurred: false,
+            tempAlarmLow: nil,
+            tempAlarmHigh: nil,
+            humidityAlarmLow: nil,
+            humidityAlarmHigh: nil
+        )
+        var raw: [UInt8] = [0x41, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06]
+        raw.append(OneWireCRC.crc8(raw))
+        let rom = try ROMAddress(wireBytes: raw)
+        let mission = DS1923MissionData(
+            rom: rom,
+            status: status,
+            calibration: .identity,
+            samples: [
+                DS1923Sample(index: 0, timestamp: start, rawTemperatureC: 22.5, calibratedTemperatureC: 22.5, rawHumidityPercent: nil)
+            ]
+        )
+
+        let xlsx = XLSXTemplateExporter.exportTemplateWorkbook(data: mission, unit: .celsius, calendar: utcCal)
+        let text = String(decoding: xlsx, as: UTF8.self)
+        XCTAssertTrue(text.contains("xl/worksheets/sheet1.xml"))
+        XCTAssertTrue(text.contains("name=\"temperature\""))
+        XCTAssertTrue(text.contains("1-Wire/iButton Part Number: DS1922L"))
+        XCTAssertFalse(text.contains("xl/worksheets/sheet2.xml"))
+        XCTAssertFalse(text.contains("Factory Humidity Calibration"))
+    }
 }

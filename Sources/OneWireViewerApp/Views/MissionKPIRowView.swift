@@ -10,7 +10,9 @@ struct MissionKPIRowView: View {
     var body: some View {
         HStack(spacing: 14) {
             temperatureCard
-            humidityCard
+            if status.deviceModel.supportsHumidity {
+                humidityCard
+            }
             samplesCard
         }
     }

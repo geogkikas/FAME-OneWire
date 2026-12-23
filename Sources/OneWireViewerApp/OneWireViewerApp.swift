@@ -25,12 +25,12 @@ struct OneWireViewerApp: App {
                 Button("Export Humidity CSV...") {
                     vm.exportCSV(.humidity)
                 }
-                .disabled(vm.missionData == nil)
+                .disabled(vm.missionData == nil || !vm.supportsHumidity)
 
                 Button("Export Combined Temp & RH CSV...") {
                     vm.exportCSV(.combined)
                 }
-                .disabled(vm.missionData == nil)
+                .disabled(vm.missionData == nil || !vm.supportsHumidity)
 
                 Divider()
 

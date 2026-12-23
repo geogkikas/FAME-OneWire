@@ -89,8 +89,10 @@ struct DownloadAndRestartSheet: View {
 
                     HStack(spacing: 14) {
                         Toggle("Temperature CSV", isOn: $includeTemp)
-                        Toggle("Humidity CSV", isOn: $includeHum)
-                        Toggle("Combined CSV", isOn: $includeCombined)
+                        if vm.supportsHumidity {
+                            Toggle("Humidity CSV", isOn: $includeHum)
+                            Toggle("Combined CSV", isOn: $includeCombined)
+                        }
                         Toggle("Template (.xlsx)", isOn: $includeTemplateXLSX)
                     }
                     .toggleStyle(.checkbox)
@@ -299,8 +301,8 @@ struct DownloadAndRestartSheet: View {
                     participantID: participantID,
                     partNumber: usePartNumber ? partNumber : nil,
                     includeTemp: includeTemp,
-                    includeHum: includeHum,
-                    includeCombined: includeCombined,
+                    includeHum: vm.supportsHumidity && includeHum,
+                    includeCombined: vm.supportsHumidity && includeCombined,
                     includeTemplateXLSX: includeTemplateXLSX,
                     newConfig: newConfig
                 ) { stage in

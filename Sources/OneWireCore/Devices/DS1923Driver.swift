@@ -66,8 +66,9 @@ public final class DS1923Driver: Sendable {
         let ehss = (ctrl1 & 0x02) != 0
         let sampleRateSeconds = max(1, ehss ? rawRate : rawRate * 60)
 
+        let deviceModel = ThermochronModel.fromDeviceConfigByte(regs[0x26])
         let tempLoggingEnabled = (missionCtrl & 0x01) != 0
-        let humidityLoggingEnabled = (missionCtrl & 0x02) != 0
+        let humidityLoggingEnabled = deviceModel.supportsHumidity && (missionCtrl & 0x02) != 0
         let tempHighResolution = (missionCtrl & 0x04) != 0
         let humidityHighResolution = (missionCtrl & 0x08) != 0
         let rolloverEnabled = (missionCtrl & 0x10) != 0
@@ -93,19 +94,20 @@ public final class DS1923Driver: Sendable {
         }()
 
         let tempLowAlarm: Double? = (tempAlarmCtrl & 0x01) != 0
-            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x08], highResolution: false)
+            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x08], highResolution: false, offset: deviceModel.tempOffsetC)
             : nil
         let tempHighAlarm: Double? = (tempAlarmCtrl & 0x02) != 0
-            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x09], highResolution: false)
+            ? DS1923Calibration.rawTemperatureCelsius(lowByte: 0, highByte: regs[0x09], highResolution: false, offset: deviceModel.tempOffsetC)
             : nil
-        let rhLowAlarm: Double? = (rhAlarmCtrl & 0x01) != 0
+        let rhLowAlarm: Double? = (deviceModel.supportsHumidity && (rhAlarmCtrl & 0x01) != 0)
             ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0A], highResolution: false)
             : nil
-        let rhHighAlarm: Double? = (rhAlarmCtrl & 0x02) != 0
+        let rhHighAlarm: Double? = (deviceModel.supportsHumidity && (rhAlarmCtrl & 0x02) != 0)
             ? DS1923Calibration.rawHumidityPercent(lowByte: 0, highByte: regs[0x0B], highResolution: false)
             : nil
 
         return DS1923Status(
+            deviceModel: deviceModel,
             isMissionActive: (statusReg & 0x02) != 0,
             isWaitingForTemperatureAlarm: (statusReg & 0x04) != 0,
             isOscillatorEnabled: (ctrl1 & 0x01) != 0,
@@ -141,9 +143,9 @@ public final class DS1923Driver: Sendable {
         try await readClockState().date
     }
 
-    public func readCalibration() async throws -> DS1923CalibrationData {
+    public func readCalibration(model: ThermochronModel = .ds1923) async throws -> DS1923CalibrationData {
         let page18 = try await readMemoryPage(page: 18)
-        return DS1923CalibrationData(page18: page18)
+        return DS1923CalibrationData(page18: page18, offset: model.tempOffsetC, tr1: model.tempTr1)
     }
 
     public func readMemoryPages(range: ClosedRange<Int>) async throws -> [(page: Int, bytes: [UInt8])] {
@@ -158,7 +160,7 @@ public final class DS1923Driver: Sendable {
 
     public func readMissionData(progress: (@Sendable (Double) -> Void)? = nil) async throws -> DS1923MissionData {
         let status = try await readStatus()
-        let calibration = try await readCalibration()
+        let calibration = try await readCalibration(model: status.deviceModel)
 
         let layout = DS1923DataLogLayout(
             tempEnabled: status.tempLoggingEnabled,
@@ -238,7 +240,8 @@ public final class DS1923Driver: Sendable {
                     let t = DS1923Calibration.rawTemperatureCelsius(
                         lowByte: orderedTemp[tOff + 1],
                         highByte: orderedTemp[tOff],
-                        highResolution: true
+                        highResolution: true,
+                        offset: status.deviceModel.tempOffsetC
                     )
                     rawTemp = t
                     calTemp = calibration.correctTemperature(t)
@@ -246,7 +249,8 @@ public final class DS1923Driver: Sendable {
                     let t = DS1923Calibration.rawTemperatureCelsius(
                         lowByte: 0,
                         highByte: orderedTemp[tOff],
-                        highResolution: false
+                        highResolution: false,
+                        offset: status.deviceModel.tempOffsetC
                     )
                     rawTemp = t
                     calTemp = calibration.correctTemperature(t)
@@ -296,16 +300,26 @@ public final class DS1923Driver: Sendable {
                 "The iButton clock is halted. Use Sync Clock first — a conversion with the oscillator stopped can permanently lock the DS1923 (datasheet p.19)."
             )
         }
-        let calibration = try await readCalibration()
+        let calibration = try await readCalibration(model: status.deviceModel)
         try await transport.matchROM(rom)
         try await transport.writeBytes([0x55, 0xFF])
         try await transport.strongPullup(milliseconds: 750)
 
         let page16 = try await readMemoryPage(page: 16)
-        let rawT = DS1923Calibration.rawTemperatureCelsius(lowByte: page16[0x0C], highByte: page16[0x0D], highResolution: true)
+        let rawT = DS1923Calibration.rawTemperatureCelsius(
+            lowByte: page16[0x0C],
+            highByte: page16[0x0D],
+            highResolution: true,
+            offset: status.deviceModel.tempOffsetC
+        )
         let calT = calibration.correctTemperature(rawT)
-        let rawRH = DS1923Calibration.rawHumidityPercent(lowByte: page16[0x0E], highByte: page16[0x0F], highResolution: true)
-        let calRH = calibration.correctHumidity(rawRH)
+        let calRH: Double
+        if status.deviceModel.supportsHumidity {
+            let rawRH = DS1923Calibration.rawHumidityPercent(lowByte: page16[0x0E], highByte: page16[0x0F], highResolution: true)
+            calRH = calibration.correctHumidity(rawRH)
+        } else {
+            calRH = 0.0
+        }
         return DS1923RealTimeReading(timestamp: Date(), temperatureC: calT, humidityPercent: calRH)
     }
 
@@ -412,7 +426,10 @@ public final class DS1923Driver: Sendable {
     }
 
     public func startMission(config: DS1923MissionConfig) async throws {
-        guard config.enableTemperature || config.enableHumidity else {
+        let currentStatus = try await readStatus()
+        let model = currentStatus.deviceModel
+        let enableHumidity = model.supportsHumidity && config.enableHumidity
+        guard config.enableTemperature || enableHumidity else {
             throw OneWireError.invalidConfiguration("At least one channel (Temperature or Humidity) must be enabled.")
         }
         let effectiveRateSeconds = config.useOneSecondTest ? 1 : config.sampleRateSeconds
@@ -430,12 +447,12 @@ public final class DS1923Driver: Sendable {
         let encodedRate = useSeconds ? effectiveRateSeconds : (effectiveRateSeconds / 60)
         page16[0x06] = UInt8(encodedRate & 0xFF)
         page16[0x07] = UInt8((encodedRate >> 8) & 0x3F)
-        page16[0x08] = UInt8(clamping: Int(round((config.tempLowAlarmC + 41.0) * 2.0)))
-        page16[0x09] = UInt8(clamping: Int(round((config.tempHighAlarmC + 41.0) * 2.0)))
+        page16[0x08] = UInt8(clamping: Int(round((config.tempLowAlarmC + model.tempOffsetC) * 2.0)))
+        page16[0x09] = UInt8(clamping: Int(round((config.tempHighAlarmC + model.tempOffsetC) * 2.0)))
         page16[0x0A] = UInt8(clamping: Int(round(((config.humidityLowAlarmRH * 0.0307 + 0.958) / 5.02) * 256.0)))
         page16[0x0B] = UInt8(clamping: Int(round(((config.humidityHighAlarmRH * 0.0307 + 0.958) / 5.02) * 256.0)))
         page16[0x10] = (config.enableTemperature && config.enableTempAlarms) ? 0x03 : 0x00
-        page16[0x11] = (config.enableHumidity && config.enableHumidityAlarms) ? 0x03 : 0x00
+        page16[0x11] = (enableHumidity && config.enableHumidityAlarms) ? 0x03 : 0x00
         page16[0x12] |= 0x01 // EOSC = 1
         if useSeconds {
             page16[0x12] |= 0x02 // EHSS = 1 (seconds)
@@ -445,9 +462,9 @@ public final class DS1923Driver: Sendable {
 
         var missionCtrl: UInt8 = 0
         if config.enableTemperature { missionCtrl |= 0x01 }
-        if config.enableHumidity { missionCtrl |= 0x02 }
+        if enableHumidity { missionCtrl |= 0x02 }
         if config.temperatureResolution == .high11Or12Bit { missionCtrl |= 0x04 }
-        if config.humidityResolution == .high11Or12Bit { missionCtrl |= 0x08 }
+        if enableHumidity && config.humidityResolution == .high11Or12Bit { missionCtrl |= 0x08 }
         if config.enableRollover { missionCtrl |= 0x10 }
         if config.enableSUTA { missionCtrl |= 0x20 }
         page16[0x13] = missionCtrl

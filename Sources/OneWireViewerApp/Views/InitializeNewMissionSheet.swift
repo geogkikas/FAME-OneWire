@@ -4,6 +4,7 @@ import SwiftUI
 struct InitializeNewMissionSheet: View {
     @Environment(\.dismiss) private var dismiss
     let presets: [DS1923StudyPreset]
+    var supportsHumidity: Bool = true
     let onSavePreset: (String, DS1923MissionConfig) -> Void
     let onDeletePreset: (UUID) -> Void
     let onConfirm: (DS1923MissionConfig) -> Void
@@ -34,8 +35,9 @@ struct InitializeNewMissionSheet: View {
 
     private var validationErrors: [String] {
         var errors: [String] = []
-        if !config.enableTemperature && !config.enableHumidity {
-            errors.append("Enable at least one channel (Temperature or Humidity).")
+        let humEnabled = supportsHumidity && config.enableHumidity
+        if !config.enableTemperature && !humEnabled {
+            errors.append(supportsHumidity ? "Enable at least one channel (Temperature or Humidity)." : "Temperature channel must be enabled.")
         }
         if !config.useOneSecondTest && config.sampleRateSeconds < 1 {
             errors.append("Sampling rate must be at least 1 second.")
@@ -46,7 +48,7 @@ struct InitializeNewMissionSheet: View {
         if config.enableTemperature && config.enableTempAlarms && config.tempLowAlarmC >= config.tempHighAlarmC {
             errors.append("Temperature Low alarm must be less than High alarm.")
         }
-        if config.enableHumidity && config.enableHumidityAlarms && config.humidityLowAlarmRH >= config.humidityHighAlarmRH {
+        if humEnabled && config.enableHumidityAlarms && config.humidityLowAlarmRH >= config.humidityHighAlarmRH {
             errors.append("Humidity Low alarm must be less than High alarm.")
         }
         return errors
@@ -254,50 +256,52 @@ struct InitializeNewMissionSheet: View {
                 }
             }
 
-            // Humidity Channel Card
-            sectionCard(icon: "humidity.fill", title: "Humidity Channel", tint: .blue) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Resolution")
-                            .font(.subheadline)
-                            .frame(width: 130, alignment: .leading)
-                        Picker("Humidity Resolution", selection: $config.humidityResolution) {
-                            Text("0.6 %RH (8-bit)").tag(DS1923Resolution.low8Bit)
-                            Text("0.04 %RH (12-bit)").tag(DS1923Resolution.high11Or12Bit)
+            if supportsHumidity {
+                // Humidity Channel Card
+                sectionCard(icon: "humidity.fill", title: "Humidity Channel", tint: .blue) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Resolution")
+                                .font(.subheadline)
+                                .frame(width: 130, alignment: .leading)
+                            Picker("Humidity Resolution", selection: $config.humidityResolution) {
+                                Text("0.6 %RH (8-bit)").tag(DS1923Resolution.low8Bit)
+                                Text("0.04 %RH (12-bit)").tag(DS1923Resolution.high11Or12Bit)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(width: 280)
+                            .disabled(!config.enableHumidity)
+                            Spacer()
+                            Toggle("Enable", isOn: $config.enableHumidity)
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 280)
-                        .disabled(!config.enableHumidity)
-                        Spacer()
-                        Toggle("Enable", isOn: $config.enableHumidity)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                    }
 
-                    HStack(spacing: 12) {
-                        Toggle("Alarms", isOn: $config.enableHumidityAlarms)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                        HStack(spacing: 6) {
-                            Text("Low (%RH):")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            TextField("20", value: $config.humidityLowAlarmRH, format: .number)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 60)
-                                .disabled(!config.enableHumidityAlarms)
-                            Text("High (%RH):")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            TextField("80", value: $config.humidityHighAlarmRH, format: .number)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 60)
-                                .disabled(!config.enableHumidityAlarms)
+                        HStack(spacing: 12) {
+                            Toggle("Alarms", isOn: $config.enableHumidityAlarms)
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                            HStack(spacing: 6) {
+                                Text("Low (%RH):")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                TextField("20", value: $config.humidityLowAlarmRH, format: .number)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 60)
+                                    .disabled(!config.enableHumidityAlarms)
+                                Text("High (%RH):")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                TextField("80", value: $config.humidityHighAlarmRH, format: .number)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 60)
+                                    .disabled(!config.enableHumidityAlarms)
+                            }
+                            Spacer()
                         }
-                        Spacer()
+                        .disabled(!config.enableHumidity)
                     }
-                    .disabled(!config.enableHumidity)
                 }
             }
 

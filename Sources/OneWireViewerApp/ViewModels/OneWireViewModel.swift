@@ -203,11 +203,21 @@ final class OneWireViewModel {
         !isBusy && selectedDS1923Driver != nil && isClockRunning && !isMissionActive
     }
 
+    var supportsHumidity: Bool {
+        missionData?.status.deviceModel.supportsHumidity ?? true
+    }
+
     @ObservationIgnored private var transport: OneWireTransport
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
 
     func displayName(for rom: ROMAddress) -> String {
-        sensorAliases.displayName(for: rom)
+        if let custom = sensorAliases.alias(for: rom.hexString) {
+            return custom
+        }
+        if let data = missionData, data.rom == rom {
+            return data.status.deviceModel.displayName
+        }
+        return sensorAliases.displayName(for: rom)
     }
 
     func alias(for rom: ROMAddress) -> String? {
@@ -792,7 +802,7 @@ final class OneWireViewModel {
             panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "temperature"
             exportData = Data(CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit).utf8)
-            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
+            panel.nameFieldStringValue = "\(data.status.deviceModel.displayName)_\(data.rom.hexString)_\(suffix).csv"
         case .humidity:
             panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "humidity"
@@ -803,7 +813,7 @@ final class OneWireViewModel {
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             ).utf8)
-            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
+            panel.nameFieldStringValue = "\(data.status.deviceModel.displayName)_\(data.rom.hexString)_\(suffix).csv"
         case .combined:
             panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "combined"
@@ -815,7 +825,7 @@ final class OneWireViewModel {
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             ).utf8)
-            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
+            panel.nameFieldStringValue = "\(data.status.deviceModel.displayName)_\(data.rom.hexString)_\(suffix).csv"
         case .templateXLSX:
             panel.allowedContentTypes = [UTType(filenameExtension: "xlsx") ?? .data]
             exportData = XLSXTemplateExporter.exportTemplateWorkbook(
@@ -826,7 +836,7 @@ final class OneWireViewModel {
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             )
-            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_template.xlsx"
+            panel.nameFieldStringValue = "\(data.status.deviceModel.displayName)_\(data.rom.hexString)_template.xlsx"
         }
 
         if panel.runModal() == .OK, let url = panel.url {

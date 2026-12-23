@@ -75,25 +75,27 @@ public enum XLSXTemplateExporter {
             metadataLines: meta,
             calendar: calendar
         )
-        let humXML = buildHumiditySheetXML(
-            data: data,
-            metadataLines: meta,
-            factoryCalibrated: factoryCalibrated,
-            tempCompensated: tempCompensated,
-            saturationDriftCompensated: saturationDriftCompensated,
-            limitSaturationDrift: limitSaturationDrift,
-            calendar: calendar
-        )
-
-        let entries: [(name: String, data: Data)] = [
-            ("[Content_Types].xml", Data(contentTypesXML.utf8)),
+        let hasHumidity = data.status.deviceModel.supportsHumidity
+        var entries: [(name: String, data: Data)] = [
+            ("[Content_Types].xml", Data(contentTypesXML(includeHumidity: hasHumidity).utf8)),
             ("_rels/.rels", Data(rootRelsXML.utf8)),
-            ("xl/workbook.xml", Data(workbookXML.utf8)),
-            ("xl/_rels/workbook.xml.rels", Data(workbookRelsXML.utf8)),
+            ("xl/workbook.xml", Data(workbookXML(includeHumidity: hasHumidity).utf8)),
+            ("xl/_rels/workbook.xml.rels", Data(workbookRelsXML(includeHumidity: hasHumidity).utf8)),
             ("xl/styles.xml", Data(stylesXML.utf8)),
-            ("xl/worksheets/sheet1.xml", Data(tempXML.utf8)),
-            ("xl/worksheets/sheet2.xml", Data(humXML.utf8))
+            ("xl/worksheets/sheet1.xml", Data(tempXML.utf8))
         ]
+        if hasHumidity {
+            let humXML = buildHumiditySheetXML(
+                data: data,
+                metadataLines: meta,
+                factoryCalibrated: factoryCalibrated,
+                tempCompensated: tempCompensated,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift,
+                calendar: calendar
+            )
+            entries.append(("xl/worksheets/sheet2.xml", Data(humXML.utf8)))
+        }
         return buildUncompressedZIP(entries: entries)
     }
 
@@ -115,11 +117,13 @@ public enum XLSXTemplateExporter {
         meta.append("Exported By:  FAME Hygrochron (macOS)")
         meta.append("Date/Time Format:  yyyy-MM-dd HH:mm (local)")
         meta.append("Factory Temperature Calibration:  true")
-        meta.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
-        meta.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
-        meta.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
-        meta.append("Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
-        meta.append("Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
+        if data.status.deviceModel.supportsHumidity {
+            meta.append("Factory Humidity Calibration (Page 18):  \(factoryCalibrated ? "true" : "false")")
+            meta.append("Temperature Compensated Humidity:  \(tempCompensated ? "true" : "false")")
+            meta.append("Saturation Drift Compensated:  \(saturationDriftCompensated ? "true" : "false")")
+            meta.append("Limit Humidity to 0-100%:  \(limitSaturationDrift ? "true" : "false")")
+            meta.append("Negative RH Handling:  blank (flagged INVALID_BELOW_0)")
+        }
         return meta
     }
 
@@ -251,17 +255,21 @@ public enum XLSXTemplateExporter {
 
     // MARK: - OOXML Package Manifests
 
-    private static let contentTypesXML = """
-    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-      <Default Extension="xml" ContentType="application/xml"/>
-      <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-      <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-      <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-    </Types>
-    """
+    private static func contentTypesXML(includeHumidity: Bool) -> String {
+        let sheet2Override = includeHumidity
+            ? "\n      <Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+            : ""
+        return """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+          <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+          <Default Extension="xml" ContentType="application/xml"/>
+          <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+          <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>\(sheet2Override)
+          <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+        </Types>
+        """
+    }
 
     private static let rootRelsXML = """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -270,24 +278,33 @@ public enum XLSXTemplateExporter {
     </Relationships>
     """
 
-    private static let workbookXML = """
-    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-      <sheets>
-        <sheet name="temperature" sheetId="1" r:id="rId1"/>
-        <sheet name="humidity" sheetId="2" r:id="rId2"/>
-      </sheets>
-    </workbook>
-    """
+    private static func workbookXML(includeHumidity: Bool) -> String {
+        let sheet2 = includeHumidity
+            ? "\n        <sheet name=\"humidity\" sheetId=\"2\" r:id=\"rId2\"/>"
+            : ""
+        return """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <sheets>
+            <sheet name="temperature" sheetId="1" r:id="rId1"/>\(sheet2)
+          </sheets>
+        </workbook>
+        """
+    }
 
-    private static let workbookRelsXML = """
-    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-      <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-      <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-    </Relationships>
-    """
+    private static func workbookRelsXML(includeHumidity: Bool) -> String {
+        let sheet2Rel = includeHumidity
+            ? "\n      <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>"
+            : ""
+        let stylesId = includeHumidity ? "rId3" : "rId2"
+        return """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>\(sheet2Rel)
+          <Relationship Id="\(stylesId)" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+        </Relationships>
+        """
+    }
 
     private static let stylesXML = """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>

@@ -58,7 +58,7 @@ public enum CSVExporter {
         let rolloverText = "\(s.rolloverEnabled ? "true" : "false")(\(s.rolloverOccurred ? "rollover occurred" : "no rollover occurred"))"
 
         return [
-            "1-Wire/iButton Part Number: \(data.rom.partName)",
+            "1-Wire/iButton Part Number: \(data.status.deviceModel.displayName)",
             "1-Wire/iButton Registration Number: \(data.rom.hexString)",
             "Mission in Progress?  \(s.isMissionActive ? "true" : "false")",
             "SUTA Mission?  \(s.sutaEnabled ? "true" : "false")",

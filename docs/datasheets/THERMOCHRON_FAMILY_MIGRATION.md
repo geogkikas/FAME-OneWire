@@ -19,11 +19,11 @@ Host software **must not** identify `0x41` devices by family code alone — `DS1
 | **DS1921Z** | `0x21` | N/A | Temp only | `-5 °C` to `+26 °C` | `0.125 °C` (8-bit) | 2,048 (2 KB) |
 | **DS1922L** | `0x41` | `0x40` | Temp only | `-40 °C` to `+85 °C` | `0.5 °C` (8-bit) / `0.0625 °C` (11-bit) | 8,192 (8-bit) / 4,096 (11-bit) |
 | **DS1922T** | `0x41` | `0x60` | Temp only | `0 °C` to `+125 °C` | `0.5 °C` (8-bit) / `0.0625 °C` (11-bit) | 8,192 (8-bit) / 4,096 (11-bit) |
-| **DS1922E** | `0x41` | `0x20` | Temp only | `+15 °C` to `+140 °C` | `0.5 °C` (8-bit) / `0.0625 °C` (11-bit) | 8,192 (8-bit) / 4,096 (11-bit) |
-| **DS1923** | `0x41` | `0x40` + RH | Temp + RH | `-20 °C` to `+85 °C` | Temp `0.5`/`0.0625 °C`, RH `0.6`/`0.04 %RH` | 8,192 (8-bit) / 4,096 (paired/hi-res) |
+| **DS1922E** | `0x41` | `0x80` | Temp only | `+15 °C` to `+140 °C` | `0.5 °C` (8-bit) / `0.0625 °C` (11-bit) | 8,192 (8-bit) / 4,096 (11-bit) |
+| **DS1923** | `0x41` | `0x20` | Temp + RH | `-20 °C` to `+85 °C` | Temp `0.5`/`0.0625 °C`, RH `0.6`/`0.04 %RH` | 8,192 (8-bit) / 4,096 (paired/hi-res) |
 | **DS1925** | `0x53` | Config reg | Temp only | `-40 °C` to `+85 °C` | `0.5 °C` (8-bit) / `0.0625 °C` (16-bit) | 122,880 (8-bit) / 61,440 (16-bit) |
 
-> **Important (`0x41` DS1922L vs DS1923):** Both report `0x40` at `0x0226`. Check the humidity logging/calibration presence or Page 18/19 calibration layout + device part capabilities when differentiating `DS1922L` from `DS1923`. Any unrecognized `0x0226` code must abort parsing safely.
+> **Note (`0x41` Device Configuration Byte `0x0226`):** Per the DS1923 datasheet (p. 23), `0x20` = DS1923, `0x40` = DS1922L, `0x60` = DS1922T, `0x80` = DS1922E, and `0x00` = DS2422. Any unrecognized `0x0226` code should be handled safely.
 
 ---
 

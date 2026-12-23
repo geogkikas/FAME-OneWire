@@ -46,6 +46,7 @@ public enum SearchMode: String, CaseIterable, Sendable {
 }
 
 public struct DS1923Status: Sendable, Equatable {
+    public let deviceModel: ThermochronModel
     public let isMissionActive: Bool
     public let isWaitingForTemperatureAlarm: Bool
     public let isOscillatorEnabled: Bool
@@ -69,6 +70,7 @@ public struct DS1923Status: Sendable, Equatable {
     public let humidityAlarmHigh: Double?
 
     public init(
+        deviceModel: ThermochronModel = .ds1923,
         isMissionActive: Bool,
         isWaitingForTemperatureAlarm: Bool,
         isOscillatorEnabled: Bool,
@@ -91,6 +93,7 @@ public struct DS1923Status: Sendable, Equatable {
         humidityAlarmLow: Double?,
         humidityAlarmHigh: Double?
     ) {
+        self.deviceModel = deviceModel
         self.isMissionActive = isMissionActive
         self.isWaitingForTemperatureAlarm = isWaitingForTemperatureAlarm
         self.isOscillatorEnabled = isOscillatorEnabled

@@ -376,7 +376,7 @@ struct CombinedMissionChartView: View {
         VStack(alignment: .leading, spacing: 10) {
             // Row 1: Title & Hover Readout
             HStack(spacing: 10) {
-                Text("Temperature & Humidity")
+                Text(!rhPoints.isEmpty || tempPoints.isEmpty ? "Temperature & Humidity" : "Temperature")
                     .font(.headline)
 
                 Spacer()

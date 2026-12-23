@@ -106,25 +106,27 @@ struct MissionInspectorView: View {
                                 ),
                                 breachCount: summary?.tempAlarmBreachCount ?? 0
                             )
-                            channelMiniCard(
-                                icon: "humidity.fill",
-                                title: "Humidity",
-                                tint: .blue,
-                                resolution: status.humidityLoggingEnabled
-                                    ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
-                                    : "Disabled",
-                                qualityLabel: status.humidityLoggingEnabled ? (status.humidityHighResolution ? "High" : "Low") : "Off",
-                                qualityColor: status.humidityLoggingEnabled ? (status.humidityHighResolution ? Color.green : Color.orange) : Color.secondary,
-                                alarms: alarmRangeText(
-                                    low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
-                                    high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
-                                ),
-                                breachCount: summary?.rhAlarmBreachCount ?? 0
-                            )
+                            if status.deviceModel.supportsHumidity {
+                                channelMiniCard(
+                                    icon: "humidity.fill",
+                                    title: "Humidity",
+                                    tint: .blue,
+                                    resolution: status.humidityLoggingEnabled
+                                        ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
+                                        : "Disabled",
+                                    qualityLabel: status.humidityLoggingEnabled ? (status.humidityHighResolution ? "High" : "Low") : "Off",
+                                    qualityColor: status.humidityLoggingEnabled ? (status.humidityHighResolution ? Color.green : Color.orange) : Color.secondary,
+                                    alarms: alarmRangeText(
+                                        low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
+                                        high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
+                                    ),
+                                    breachCount: summary?.rhAlarmBreachCount ?? 0
+                                )
+                            }
                         }
 
                         // Quality Control Card
-                        if let summary {
+                        if status.deviceModel.supportsHumidity, let summary {
                             VStack(alignment: .leading, spacing: 6) {
                                 Label("Quality Control", systemImage: "checkmark.shield")
                                     .font(.caption.weight(.medium))

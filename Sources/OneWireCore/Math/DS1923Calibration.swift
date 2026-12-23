@@ -28,6 +28,7 @@ public struct DS1923CalibrationData: Sendable, Equatable {
 
     public init(
         tr2: Double, tc2: Double, tr3: Double, tc3: Double,
+        tr1: Double = 60.0,
         hr1: Double = 20, hc1: Double = 20,
         hr2: Double = 60, hc2: Double = 60,
         hr3: Double = 90, hc3: Double = 90
@@ -37,7 +38,6 @@ public struct DS1923CalibrationData: Sendable, Equatable {
         self.tr3 = tr3
         self.tc3 = tc3
 
-        let tr1 = 60.0
         let err2 = tc2 - tr2
         let err3 = tc3 - tr3
         let err1 = err2
@@ -87,13 +87,13 @@ public struct DS1923CalibrationData: Sendable, Equatable {
     }
 
     /// Parses calibration Page 18 (0x0240..0x025F).
-    public init(page18: [UInt8]) {
+    public init(page18: [UInt8], offset: Double = 41.0, tr1: Double = 60.0) {
         guard page18.count >= 8 else {
             self = .identity
             return
         }
         func decodeTemp(_ hi: UInt8, _ lo: UInt8) -> Double {
-            Double(hi) / 2.0 + Double(lo) / 512.0 - 41.0
+            Double(hi) / 2.0 + Double(lo) / 512.0 - offset
         }
         func decodeRH(_ hi: UInt8, _ lo: UInt8) -> Double {
             let word = (Int(hi) * 256) + Int(lo)
@@ -114,10 +114,11 @@ public struct DS1923CalibrationData: Sendable, Equatable {
             let hc3 = decodeRH(page18[18], page18[19])
             self.init(
                 tr2: tr2, tc2: tc2, tr3: tr3, tc3: tc3,
+                tr1: tr1,
                 hr1: hr1, hc1: hc1, hr2: hr2, hc2: hc2, hr3: hr3, hc3: hc3
             )
         } else {
-            self.init(tr2: tr2, tc2: tc2, tr3: tr3, tc3: tc3)
+            self.init(tr2: tr2, tc2: tc2, tr3: tr3, tc3: tc3, tr1: tr1)
         }
     }
 
@@ -131,11 +132,16 @@ public struct DS1923CalibrationData: Sendable, Equatable {
 }
 
 public enum DS1923Calibration {
-    public static func rawTemperatureCelsius(lowByte: UInt8, highByte: UInt8, highResolution: Bool) -> Double {
+    public static func rawTemperatureCelsius(
+        lowByte: UInt8,
+        highByte: UInt8,
+        highResolution: Bool,
+        offset: Double = 41.0
+    ) -> Double {
         if highResolution {
-            return Double(highByte) / 2.0 + Double(lowByte) / 512.0 - 41.0
+            return Double(highByte) / 2.0 + Double(lowByte) / 512.0 - offset
         } else {
-            return Double(highByte) / 2.0 - 41.0
+            return Double(highByte) / 2.0 - offset
         }
     }
 

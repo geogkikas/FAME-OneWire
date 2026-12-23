@@ -253,4 +253,45 @@ final class DS1923DriverTests: XCTestCase {
         let read2126 = try await driver.readClock()
         XCTAssertEqual(cal.component(.year, from: read2126), 2126)
     }
+
+    func testDeviceConfigByteDetectsDS1922LAndDS1922T() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let devices = try await sim.searchDevices(alarmingOnly: false)
+        let rom = try XCTUnwrap(devices.first(where: { $0.familyCode == 0x41 }))
+        let driver = DS1923Driver(transport: sim, rom: rom)
+
+        // DS1922L (0x40)
+        sim.memory[0x0226] = 0x40
+        let statusL = try await driver.readStatus()
+        XCTAssertEqual(statusL.deviceModel, .ds1922L)
+        XCTAssertFalse(statusL.humidityLoggingEnabled)
+
+        // DS1922T (0x60) uses Offset = 1.0 °C and forces humidity off
+        sim.memory[0x0226] = 0x60
+        var cfg = DS1923MissionConfig()
+        cfg.sampleRateSeconds = 60
+        cfg.startDelayMinutes = 0
+        cfg.enableRollover = false
+        cfg.enableSUTA = false
+        cfg.enableTemperature = true
+        cfg.enableHumidity = true
+        cfg.temperatureResolution = .high11Or12Bit
+        cfg.humidityResolution = .high11Or12Bit
+        cfg.enableTempAlarms = true
+        cfg.tempLowAlarmC = 10.0
+        cfg.tempHighAlarmC = 80.0
+        cfg.enableHumidityAlarms = true
+        cfg.humidityLowAlarmRH = 20.0
+        cfg.humidityHighAlarmRH = 80.0
+        cfg.useOneSecondTest = false
+        try await driver.startMission(config: cfg)
+
+        let statusT = try await driver.readStatus()
+        XCTAssertEqual(statusT.deviceModel, .ds1922T)
+        XCTAssertFalse(statusT.humidityLoggingEnabled)
+        XCTAssertEqual(sim.memory[0x0208], UInt8((10.0 + 1.0) * 2.0))
+        XCTAssertEqual(sim.memory[0x0209], UInt8((80.0 + 1.0) * 2.0))
+        XCTAssertEqual(sim.memory[0x0213] & 0x02, 0x00)
+    }
 }
