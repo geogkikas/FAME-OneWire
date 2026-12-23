@@ -13,12 +13,20 @@ struct MainWindowView: View {
 
     private var connectionColor: Color {
         if vm.isSimulatorMode { return .orange }
-        return vm.devices.isEmpty ? .red : .green
+        if !vm.isAdapterConnected { return .red }
+        return vm.devices.contains(where: { $0.familyCode == 0x41 }) ? .green : .yellow
     }
 
     private var adapterTitle: String {
         if vm.isSimulatorMode { return "Simulator Mode" }
-        return vm.devices.isEmpty ? "Adapter / Probe Idle" : "DS9490R# Ready"
+        if !vm.isAdapterConnected { return "No USB Adapter" }
+        return vm.devices.contains(where: { $0.familyCode == 0x41 }) ? "DS9490R# Ready" : "Waiting for iButton"
+    }
+
+    private var toolbarDeviceLabel: String {
+        guard let rom = vm.selectedROM else { return "No Adapter" }
+        if rom.familyCode == 0x01 || rom.familyCode == 0x81 { return "No Sensor" }
+        return vm.displayName(for: rom)
     }
 
     var body: some View {
@@ -39,7 +47,7 @@ struct MainWindowView: View {
                             Circle()
                                 .fill(connectionColor)
                                 .frame(width: 8, height: 8)
-                            Text(vm.selectedROM.map { vm.displayName(for: $0) } ?? "No Sensor")
+                            Text(toolbarDeviceLabel)
                                 .fontWeight(.medium)
                             if vm.devices.count > 1 {
                                 Text("\(vm.devices.count)")
@@ -273,24 +281,88 @@ struct MainWindowView: View {
                 DescriptionTabView(rom: rom)
             }
         } else {
-            ContentUnavailableView {
-                Label("No 1-Wire Device Selected", systemImage: "cable.connector.slash")
-            } description: {
-                #if DEBUG
-                Text("Connect your DS9490R# + DS1923-F5# iButton, or enable Simulator Mode.")
-                #else
-                Text("Connect your DS9490R# USB adapter and seat one DS1923-F5# iButton on the probe.")
-                #endif
-            } actions: {
-                #if DEBUG
-                if !vm.isSimulatorMode {
-                    Button("Enable Simulator Mode") {
-                        vm.isSimulatorMode = true
+            VStack {
+                Spacer()
+                VStack(spacing: 18) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.secondary.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                            .frame(width: 56, height: 56)
+                        Image(systemName: "cable.connector.slash")
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.borderedProminent)
+
+                    VStack(spacing: 6) {
+                        Text("No USB Adapter Connected")
+                            .font(.title3.weight(.semibold))
+                        Text("Connect your DS9490R# 1-Wire USB adapter to read and configure iButton data loggers.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        emptyStateStepRow(number: "1", text: "Plug the DS9490R# adapter into a USB port")
+                        emptyStateStepRow(number: "2", text: "Seat a DS1923 or DS1922L/T/E iButton on the probe")
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 10))
+
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Listening for USB adapter automatically…")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            Task { await vm.reconnectTransport() }
+                        } label: {
+                            Label("Retry Connection", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+
+                        #if DEBUG
+                        if !vm.isSimulatorMode {
+                            Button("Enable Simulator Mode") {
+                                vm.isSimulatorMode = true
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
+                        }
+                        #endif
+                    }
                 }
-                #endif
+                .padding(28)
+                .frame(maxWidth: 460)
+                .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
+                )
+                .padding(24)
+                Spacer()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func emptyStateStepRow(number: String, text: String) -> some View {
+        HStack(spacing: 10) {
+            Text(number)
+                .font(.caption.weight(.bold).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+                .background(Color.secondary.opacity(0.16), in: Circle())
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.primary)
         }
     }
 

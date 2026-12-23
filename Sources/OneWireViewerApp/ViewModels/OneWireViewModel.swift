@@ -141,6 +141,7 @@ final class OneWireViewModel {
     private(set) var isBusy: Bool = false
     private(set) var isDownloadingMission: Bool = false
     private(set) var deviceClockSyncedAt: Date?
+    var isAdapterConnected: Bool = false
     @ObservationIgnored private var busyDepth: Int = 0
     @ObservationIgnored private var isRefreshingClock: Bool = false
     @ObservationIgnored private var statusDismissTask: Task<Void, Never>?
@@ -292,12 +293,14 @@ final class OneWireViewModel {
 
         do {
             try await transport.open()
+            isAdapterConnected = true
             adapterStatusText = transport.adapterLabel
             errorMessage = nil
             await pollDevices()
         } catch {
-            adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490 USB1 (Not Connected)"
-            errorMessage = error.localizedDescription
+            isAdapterConnected = false
+            adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
+            errorMessage = isSimulatorMode ? error.localizedDescription : nil
         }
     }
 
@@ -306,17 +309,22 @@ final class OneWireViewModel {
         if !transport.isConnected {
             do {
                 try await transport.open()
+                isAdapterConnected = true
                 adapterStatusText = transport.adapterLabel
                 errorMessage = nil
             } catch {
+                isAdapterConnected = false
                 devices = []
-                adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490 USB1 (Not Connected)"
+                selectedROM = nil
+                adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
                 return
             }
         }
 
         do {
             let found = try await transport.searchDevices(alarmingOnly: searchMode == .alarming)
+            isAdapterConnected = true
+            errorMessage = nil
             devices = found
             if let current = selectedROM, !found.contains(current) {
                 selectedROM = found.first(where: { $0.familyCode == 0x41 }) ?? found.first
@@ -326,7 +334,17 @@ final class OneWireViewModel {
                 await checkForNewMissionSamples(driver: driver)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            await transport.close()
+            isAdapterConnected = false
+            devices = []
+            selectedROM = nil
+            missionData = nil
+            realTimeReading = nil
+            deviceClock = nil
+            deviceClockSyncedAt = nil
+            memoryPages = []
+            adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
+            errorMessage = isSimulatorMode ? error.localizedDescription : nil
         }
     }
 
