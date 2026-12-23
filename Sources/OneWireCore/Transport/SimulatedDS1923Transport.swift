@@ -202,8 +202,9 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         memory[0x0201] = toBCD(comps.minute ?? 0)
         memory[0x0202] = toBCD(comps.hour ?? 12)
         memory[0x0203] = toBCD(comps.day ?? 1)
-        memory[0x0204] = toBCD(comps.month ?? 1) | 0x80 // Century bit = 20xx
-        memory[0x0205] = toBCD((comps.year ?? 2026) % 100)
+        let year = comps.year ?? 2026
+        memory[0x0204] = toBCD(comps.month ?? 1) | (year >= 2100 ? 0x80 : 0x00) // CENT = 0 for 2000-2099
+        memory[0x0205] = toBCD(year % 100)
 
         // Sample rate = 600s (0x0258) with EHSS=1 (seconds)
         memory[0x0206] = 0x58
@@ -222,8 +223,9 @@ public final class SimulatedDS1923Transport: OneWireTransport, @unchecked Sendab
         memory[0x021A] = toBCD(sComps.minute ?? 0)
         memory[0x021B] = toBCD(sComps.hour ?? 12)
         memory[0x021C] = toBCD(sComps.day ?? 1)
-        memory[0x021D] = toBCD(sComps.month ?? 1) | 0x80
-        memory[0x021E] = toBCD((sComps.year ?? 2026) % 100)
+        let sYear = sComps.year ?? 2026
+        memory[0x021D] = toBCD(sComps.month ?? 1) | (sYear >= 2100 ? 0x80 : 0x00)
+        memory[0x021E] = toBCD(sYear % 100)
 
         // 24 hourly-style samples (at 10-min intervals = 4 hours)
         let sampleCount = 24

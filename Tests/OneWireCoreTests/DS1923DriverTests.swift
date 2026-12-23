@@ -232,4 +232,25 @@ final class DS1923DriverTests: XCTestCase {
         let afterHalt = try await driver.readClockState()
         XCTAssertFalse(afterHalt.isRunning)
     }
+
+    func testSyncClockClearsCenturyBitFor2000To2099() async throws {
+        let sim = SimulatedDS1923Transport()
+        try await sim.open()
+        let devices = try await sim.searchDevices(alarmingOnly: false)
+        let rom = try XCTUnwrap(devices.first(where: { $0.familyCode == 0x41 }))
+        let driver = DS1923Driver(transport: sim, rom: rom)
+
+        try await driver.stopMission()
+        let cal = Calendar(identifier: .gregorian)
+        let date2026 = try XCTUnwrap(cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10, minute: 19, second: 1)))
+        try await driver.syncClock(to: date2026)
+
+        XCTAssertEqual(sim.memory[0x0204] & 0x80, 0x00, "CENT bit (0x80) must be 0 for years 2000-2099")
+        let readBack = try await driver.readClock()
+        XCTAssertEqual(cal.component(.year, from: readBack), 2026)
+
+        sim.memory[0x0204] |= 0x80
+        let read2126 = try await driver.readClock()
+        XCTAssertEqual(cal.component(.year, from: read2126), 2126)
+    }
 }

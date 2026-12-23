@@ -324,7 +324,7 @@ public final class DS1923Driver: Sendable {
         page16[0x02] = toBCD(c.hour ?? 0)
         page16[0x03] = toBCD(c.day ?? 1)
         let year = c.year ?? 2026
-        page16[0x04] = toBCD(c.month ?? 1) | (year >= 2000 ? 0x80 : 0x00)
+        page16[0x04] = toBCD(c.month ?? 1) | (year >= 2100 ? 0x80 : 0x00)
         page16[0x05] = toBCD(year % 100)
         page16[0x12] |= 0x01
         try await writeRegisterPage(page: 16, bytes: page16)
@@ -506,7 +506,8 @@ public final class DS1923Driver: Sendable {
         comps.day = fromBCD(bytes[3] & 0x3F)
         let monthByte = bytes[4]
         comps.month = fromBCD(monthByte & 0x1F)
-        comps.year = 2000 + fromBCD(bytes[5])
+        let centuryBase = (monthByte & 0x80) != 0 ? 2100 : 2000
+        comps.year = centuryBase + fromBCD(bytes[5])
         return Calendar(identifier: .gregorian).date(from: comps)
     }
 }
