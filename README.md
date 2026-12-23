@@ -1,11 +1,11 @@
 <div align="center">
-  <img src="Resources/AppIcon.png" alt="FAME Hygrochron App Icon" width="112" />
-  <h1>FAME Hygrochron</h1>
-  <p><strong>Native Apple Silicon macOS app by FAME Lab for the DS9490R# 1-Wire USB adapter and DS1923-F5# Hygrochron iButton.</strong></p>
+  <img src="Resources/AppIcon.png" alt="FAME OneWire App Icon" width="112" />
+  <h1>FAME OneWire</h1>
+  <p><strong>Native Apple Silicon macOS app by FAME Lab for the DS9490R# 1-Wire USB adapter and Family 0x41 iButton loggers (DS1923, DS1922L, DS1922T, DS1922E).</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
-    <img src="https://img.shields.io/badge/hardware-DS1923--F5%23%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923-F5# + DS9490R#" />
+    <img src="https://img.shields.io/badge/hardware-DS1923%20%2F%20DS1922%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 / DS1922 + DS9490R#" />
     <img src="https://img.shields.io/badge/swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   </p>
 </div>
@@ -14,8 +14,8 @@
 
 > [!IMPORTANT]
 > **Supported Hardware & Scope**
-> - **Verified & Supported:** **DS1923-F5# Hygrochron** (family `0x41`) via the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
-> - **Other iButton Models (`DS1921`, `DS1922`, `DS1925`, `DS199x`):** **Unsupported / untested** for mission logging, calibration, or clock control. Their ROM address is detected on the bus with read-only device info and an in-app warning banner.
+> - **Verified & Supported:** **DS1923-F5# Hygrochron** and **DS1922L / DS1922T / DS1922E Thermochron** (family `0x41`) via the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
+> - **Other iButton Models (`DS1921`, `DS1925`, `DS199x`):** Currently **unsupported / untested** for mission logging, calibration, or clock control. Their ROM address is detected on the bus with read-only device info and an in-app warning banner.
 > - **Multiple Simultaneous Sensors:** Untested — connect **1 sensor at a time** on the probe.
 
 ## Key Features
@@ -25,7 +25,7 @@
 - **Streamlined Researcher UX:** Single-page `#28282A` interface with interactive Temperature & Humidity charts, Rollover & Resolution badges, and Battery Health Estimate.
 - **Study Presets & Live Calculator:** Quick sampling-rate chips (`30s`–`30m`), reusable presets, and real-time capacity/duration/end-date preview.
 - **Hardware Clock Safety:** Automatically synchronizes the RTC on mission start (`CENT = 0` for 2000–2099) and halts the RTC on mission stop to preserve battery life.
-- **Built-in Updates:** Check for new releases directly via **FAME Hygrochron → Check for Updates…**.
+- **Built-in Updates:** Check for new releases directly via **FAME OneWire → Check for Updates…**.
 
 ## Installation
 
@@ -34,11 +34,11 @@
 > [!NOTE]
 > Every `v*` tag is automatically built, tested, and published as a `.zip` + `.sha256` by [GitHub Actions](.github/workflows/release.yml). No Xcode or Homebrew is required.
 
-1. Download the latest `FAME-Hygrochron-v...-macOS-arm64.zip` from **Releases**.
-2. Unzip and move `FAME Hygrochron.app` into `/Applications`.
+1. Download the latest `FAME-OneWire-v...-macOS-arm64.zip` from **Releases**.
+2. Unzip and move `FAME OneWire.app` into `/Applications`.
 3. Clear the macOS quarantine attribute once in **Terminal** (the bundle is ad-hoc signed, with `libusb` bundled inside):
    ```bash
-   xattr -cr "/Applications/FAME Hygrochron.app"
+   xattr -cr "/Applications/FAME OneWire.app"
    ```
 4. Launch from `/Applications` or Spotlight.
 
@@ -47,21 +47,21 @@
 Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-select --install`), and **[Homebrew](https://brew.sh)**. Temporary clones and build caches are removed automatically on exit.
 
 <details>
-<summary><strong>Build & Install FAME Hygrochron from Source</strong></summary>
+<summary><strong>Build & Install FAME OneWire from Source</strong></summary>
 
 ```bash
 (
   set -euo pipefail
-  TMP_DIR="$(mktemp -d /tmp/fame-hygrochron.XXXXXX)"
+  TMP_DIR="$(mktemp -d /tmp/fame-onewire.XXXXXX)"
   trap 'rm -rf "$TMP_DIR" /tmp/owv-build /tmp/clang-module-cache' EXIT
   brew list libusb >/dev/null 2>&1 || brew install libusb pkg-config
-  git clone --depth 1 --branch main https://github.com/geogkikas/FAME-Hygrochron.git "$TMP_DIR/repo"
+  git clone --depth 1 --branch main https://github.com/geogkikas/FAME-OneWire.git "$TMP_DIR/repo"
   cd "$TMP_DIR/repo"
   ./scripts/bundle_app.sh
-  rm -rf "/Applications/FAME Hygrochron.app"
-  cp -R "build/FAME Hygrochron.app" "/Applications/FAME Hygrochron.app"
-  xattr -cr "/Applications/FAME Hygrochron.app"
-  echo "Installed /Applications/FAME Hygrochron.app and cleaned up temporary files."
+  rm -rf "/Applications/FAME OneWire.app"
+  cp -R "build/FAME OneWire.app" "/Applications/FAME OneWire.app"
+  xattr -cr "/Applications/FAME OneWire.app"
+  echo "Installed /Applications/FAME OneWire.app and cleaned up temporary files."
 )
 ```
 

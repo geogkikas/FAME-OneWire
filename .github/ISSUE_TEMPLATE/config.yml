@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Architecture & Technical Reference
-    url: https://github.com/geogkikas/FAME-Hygrochron/blob/main/docs/ARCHITECTURE.md
+    url: https://github.com/geogkikas/FAME-OneWire/blob/main/docs/ARCHITECTURE.md
     about: Module boundaries, concurrency model, and DS1923 calibration/hardware safety invariants

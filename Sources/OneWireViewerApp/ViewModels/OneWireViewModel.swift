@@ -869,7 +869,7 @@ final class OneWireViewModel {
 
     func checkForUpdates() async {
         await UpdateChecker.checkForUpdates(
-            appName: "FAME Hygrochron",
+            appName: "FAME OneWire",
             isClassic: false,
             fallbackVersion: "2.0.0"
         )

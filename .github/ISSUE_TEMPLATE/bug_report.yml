@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in FAME Hygrochron or FAME Hygrochron Classic
+description: Report a bug in FAME OneWire or FAME Hygrochron Classic
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -12,7 +12,7 @@ body:
     attributes:
       label: Edition
       options:
-        - FAME Hygrochron (main / Researcher UX)
+        - FAME OneWire (main / Researcher UX)
         - FAME Hygrochron Classic (classic / Windows-parity)
     validations:
       required: true

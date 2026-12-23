@@ -3,10 +3,15 @@ import SwiftUI
 
 @main
 struct OneWireViewerApp: App {
-    @State private var vm = OneWireViewModel()
+    @State private var vm: OneWireViewModel
+
+    init() {
+        LegacyDefaultsMigrator.migrateIfNeeded()
+        _vm = State(initialValue: OneWireViewModel())
+    }
 
     var body: some Scene {
-        WindowGroup("FAME Hygrochron") {
+        WindowGroup("FAME OneWire") {
             MainWindowView(vm: vm)
         }
         .commands {

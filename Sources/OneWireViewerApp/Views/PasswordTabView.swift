@@ -53,7 +53,7 @@ struct PasswordTabView: View {
         .sheet(isPresented: $showSetSoftwareSheet) {
             passwordEntrySheet(
                 title: "Set Software Passwords",
-                subtitle: "Enter up to 8 ASCII characters or 16 hex digits for FAME Hygrochron to use when communicating with this device.",
+                subtitle: "Enter up to 8 ASCII characters or 16 hex digits for FAME OneWire to use when communicating with this device.",
                 onSave: { ro, fa in
                     vm.setSoftwarePasswords(readOnlyText: ro, fullAccessText: fa)
                 }

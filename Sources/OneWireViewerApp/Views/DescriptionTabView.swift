@@ -91,7 +91,7 @@ struct DescriptionTabView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Unsupported / Untested iButton Model (Family 0x\(String(format: "%02X", rom.familyCode)))")
                             .font(.subheadline.weight(.semibold))
-                        Text("FAME Hygrochron currently supports Family 0x41 loggers (DS1923, DS1922L, DS1922T, DS1922E), one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
+                        Text("FAME OneWire currently supports Family 0x41 loggers (DS1923, DS1922L, DS1922T, DS1922E), one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

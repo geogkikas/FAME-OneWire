@@ -114,7 +114,7 @@ public enum XLSXTemplateExporter {
         limitSaturationDrift: Bool
     ) -> [String] {
         var meta = CSVExporter.windowsStatusHeaderLines(data: data, unit: unit)
-        meta.append("Exported By:  FAME Hygrochron (macOS)")
+        meta.append("Exported By:  FAME OneWire (macOS)")
         meta.append("Date/Time Format:  yyyy-MM-dd HH:mm (local)")
         meta.append("Factory Temperature Calibration:  true")
         if data.status.deviceModel.supportsHumidity {

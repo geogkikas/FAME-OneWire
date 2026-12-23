@@ -494,8 +494,8 @@ struct MainWindowView: View {
 
     private var windowTitle: String {
         if let rom = vm.selectedROM {
-            return "FAME Hygrochron - \(vm.displayName(for: rom)) (\(rom.hexString))"
+            return "FAME OneWire - \(vm.displayName(for: rom)) (\(rom.hexString))"
         }
-        return "FAME Hygrochron - \(vm.adapterStatusText)"
+        return "FAME OneWire - \(vm.adapterStatusText)"
     }
 }

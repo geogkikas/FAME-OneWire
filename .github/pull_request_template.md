@@ -4,7 +4,7 @@
 
 ## Target Edition
 
-- [ ] `main` — FAME Hygrochron (Researcher UX)
+- [ ] `main` — FAME OneWire (Researcher UX)
 - [ ] `classic` — FAME Hygrochron Classic (Windows-parity)
 - [ ] Shared (`OneWireCore`, `docs/`, `.github/`)
 

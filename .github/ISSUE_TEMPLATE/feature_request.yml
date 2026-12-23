@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest an improvement or new capability for FAME Hygrochron
+description: Suggest an improvement or new capability for FAME OneWire
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
@@ -8,7 +8,7 @@ body:
     attributes:
       label: Target Edition
       options:
-        - FAME Hygrochron (main / Researcher UX)
+        - FAME OneWire (main / Researcher UX)
         - FAME Hygrochron Classic (classic / Windows-parity)
         - Both / OneWireCore
     validations:

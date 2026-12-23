@@ -757,7 +757,7 @@ struct CombinedMissionChartView: View {
     @MainActor
     private func copyChartToClipboard() {
         let snapshotView = VStack(alignment: .leading, spacing: 10) {
-            Text("FAME Hygrochron — Temperature & Humidity")
+            Text(!rhPoints.isEmpty || tempPoints.isEmpty ? "FAME OneWire — Temperature & Humidity" : "FAME OneWire — Temperature")
                 .font(.headline)
             chartsStack(interactive: false)
         }

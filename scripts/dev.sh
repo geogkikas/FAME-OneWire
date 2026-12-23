@@ -5,12 +5,12 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SCRATCH_PATH="${SCRATCH_PATH:-/tmp/owv-dev-build}"
 PRODUCT_NAME="OneWireViewer"
 
-DEV_APP_NAME="FAME Hygrochron Dev"
+DEV_APP_NAME="FAME OneWire Dev"
 DEV_APP_BUNDLE="$ROOT_DIR/build/$DEV_APP_NAME.app"
-DEV_BUNDLE_ID="gr.famelab.hygrochron.dev"
+DEV_BUNDLE_ID="gr.famelab.onewire.dev"
 
-RELEASE_APP_NAME="FAME Hygrochron"
-RELEASE_EXECUTABLE="FAMEHygrochron"
+RELEASE_APP_NAME="FAME OneWire"
+RELEASE_EXECUTABLE="FAMEOneWire"
 RELEASE_BUILD_BUNDLE="$ROOT_DIR/build/$RELEASE_APP_NAME.app"
 APPLICATIONS_BUNDLE="/Applications/$RELEASE_APP_NAME.app"
 
@@ -23,14 +23,14 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Build and run FAME Hygrochron locally.
-By default, runs a fast incremental debug dev bundle (build/FAME Hygrochron Dev.app).
+Build and run FAME OneWire locally.
+By default, runs a fast incremental debug dev bundle (build/FAME OneWire Dev.app).
 
 Options:
   -w, --watch             Watch Sources/ (*.swift) and Package.swift for changes,
                           rebuild, and relaunch automatically on save.
   -r, --release, --prod   Build and run the full production release .app bundle
-                          via scripts/bundle_app.sh (build/FAME Hygrochron.app).
+                          via scripts/bundle_app.sh (build/FAME OneWire.app).
       --install           (With --release) Also install to /Applications and clear
                           quarantine attributes before launching.
   -h, --help              Show this help message and exit.
@@ -38,7 +38,7 @@ Options:
 Examples:
   ./scripts/dev.sh                  # Fast local debug run
   ./scripts/dev.sh --watch          # Dev mode with auto-rebuild & relaunch on save
-  ./scripts/dev.sh --release        # Build & run full release bundle (build/FAME Hygrochron.app)
+  ./scripts/dev.sh --release        # Build & run full release bundle (build/FAME OneWire.app)
   ./scripts/dev.sh -r --install     # Build release bundle, install to /Applications & launch
 EOF
 }
