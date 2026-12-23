@@ -1,0 +1,29 @@
+name: Feature Request
+description: Suggest an improvement or new capability for FAME Hygrochron
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Target Edition
+      options:
+        - FAME Hygrochron (main / Researcher UX)
+        - FAME Hygrochron Classic (classic / Windows-parity)
+        - Both / OneWireCore
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Research Need
+      description: Describe the workflow gap or scientific requirement.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working.
+    validations:
+      required: true
