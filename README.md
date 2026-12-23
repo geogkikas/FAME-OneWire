@@ -1,61 +1,53 @@
-# FAME Hygrochron (macOS)
+<div align="center">
+  <img src="Resources/AppIcon.png" alt="FAME Hygrochron App Icon" width="112" />
+  <h1>FAME Hygrochron</h1>
+  <p><strong>Native Apple Silicon macOS applications by FAME Lab for the DS9490R# 1-Wire USB adapter and DS1923-F5# Hygrochron iButton.</strong></p>
 
-Native Apple Silicon macOS applications by **FAME Lab** for the **DS9490R#** USB-to-1-Wire adapter and **DS1923-F5#** Hygrochron iButton.
+  <p>
+    <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
+    <img src="https://img.shields.io/badge/hardware-DS1923--F5%23%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923-F5# + DS9490R#" />
+    <img src="https://img.shields.io/badge/swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
+  </p>
+</div>
 
 ---
 
-## Supported Hardware & Limitations
+> [!IMPORTANT]
+> **Supported Hardware & Scope**
+> - **Verified & Supported:** **DS1923-F5# Hygrochron** (family `0x41`) via the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
+> - **Other iButton Models (`DS1921`, `DS1922`, `DS1925`, `DS199x`):** **Unsupported / untested** for mission logging, calibration, or clock control. Their ROM address is detected on the bus with read-only device info and an in-app warning banner.
+> - **Multiple Simultaneous Sensors:** Untested — connect **1 sensor at a time** on the probe.
 
-- **Verified & Supported:** **DS1923-F5# Hygrochron** (family code `0x41`) using the **DS9490R#** USB-to-1-Wire adapter, reading **1 iButton sensor at a time**.
-- **Other iButton Models (e.g., DS1921G/H/Z, DS1922L/T/E, DS1925, DS199x):** **Not supported / untested** for mission logging, calibration, or clock control. Their ROM address will still be detected on the bus (just like the adapter's internal `DS1990A` ID), and only basic read-only device info is shown — the app will not attempt to read or write mission registers on other device families.
-- **Multiple Sensors Simultaneously:** Untested; connect **1 sensor at a time** on the probe.
+## Editions
 
----
+Both editions use separate app names, bundle identifiers, and icons, so **you can install both side-by-side in `/Applications`**:
 
-## Which Version Should I Use?
-
-Both editions have distinct app names, bundle IDs, and icons, so **you can even install both side-by-side in `/Applications`**:
-
-| App | Branch & Release Tag | Icon | Who It Is For | Key Features |
+| Edition | Branch & Tag | Icon | Best For | Highlights |
 | :--- | :--- | :--- | :--- | :--- |
-| **FAME Hygrochron** *(Recommended)* | `main` (`v2.0.0`) | Titanium Silver | **All researchers & daily field/lab work** | Single-page Minimal UI (`#28282A` dark theme), 1-click **Download & Restart** (verifies CSVs on disk before clearing), Study Presets, quick sample rates (`30s`–`30m`), live capacity/duration/end-date calculator, interactive combined Temp & RH charts (zoom + hover crosshair), color-coded Rollover & Resolution badges, Battery Health Estimate, automatic clock sync on start, automatic clock halt on stop, full 4-stage RH calibration + `QC_Flag`, and **Check for Updates…** via GitHub Releases. |
-| **FAME Hygrochron Classic** | `classic` (`v1.1.0-classic`) | Deep Cobalt | Users needing **exact Windows 1-Wire Viewer parity** or low-level tabs | All 8 original Windows tabs (*Description*, *Real-Time Temp*, *Real-Time Humidity*, *Clock*, *Memory*, *File*, *Password*, *Mission*) plus an optional Minimal Mode toggle. Includes all core hardware, calibration, clock-sync/halt, CSV fixes, and **Check for Updates…**. |
+| **FAME Hygrochron** | `main` (`v2.0.0`) | Titanium Silver | **Daily research & field workflows** *(Recommended)* | Single-page `#28282A` Minimal UI, 1-click **Download & Restart** (verifies CSVs on disk before clearing), Study Presets, `30s`–`30m` quick rates, live capacity/duration calculator, interactive Temp & RH charts, Rollover & Resolution badges, Battery Health Estimate, auto clock sync on start, auto clock halt on stop, 4-stage RH calibration + `QC_Flag`, and **Check for Updates…** |
+| **FAME Hygrochron Classic** | `classic` (`v1.1.0-classic`) | Deep Cobalt | **Exact Windows 1-Wire Viewer parity** | All 8 original Windows tabs (*Description*, *Real-Time Temp*, *Real-Time Humidity*, *Clock*, *Memory*, *File*, *Password*, *Mission*) plus Minimal Mode toggle, hardware/calibration/clock fixes, and **Check for Updates…** |
 
-> **Recommendation:** Install **FAME Hygrochron (`main`)** unless you specifically need the low-level *Memory*, *File*, or *Password* tabs.
+## Installation
 
----
+### Option 1: Prebuilt App via GitHub Releases (Recommended)
 
-## Requirements
+> [!NOTE]
+> Every `v*` tag is automatically built, tested, and published as a `.zip` + `.sha256` by [GitHub Actions](.github/workflows/release.yml). No Xcode or Homebrew is required.
 
-- Mac with **macOS 14 (Sonoma)** or newer (Apple Silicon)
-- **DS9490R#** USB-to-1-Wire adapter (no separate kernel driver required)
-- For building from source (Option 2 only):
-  - **Xcode Command Line Tools**: `xcode-select --install`
-  - **Homebrew**: [brew.sh](https://brew.sh)
-
----
-
-## Option 1: Install Prebuilt App from GitHub Releases (Recommended — No Xcode Needed)
-
-Every tagged release (`v*`) is automatically built by GitHub Actions (`.github/workflows/release.yml`):
-
-1. Download the latest `.zip` from **GitHub Releases** (`FAME-Hygrochron-v...-macOS-arm64.zip` or `FAME-Hygrochron-Classic-v...-macOS-arm64.zip`).
+1. Download the latest `.zip` from **Releases** (`FAME-Hygrochron-v...-macOS-arm64.zip` or `FAME-Hygrochron-Classic-v...-macOS-arm64.zip`).
 2. Unzip and move the `.app` into `/Applications`.
-3. Because the app is ad-hoc signed, macOS Gatekeeper may block the first launch. Run this once in **Terminal**:
+3. Clear the macOS quarantine attribute once in **Terminal** (the bundle is ad-hoc signed, with `libusb` bundled inside):
    ```bash
    xattr -cr "/Applications/FAME Hygrochron.app"
    ```
-   *(Or `xattr -cr "/Applications/FAME Hygrochron Classic.app"` for Classic.)*
-4. Open the app from `/Applications` or Spotlight (`libusb` is bundled inside the app).
-5. To check for newer releases later, click **FAME Hygrochron → Check for Updates…** in the macOS menu bar.
+4. Launch from `/Applications` or Spotlight. For future updates, use **FAME Hygrochron → Check for Updates…** in the menu bar.
 
----
+### Option 2: One-Command Source Install (Builds, Installs & Cleans Up)
 
-## Option 2: One-Command Install from Source (Builds, Installs to `/Applications`, and Cleans Up)
+Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-select --install`), and **[Homebrew](https://brew.sh)**. Temporary clones and build caches are removed automatically on exit.
 
-These commands install `libusb` if needed, clone only the selected branch into a temporary folder, build the `.app`, install it into `/Applications`, unblock Gatekeeper, and **automatically delete all temporary clones and build caches**.
-
-### Install `FAME Hygrochron` (`main` — Recommended)
+<details>
+<summary><strong>Install FAME Hygrochron (<code>main</code> — Recommended)</strong></summary>
 
 ```bash
 (
@@ -73,7 +65,10 @@ These commands install `libusb` if needed, clone only the selected branch into a
 )
 ```
 
-### Install `FAME Hygrochron Classic` (`classic`)
+</details>
+
+<details>
+<summary><strong>Install FAME Hygrochron Classic (<code>classic</code>)</strong></summary>
 
 ```bash
 (
@@ -91,30 +86,44 @@ These commands install `libusb` if needed, clone only the selected branch into a
 )
 ```
 
----
+</details>
 
-## Quick Usage Guide
+## Usage
 
-### Connecting Hardware
-1. Plug the **DS9490R#** USB adapter directly into your Mac (or a powered USB hub) and seat the **DS1923-F5#** iButton in the probe.
-2. The device (`...41`) appears in the left **Devices** sidebar automatically.
+1. Connect the **DS9490R#** USB adapter directly to your Mac (or a powered USB hub) and seat one **DS1923-F5#** iButton in the probe.
+2. Select the device (`...41`) in the **Devices** sidebar.
+3. Use the top Command Bar:
+   - **Download & Restart…** — Downloads all readings, writes and verifies CSVs on disk, then clears memory, syncs the clock, and starts the next mission.
+   - **New Mission…** — Pick a Study Preset or sampling rate (`30s`–`30m` quick chips), rollover, and channel resolutions (`11-bit` Temp / `12-bit` RH) with live capacity/end-date preview.
+   - **Stop** — Stops logging and **automatically halts the RTC** to preserve battery life.
+   - **Export** — Saves `Temperature`, `Humidity`, or `Combined` CSVs using `yyyy-MM-dd HH:mm:ss` timestamps, all 4 DS1923 humidity calibration stages enabled by default, and `QC_Flag` (`OK`, `CLAMPED_OVER_100`, or blank `INVALID_BELOW_0` for `< 0 %RH`).
 
-### Daily Workflow (`FAME Hygrochron`)
-- **Download & Restart…** (recommended between study legs): Downloads all readings, writes & verifies the selected CSVs (`TEMP`, `HUM`, `COMBINED`) on disk, and only then clears memory, syncs the clock, and starts the next mission.
-- **New Mission…**: Choose a Study Preset or configure Sampling Rate (`30s`–`30m` quick chips or custom), Rollover, and Channel Resolutions (`11-bit` Temp / `12-bit` RH recommended). Capacity, max duration, and estimated end date update live.
-- **Stop**: Stops the active mission and **automatically halts the RTC clock** to preserve battery life while the sensor is idle.
-- **Clock Safety**:
-  - Starting any mission **always synchronizes and wakes the DS1923 RTC** to Mac time automatically.
-  - **Sync Clock** and **Halt** are automatically disabled while a mission is active because DS1923 register pages are hardware write-protected during logging (datasheet p. 28).
-- **Export & Humidity Calibration**:
-  - All 4 DS1923 humidity calibrations (*Factory Page 18*, *%RH Temperature Compensation*, *Saturation Drift Compensation*, *Limit 0–100%*) are enabled by default.
-  - Readings `< 0 %RH` are exported as blank cells with `QC_Flag = INVALID_BELOW_0` rather than clamped to `0`.
-  - See [docs/HUMIDITY_CALIBRATION_GUIDE.md](docs/HUMIDITY_CALIBRATION_GUIDE.md) for downstream analysis notes and legacy Windows CSV differences.
+> [!TIP]
+> Starting any mission automatically wakes and synchronizes the DS1923 RTC to Mac time (with `CENT = 0` for 2000–2099). **Sync Clock** and **Halt** are locked during an active mission because DS1923 register pages are hardware write-protected while logging (datasheet p. 28).
 
----
+See [docs/HUMIDITY_CALIBRATION_GUIDE.md](docs/HUMIDITY_CALIBRATION_GUIDE.md) for downstream data-analysis guidance and legacy Windows CSV differences.
 
-## Connection & Troubleshooting Notes
+## Architecture & Development
 
-- **Single-process USB lock:** Only one app or terminal process can claim the **DS9490R#** USB interface at a time. Make sure no other instance is running in the background.
-- **USB power:** If the adapter is not detected through an unpowered USB hub, connect it directly to the Mac or through a powered hub.
-- **Gatekeeper warning:** If macOS says the app cannot be opened or is damaged, run `xattr -cr "/Applications/FAME Hygrochron.app"` (or `FAME Hygrochron Classic.app`).
+```text
+Sources/
+  CLibUSB/           # libusb-1.0 C module map
+  OneWireCore/       # DS2490 USB transport, 1-Wire CRC/search, DS1923 driver, calibration & CSV exporter
+  OneWireProbe/      # Read-only hardware diagnostic CLI
+  OneWireViewerApp/  # SwiftUI macOS app, ViewModel, Charts & GitHub Releases update checker
+Tests/
+  OneWireCoreTests/  # Protocol, calibration, analytics, driver & CSV export tests (SimulatedDS1923Transport)
+scripts/
+  bundle_app.sh      # Release build, dylib relinking, Info.plist, icon & ad-hoc codesign
+```
+
+Run the test suite locally (uses `SimulatedDS1923Transport` — safe with live hardware plugged in):
+
+```bash
+swift test
+```
+
+## Troubleshooting
+
+- **Adapter not detected:** Connect the DS9490R# directly to the Mac (not an unpowered hub) and ensure no other process (`FAME Hygrochron`, `FAME Hygrochron Classic`, or `OneWireProbe`) is claiming the USB interface.
+- **Gatekeeper blocks launch:** Run `xattr -cr "/Applications/FAME Hygrochron.app"` (or `FAME Hygrochron Classic.app`).
