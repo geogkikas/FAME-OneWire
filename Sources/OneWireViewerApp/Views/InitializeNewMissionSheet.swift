@@ -22,6 +22,36 @@ struct InitializeNewMissionSheet: View {
         ("30m", 1800)
     ]
 
+    private var selectedPreset: DS1923StudyPreset? {
+        guard let id = selectedPresetID else { return nil }
+        return presets.first { $0.id == id }
+    }
+
+    private var isPresetModified: Bool {
+        guard let preset = selectedPreset else { return false }
+        return preset.config != config
+    }
+
+    private var validationErrors: [String] {
+        var errors: [String] = []
+        if !config.enableTemperature && !config.enableHumidity {
+            errors.append("Enable at least one channel (Temperature or Humidity).")
+        }
+        if !config.useOneSecondTest && config.sampleRateSeconds < 1 {
+            errors.append("Sampling rate must be at least 1 second.")
+        }
+        if config.startDelayMinutes < 0 {
+            errors.append("Start delay cannot be negative.")
+        }
+        if config.enableTemperature && config.enableTempAlarms && config.tempLowAlarmC >= config.tempHighAlarmC {
+            errors.append("Temperature Low alarm must be less than High alarm.")
+        }
+        if config.enableHumidity && config.enableHumidityAlarms && config.humidityLowAlarmRH >= config.humidityHighAlarmRH {
+            errors.append("Humidity Low alarm must be less than High alarm.")
+        }
+        return errors
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             // Header + Presets
@@ -37,6 +67,15 @@ struct InitializeNewMissionSheet: View {
                 Spacer()
 
                 HStack(spacing: 6) {
+                    if isPresetModified {
+                        Text("Modified")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+
                     Picker("Preset", selection: $selectedPresetID) {
                         Text("Custom").tag(UUID?.none)
                         ForEach(presets) { preset in
@@ -44,14 +83,14 @@ struct InitializeNewMissionSheet: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 220)
+                    .frame(width: 210)
                     .onChange(of: selectedPresetID) { _, newID in
                         if let id = newID, let preset = presets.first(where: { $0.id == id }) {
                             config = preset.config
                         }
                     }
 
-                    Button("Save…") {
+                    Button(isPresetModified ? "Save New…" : "Save…") {
                         newPresetName = ""
                         showSavePresetPrompt = true
                     }
@@ -69,33 +108,44 @@ struct InitializeNewMissionSheet: View {
                 }
             }
 
-            // Hero Capacity & Duration Card
-            HStack(spacing: 0) {
-                capacityStat(
-                    icon: "internaldrive",
-                    title: "Max Capacity",
-                    value: "\(config.maxSamples) readings"
+            // Hero Capacity & Duration Card + Rollover Safety Hint
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 0) {
+                    capacityStat(
+                        icon: "internaldrive",
+                        title: "Max Capacity",
+                        value: "\(config.maxSamples) readings"
+                    )
+                    Divider().frame(height: 30)
+                    capacityStat(
+                        icon: "clock",
+                        title: "Max Duration",
+                        value: config.formattedMaxDuration
+                    )
+                    Divider().frame(height: 30)
+                    capacityStat(
+                        icon: "calendar",
+                        title: "Estimated End Date",
+                        value: config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened)
+                    )
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(.separator.opacity(0.45), lineWidth: 0.5)
                 )
-                Divider().frame(height: 30)
-                capacityStat(
-                    icon: "clock",
-                    title: "Max Duration",
-                    value: config.formattedMaxDuration
+
+                Label(
+                    config.enableRollover
+                        ? "Memory will overwrite oldest readings after \(config.formattedMaxDuration)."
+                        : "Logging will stop automatically when memory fills after \(config.formattedMaxDuration).",
+                    systemImage: config.enableRollover ? "arrow.triangle.2.circlepath" : "lock.shield"
                 )
-                Divider().frame(height: 30)
-                capacityStat(
-                    icon: "calendar",
-                    title: "Estimated End Date",
-                    value: config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened)
-                )
+                .font(.caption2)
+                .foregroundStyle(config.enableRollover ? .orange : .secondary)
             }
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(.separator.opacity(0.45), lineWidth: 0.5)
-            )
 
             // General Settings Card
             sectionCard(icon: "gearshape", title: "General", tint: .secondary) {
@@ -253,8 +303,8 @@ struct InitializeNewMissionSheet: View {
 
             // Footer
             HStack {
-                if !config.enableTemperature && !config.enableHumidity {
-                    Label("Enable at least one channel", systemImage: "exclamationmark.triangle.fill")
+                if let firstError = validationErrors.first {
+                    Label(firstError, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -267,11 +317,11 @@ struct InitializeNewMissionSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(!config.enableTemperature && !config.enableHumidity)
+                .disabled(!validationErrors.isEmpty)
             }
         }
         .padding(20)
-        .frame(width: 640)
+        .frame(width: 650)
         .alert("Save Study Preset", isPresented: $showSavePresetPrompt) {
             TextField("Preset Name", text: $newPresetName)
             Button("Cancel", role: .cancel) {}

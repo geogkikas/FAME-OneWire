@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MemoryTabView: View {
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
 
     @State private var editPageNumber: Int = 0
     @State private var editHexString: String = ""

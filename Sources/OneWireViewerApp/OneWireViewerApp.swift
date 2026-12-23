@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct OneWireViewerApp: App {
-    @StateObject private var vm = OneWireViewModel()
+    @State private var vm = OneWireViewModel()
 
     var body: some Scene {
         WindowGroup("FAME Hygrochron") {
@@ -31,6 +31,13 @@ struct OneWireViewerApp: App {
                     vm.exportCSV(.combined)
                 }
                 .disabled(vm.missionData == nil)
+
+                Divider()
+
+                Button("Export Template Workbook (.xlsx)...") {
+                    vm.exportCSV(.templateXLSX)
+                }
+                .disabled(vm.missionData == nil)
             }
 
             CommandMenu("View") {
@@ -46,7 +53,7 @@ struct OneWireViewerApp: App {
 
                 Divider()
 
-                Picker("Temperature Unit", selection: $vm.temperatureUnit) {
+                Picker("Temperature Unit", selection: Binding(get: { vm.temperatureUnit }, set: { vm.temperatureUnit = $0 })) {
                     ForEach(TemperatureUnit.allCases, id: \.self) { unit in
                         Text(unit.label).tag(unit)
                     }
@@ -54,12 +61,20 @@ struct OneWireViewerApp: App {
             }
 
             CommandMenu("Tools") {
-                Toggle("Simulator Mode (No Hardware Needed)", isOn: $vm.isSimulatorMode)
+                #if DEBUG
+                Toggle("Simulator Mode (No Hardware Needed)", isOn: Binding(get: { vm.isSimulatorMode }, set: { vm.isSimulatorMode = $0 }))
+                #endif
 
-                Picker("Device Polling Rate", selection: $vm.pollingIntervalSeconds) {
+                Picker("Bus Search Mode", selection: Binding(get: { vm.searchMode }, set: { vm.searchMode = $0 })) {
+                    ForEach(SearchMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+
+                Picker("Device Polling Rate", selection: Binding(get: { vm.pollingIntervalSeconds }, set: { vm.pollingIntervalSeconds = $0 })) {
                     Text("2 seconds").tag(2.0)
-                    Text("5 seconds").tag(5.0)
-                    Text("10 seconds (Default)").tag(10.0)
+                    Text("5 seconds (Default)").tag(5.0)
+                    Text("10 seconds").tag(10.0)
                     Text("30 seconds").tag(30.0)
                 }
             }

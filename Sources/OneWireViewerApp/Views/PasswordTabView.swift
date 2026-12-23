@@ -2,7 +2,7 @@ import OneWireCore
 import SwiftUI
 
 struct PasswordTabView: View {
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
 
     @State private var showSetSoftwareSheet = false
     @State private var showSetDeviceSheet = false

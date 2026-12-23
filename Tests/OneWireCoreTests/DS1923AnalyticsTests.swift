@@ -117,4 +117,78 @@ final class DS1923AnalyticsTests: XCTestCase {
         let fallbackName = CSVExporter.suggestedStudyFilename(participantID: "  ", partNumber: nil, suffix: "TEMP", data: data)
         XCTAssertEqual(fallbackName, "DS1923_\(rom.hexString)_temp.csv")
     }
+
+    func testDewPointCalculationAndInvalidGuards() {
+        let dp = DS1923DewPoint.celsius(tempC: 25.0, rhPercent: 50.0)
+        XCTAssertNotNil(dp)
+        XCTAssertEqual(dp ?? 0, 13.84, accuracy: 0.15)
+
+        XCTAssertNil(DS1923DewPoint.celsius(tempC: 25.0, rhPercent: 0.0))
+        XCTAssertNil(DS1923DewPoint.celsius(tempC: 25.0, rhPercent: -5.0))
+        XCTAssertNil(DS1923DewPoint.celsius(tempC: .nan, rhPercent: 50.0))
+        XCTAssertNil(DS1923DewPoint.celsius(tempC: 25.0, rhPercent: .infinity))
+    }
+
+    func testAliasSanitizer() {
+        XCTAssertEqual(DS1923AliasSanitizer.sanitizeForFilename("Lab / Fridge: #1"), "Lab_Fridge_1")
+        XCTAssertEqual(DS1923AliasSanitizer.sanitizeForFilename("   "), "")
+        XCTAssertEqual(DS1923AliasSanitizer.sanitizeForFilename("HA-07_North"), "HA-07_North")
+    }
+
+    func testMissionSummarySDDewPointAndAlarmBreaches() throws {
+        var raw: [UInt8] = [0x41, 0xA2, 0x5B, 0x19, 0x00, 0x00, 0x00]
+        raw.append(OneWireCRC.crc8(raw))
+        let rom = try ROMAddress(wireBytes: raw)
+        let status = DS1923Status(
+            isMissionActive: true,
+            isWaitingForTemperatureAlarm: false,
+            isOscillatorEnabled: true,
+            isMemoryCleared: false,
+            rolloverEnabled: false,
+            sutaEnabled: false,
+            tempLoggingEnabled: true,
+            humidityLoggingEnabled: true,
+            tempHighResolution: true,
+            humidityHighResolution: true,
+            sampleRateSeconds: 600,
+            startDelayMinutes: 0,
+            missionStartDate: Date(timeIntervalSince1970: 1_750_000_000),
+            sampleCount: 3,
+            totalDeviceSamples: 100,
+            rolloverOccurred: false,
+            tempAlarmLow: 18.0,
+            tempAlarmHigh: 26.0,
+            humidityAlarmLow: 30.0,
+            humidityAlarmHigh: 70.0
+        )
+
+        let d0 = Date(timeIntervalSince1970: 1_750_000_000)
+        let d1 = Date(timeIntervalSince1970: 1_750_000_600)
+        let d2 = Date(timeIntervalSince1970: 1_750_001_200)
+        let samples = [
+            DS1923Sample(index: 0, timestamp: d0, rawTemperatureC: 20.0, calibratedTemperatureC: 20.0, rawHumidityPercent: 50.0),
+            DS1923Sample(index: 1, timestamp: d1, rawTemperatureC: 28.0, calibratedTemperatureC: 28.0, rawHumidityPercent: 80.0),
+            DS1923Sample(index: 2, timestamp: d2, rawTemperatureC: 22.0, calibratedTemperatureC: 22.0, rawHumidityPercent: -5.0)
+        ]
+        let data = DS1923MissionData(rom: rom, status: status, calibration: .identity, samples: samples)
+        let summary = DS1923MissionSummary(
+            data: data,
+            unit: .celsius,
+            factoryCalibrated: false,
+            tempCompensated: false,
+            saturationDriftCompensated: false,
+            limitSaturationDrift: false
+        )
+
+        // temps = [20, 28, 22] -> mean = 23.333..., sample SD = sqrt((( -3.333)^2 + (4.667)^2 + (-1.333)^2)/2) = 4.1633
+        XCTAssertEqual(summary.tempSD ?? -1, 4.1633, accuracy: 0.01)
+        // validRH = [50, 80] -> mean = 65, sample SD = sqrt((15^2 + 15^2)/1) = 21.2132
+        XCTAssertEqual(summary.rhSD ?? -1, 21.2132, accuracy: 0.01)
+        XCTAssertNotNil(summary.dewPointMeanC)
+        XCTAssertNotNil(summary.dewPointMaxC)
+        XCTAssertFalse(summary.dewPointMeanC?.isNaN ?? true)
+        XCTAssertEqual(summary.tempAlarmBreachCount, 1)
+        XCTAssertEqual(summary.rhAlarmBreachCount, 1)
+        XCTAssertEqual(summary.alarmBreachDurationSeconds, 600, accuracy: 0.1)
+    }
 }

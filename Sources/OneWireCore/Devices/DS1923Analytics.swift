@@ -48,14 +48,60 @@ public struct DS1923BatteryEstimate: Sendable, Equatable {
     }
 }
 
+/// Dew point calculation using the Magnus formula.
+public enum DS1923DewPoint {
+    /// Returns dew point in °C, or `nil` if inputs are non-finite or `rhPercent <= 0`.
+    public static func celsius(tempC: Double, rhPercent: Double) -> Double? {
+        guard tempC.isFinite, rhPercent.isFinite, rhPercent > 0.0 else { return nil }
+        let a = 17.625
+        let b = 243.04
+        let gamma = log(rhPercent / 100.0) + (a * tempC) / (b + tempC)
+        let denom = a - gamma
+        guard denom != 0 else { return nil }
+        let dp = (b * gamma) / denom
+        return dp.isFinite ? dp : nil
+    }
+}
+
+/// Sanitizes custom sensor aliases before embedding them in exported filenames.
+public enum DS1923AliasSanitizer {
+    public static func sanitizeForFilename(_ alias: String) -> String {
+        let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        var result = ""
+        var prevUnderscore = false
+        for scalar in trimmed.unicodeScalars {
+            let isAllowed = (scalar.value >= 48 && scalar.value <= 57) // 0-9
+                || (scalar.value >= 65 && scalar.value <= 90) // A-Z
+                || (scalar.value >= 97 && scalar.value <= 122) // a-z
+                || scalar == "_" || scalar == "-"
+            if isAllowed {
+                result.unicodeScalars.append(scalar)
+                prevUnderscore = false
+            } else if !prevUnderscore {
+                result.append("_")
+                prevUnderscore = true
+            }
+        }
+        return result.trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+    }
+}
+
 /// Summary statistics and quality-control counts for a downloaded DS1923 mission.
 public struct DS1923MissionSummary: Sendable, Equatable {
     public let tempMin: Double?
     public let tempMean: Double?
     public let tempMax: Double?
+    public let tempSD: Double?
     public let rhMin: Double?
     public let rhMean: Double?
     public let rhMax: Double?
+    public let rhSD: Double?
+    public let dewPointMeanC: Double?
+    public let dewPointMaxC: Double?
+    public let tempAlarmBreachCount: Int
+    public let rhAlarmBreachCount: Int
+    public let alarmBreachDurationSeconds: TimeInterval
     public let negativeRHCount: Int
     public let over100RHCount: Int
     public let durationSeconds: TimeInterval
@@ -71,13 +117,16 @@ public struct DS1923MissionSummary: Sendable, Equatable {
     ) {
         let temps = data.samples.compactMap(\.calibratedTemperatureC).map { unit.convert(fromCelsius: $0) }
         if let tMin = temps.min(), let tMax = temps.max(), !temps.isEmpty {
+            let mean = temps.reduce(0.0, +) / Double(temps.count)
             self.tempMin = tMin
             self.tempMax = tMax
-            self.tempMean = temps.reduce(0.0, +) / Double(temps.count)
+            self.tempMean = mean
+            self.tempSD = Self.sampleSD(values: temps, mean: mean)
         } else {
             self.tempMin = nil
             self.tempMean = nil
             self.tempMax = nil
+            self.tempSD = nil
         }
 
         let unclampedRH = data.humidityValues(
@@ -89,25 +138,74 @@ public struct DS1923MissionSummary: Sendable, Equatable {
 
         self.over100RHCount = unclampedRH.filter { $0 > 100.0 }.count
 
-        let evaluations = data.evaluatedHumidityValues(
+        let evalsByIndex = data.evaluatedHumidityValues(
             factoryCalibrated: factoryCalibrated,
             tempCompensated: tempCompensated,
             saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
-        ).compactMap { $0 }
+        )
+        let evaluations = evalsByIndex.compactMap { $0 }
 
         self.negativeRHCount = evaluations.filter { $0.qcFlag == .invalidBelow0 }.count
 
         let validRH = evaluations.compactMap(\.value)
         if let hMin = validRH.min(), let hMax = validRH.max(), !validRH.isEmpty {
+            let mean = validRH.reduce(0.0, +) / Double(validRH.count)
             self.rhMin = hMin
             self.rhMax = hMax
-            self.rhMean = validRH.reduce(0.0, +) / Double(validRH.count)
+            self.rhMean = mean
+            self.rhSD = Self.sampleSD(values: validRH, mean: mean)
         } else {
             self.rhMin = nil
             self.rhMean = nil
             self.rhMax = nil
+            self.rhSD = nil
         }
+
+        var dewPoints: [Double] = []
+        var tBreaches = 0
+        var hBreaches = 0
+        var anyBreachSamples = 0
+        let status = data.status
+
+        for (idx, sample) in data.samples.enumerated() {
+            let tempC = sample.calibratedTemperatureC
+            let rhVal = evalsByIndex[idx]?.value
+
+            if let tC = tempC, let rh = rhVal, let dp = DS1923DewPoint.celsius(tempC: tC, rhPercent: rh) {
+                dewPoints.append(dp)
+            }
+
+            var tBreached = false
+            if let tC = tempC {
+                if let low = status.tempAlarmLow, tC < low { tBreached = true }
+                if let high = status.tempAlarmHigh, tC > high { tBreached = true }
+            }
+            if tBreached { tBreaches += 1 }
+
+            var hBreached = false
+            if let rh = rhVal {
+                if let low = status.humidityAlarmLow, rh < low { hBreached = true }
+                if let high = status.humidityAlarmHigh, rh > high { hBreached = true }
+            }
+            if hBreached { hBreaches += 1 }
+
+            if tBreached || hBreached {
+                anyBreachSamples += 1
+            }
+        }
+
+        if !dewPoints.isEmpty {
+            self.dewPointMeanC = dewPoints.reduce(0.0, +) / Double(dewPoints.count)
+            self.dewPointMaxC = dewPoints.max()
+        } else {
+            self.dewPointMeanC = nil
+            self.dewPointMaxC = nil
+        }
+
+        self.tempAlarmBreachCount = tBreaches
+        self.rhAlarmBreachCount = hBreaches
+        self.alarmBreachDurationSeconds = TimeInterval(anyBreachSamples * max(1, status.sampleRateSeconds))
 
         self.sampleCount = data.samples.count
         if let first = data.samples.first?.timestamp, let last = data.samples.last?.timestamp, data.samples.count > 1 {
@@ -115,6 +213,15 @@ public struct DS1923MissionSummary: Sendable, Equatable {
         } else {
             self.durationSeconds = 0
         }
+    }
+
+    private static func sampleSD(values: [Double], mean: Double) -> Double? {
+        guard values.count >= 2 else { return nil }
+        let sumSq = values.reduce(0.0) { acc, v in
+            let diff = v - mean
+            return acc + diff * diff
+        }
+        return sqrt(sumSq / Double(values.count - 1))
     }
 }
 

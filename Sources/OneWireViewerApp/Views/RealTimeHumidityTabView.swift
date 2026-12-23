@@ -3,7 +3,7 @@ import OneWireCore
 import SwiftUI
 
 struct RealTimeHumidityTabView: View {
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
     @State private var autoScale = false
 
     private var latestRH: Double? {

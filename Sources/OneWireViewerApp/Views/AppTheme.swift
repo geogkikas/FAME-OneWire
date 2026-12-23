@@ -4,7 +4,7 @@ import SwiftUI
 enum AppTheme {
     static func canvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 40.0 / 255.0, green: 40.0 / 255.0, blue: 42.0 / 255.0) // #28282A
+            ? Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 31.0 / 255.0) // #1C1C1F
             : Color(nsColor: .windowBackgroundColor)
     }
 
@@ -16,17 +16,21 @@ enum AppTheme {
 
     static func card(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 48.0 / 255.0, green: 48.0 / 255.0, blue: 51.0 / 255.0) // #303033
+            ? Color(red: 40.0 / 255.0, green: 40.0 / 255.0, blue: 44.0 / 255.0) // #28282C
             : Color(nsColor: .controlBackgroundColor)
     }
 
     static func elevated(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 56.0 / 255.0, green: 56.0 / 255.0, blue: 60.0 / 255.0) // #38383C
+            ? Color(red: 50.0 / 255.0, green: 50.0 / 255.0, blue: 55.0 / 255.0) // #323237
             : Color.secondary.opacity(0.08)
     }
 
     static func border(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.10)
+        scheme == .dark ? Color.white.opacity(0.10) : Color.primary.opacity(0.11)
+    }
+
+    static func cardShadow(_ scheme: ColorScheme) -> Color {
+        Color.black.opacity(scheme == .dark ? 0.28 : 0.06)
     }
 }

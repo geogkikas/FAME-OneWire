@@ -2,7 +2,7 @@ import OneWireCore
 import SwiftUI
 
 struct FileTabView: View {
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
 
     @State private var entries: [OneWireFileEntry] = []
     @State private var selectedEntryName: String?

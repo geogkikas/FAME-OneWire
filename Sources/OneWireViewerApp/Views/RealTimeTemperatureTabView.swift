@@ -3,7 +3,7 @@ import OneWireCore
 import SwiftUI
 
 struct RealTimeTemperatureTabView: View {
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
     @State private var autoScale = false
 
     private var latestDisplayValue: Double? {

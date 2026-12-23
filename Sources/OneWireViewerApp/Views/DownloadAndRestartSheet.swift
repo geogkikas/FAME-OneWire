@@ -4,7 +4,7 @@ import SwiftUI
 
 struct DownloadAndRestartSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var vm: OneWireViewModel
+    @Bindable var vm: OneWireViewModel
 
     @State private var folderPath: String = ""
     @State private var participantID: String = ""
@@ -13,12 +13,14 @@ struct DownloadAndRestartSheet: View {
     @State private var includeTemp: Bool = true
     @State private var includeHum: Bool = true
     @State private var includeCombined: Bool = true
+    @State private var includeTemplateXLSX: Bool = false
 
     @State private var selectedPresetID: UUID?
     @State private var newConfig: DS1923MissionConfig = DS1923MissionConfig()
 
     @State private var isRunning: Bool = false
-    @State private var stageText: String = ""
+    @State private var currentStep: Int = 0
+    @State private var readyForNextPrompt: Bool = false
     @State private var errorText: String?
     @State private var completedFiles: [URL] = []
 
@@ -38,12 +40,26 @@ struct DownloadAndRestartSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Download & Restart Mission", systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                    .font(.title2.weight(.semibold))
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Download & Restart Mission", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                        .font(.title2.weight(.semibold))
+                    Text("Save verified CSVs before clearing memory and starting the next run")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
             }
 
-            GroupBox("1. Export Destination & Filename") {
+            if readyForNextPrompt {
+                Label("Ready for next iButton — seat the next sensor on the probe and click Download, Save & Restart.", systemImage: "sensor.tag.radiowaves.forward")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.blue)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
+
+            sectionCard(icon: "folder", title: "1. Export Destination & Filename", tint: .blue) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(folderPath.isEmpty ? "No folder selected" : folderPath)
@@ -60,9 +76,10 @@ struct DownloadAndRestartSheet: View {
                     HStack(spacing: 12) {
                         HStack {
                             Text("Participant ID:")
+                                .font(.subheadline)
                             TextField("e.g. HA07", text: $participantID)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 110)
+                                .frame(width: 120)
                         }
                         Toggle("Part #", isOn: $usePartNumber)
                         Stepper("\(partNumber)", value: $partNumber, in: 1...99)
@@ -70,23 +87,27 @@ struct DownloadAndRestartSheet: View {
                             .frame(width: 110)
                     }
 
-                    HStack(spacing: 16) {
+                    HStack(spacing: 14) {
                         Toggle("Temperature CSV", isOn: $includeTemp)
                         Toggle("Humidity CSV", isOn: $includeHum)
                         Toggle("Combined CSV", isOn: $includeCombined)
+                        Toggle("Template (.xlsx)", isOn: $includeTemplateXLSX)
                     }
+                    .toggleStyle(.checkbox)
 
                     Text("Preview: \(previewFilename)")
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
-                .padding(8)
             }
 
-            GroupBox("2. Next Mission Settings") {
-                VStack(alignment: .leading, spacing: 8) {
+            sectionCard(icon: "gearshape", title: "2. Next Mission Settings", tint: .secondary) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Study Preset:")
+                            .font(.subheadline)
                         Picker("Preset", selection: $selectedPresetID) {
                             Text("Custom / Current").tag(UUID?.none)
                             ForEach(vm.studyPresets) { preset in
@@ -95,6 +116,7 @@ struct DownloadAndRestartSheet: View {
                         }
                         .labelsHidden()
                         .onChange(of: selectedPresetID) { _, newID in
+                            vm.lastTurnaroundPresetID = newID
                             if let id = newID, let preset = vm.studyPresets.first(where: { $0.id == id }) {
                                 newConfig = preset.config
                             }
@@ -116,16 +138,21 @@ struct DownloadAndRestartSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                .padding(8)
             }
 
-            if isRunning {
-                VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: vm.downloadProgress) {
-                        Text(stageText)
-                            .font(.caption.weight(.medium))
+            if isRunning || currentStep > 0 {
+                VStack(alignment: .leading, spacing: 8) {
+                    stepRow(step: 1, title: "Download readings from DS1923")
+                    if currentStep == 1 {
+                        ProgressView(value: vm.downloadProgress)
+                            .progressViewStyle(.linear)
                     }
+                    stepRow(step: 2, title: "Write & verify CSV files on disk")
+                    stepRow(step: 3, title: "Sync clock & start new mission")
                 }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 10))
             }
 
             if let errorText {
@@ -135,9 +162,20 @@ struct DownloadAndRestartSheet: View {
             }
 
             if !completedFiles.isEmpty {
-                Label("Saved & verified \(completedFiles.count) file(s), clock synced, and new mission started.", systemImage: "checkmark.circle.fill")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.green)
+                HStack(spacing: 10) {
+                    Label("Saved & verified \(completedFiles.count) file(s), clock synced, and new mission started.", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.green)
+                    Spacer()
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting(completedFiles)
+                    } label: {
+                        Label("Reveal in Finder", systemImage: "folder")
+                    }
+                    .controlSize(.small)
+                }
+                .padding(10)
+                .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
             }
 
             HStack {
@@ -153,21 +191,75 @@ struct DownloadAndRestartSheet: View {
                         runTurnaround()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isRunning || folderPath.isEmpty || (!includeTemp && !includeHum && !includeCombined))
+                    .disabled(isRunning || folderPath.isEmpty || (!includeTemp && !includeHum && !includeCombined && !includeTemplateXLSX))
+                } else {
+                    Button("Prepare Next Sensor") {
+                        prepareNextSensor()
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
             }
         }
         .padding(20)
-        .frame(width: 600)
+        .frame(width: 630)
         .onAppear {
             folderPath = vm.lastExportFolderPath
-            participantID = vm.lastParticipantID
+            if !vm.lastParticipantID.isEmpty {
+                participantID = vm.lastParticipantID
+            } else if let rom = vm.selectedROM, let alias = vm.alias(for: rom) {
+                participantID = DS1923AliasSanitizer.sanitizeForFilename(alias)
+            }
             partNumber = max(1, vm.lastPartNumber)
-            if let firstPreset = vm.studyPresets.first {
+
+            if let savedID = vm.lastTurnaroundPresetID,
+               let preset = vm.studyPresets.first(where: { $0.id == savedID }) {
+                selectedPresetID = preset.id
+                newConfig = preset.config
+            } else if let firstPreset = vm.studyPresets.first {
                 selectedPresetID = firstPreset.id
                 newConfig = firstPreset.config
             }
         }
+    }
+
+    private func stepRow(step: Int, title: String) -> some View {
+        HStack(spacing: 8) {
+            if currentStep > step {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else if currentStep == step {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 14, height: 14)
+            } else {
+                Image(systemName: "circle")
+                    .foregroundStyle(.tertiary)
+            }
+            Text(title)
+                .font(.caption.weight(currentStep == step ? .semibold : .regular))
+                .foregroundStyle(currentStep >= step ? .primary : .secondary)
+        }
+    }
+
+    private func sectionCard<Content: View>(
+        icon: String,
+        title: String,
+        tint: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+            content()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(.separator.opacity(0.45), lineWidth: 0.5)
+        )
     }
 
     private func chooseFolder() {
@@ -181,10 +273,22 @@ struct DownloadAndRestartSheet: View {
         }
     }
 
+    private func prepareNextSensor() {
+        if usePartNumber {
+            partNumber = min(99, partNumber + 1)
+        }
+        completedFiles = []
+        currentStep = 0
+        errorText = nil
+        readyForNextPrompt = true
+    }
+
     private func runTurnaround() {
         guard !folderPath.isEmpty else { return }
         let folderURL = URL(fileURLWithPath: folderPath, isDirectory: true)
         isRunning = true
+        readyForNextPrompt = false
+        currentStep = 1
         errorText = nil
         completedFiles = []
 
@@ -197,10 +301,19 @@ struct DownloadAndRestartSheet: View {
                     includeTemp: includeTemp,
                     includeHum: includeHum,
                     includeCombined: includeCombined,
+                    includeTemplateXLSX: includeTemplateXLSX,
                     newConfig: newConfig
                 ) { stage in
-                    stageText = stage
+                    if stage.hasPrefix("1/3") {
+                        currentStep = 1
+                    } else if stage.hasPrefix("2/3") {
+                        currentStep = 2
+                    } else if stage.hasPrefix("3/3") {
+                        currentStep = 3
+                    }
                 }
+                vm.lastTurnaroundPresetID = selectedPresetID
+                currentStep = 4
                 completedFiles = urls
             } catch {
                 errorText = error.localizedDescription

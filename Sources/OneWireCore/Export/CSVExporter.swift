@@ -30,7 +30,7 @@ public enum CSVExporter {
     }
 
     /// Exact 18-line Windows OneWireViewer Mission Status header block.
-    private static func windowsStatusHeaderLines(data: DS1923MissionData, unit: TemperatureUnit) -> [String] {
+    static func windowsStatusHeaderLines(data: DS1923MissionData, unit: TemperatureUnit) -> [String] {
         let s = data.status
         let statusDF = windowsStatusDateFormatter()
         let numFmt = windowsNumberFormatter()

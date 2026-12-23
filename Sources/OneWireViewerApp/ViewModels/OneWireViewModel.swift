@@ -1,11 +1,13 @@
 import AppKit
 import Foundation
+import Observation
 import OneWireCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+@Observable
 @MainActor
-final class OneWireViewModel: ObservableObject {
+final class OneWireViewModel {
     enum MainTab: String, CaseIterable, Identifiable {
         case description = "Description"
         case realTimeTemperature = "Real-Time Temperature"
@@ -64,20 +66,27 @@ final class OneWireViewModel: ObservableObject {
     private static let exportFolderKey = "OneWireViewer.lastExportFolderPath"
     private static let participantIDKey = "OneWireViewer.lastParticipantID"
     private static let partNumberKey = "OneWireViewer.lastPartNumber"
+    private static let lastTurnaroundPresetKey = "OneWireViewer.lastTurnaroundPresetID"
 
-    @Published var isSimulatorMode: Bool = false {
+    let sensorAliases = SensorAliasStore()
+
+    #if DEBUG
+    var isSimulatorMode: Bool = false {
         didSet { Task { await reconnectTransport() } }
     }
+    #else
+    let isSimulatorMode: Bool = false
+    #endif
     let isMinimalMode: Bool = true
-    @Published var searchMode: SearchMode = .normal {
+    var searchMode: SearchMode = .normal {
         didSet { Task { await pollDevices() } }
     }
-    @Published var pollingIntervalSeconds: Double = 10.0 {
+    var pollingIntervalSeconds: Double = 5.0 {
         didSet { restartPollingTimer() }
     }
 
-    @Published var devices: [ROMAddress] = []
-    @Published var selectedROM: ROMAddress? {
+    var devices: [ROMAddress] = []
+    var selectedROM: ROMAddress? {
         didSet {
             if selectedROM != oldValue {
                 ensureValidSelectedTab()
@@ -85,53 +94,65 @@ final class OneWireViewModel: ObservableObject {
             }
         }
     }
-    @Published var adapterStatusText: String = "DS9490 USB1 (Disconnected)"
-    @Published var selectedMainTab: MainTab = .description
+    var adapterStatusText: String = "DS9490 USB1 (Disconnected)"
+    var selectedMainTab: MainTab = .description
 
-    @Published var studyPresets: [DS1923StudyPreset] = OneWireViewModel.loadPresets() {
+    var studyPresets: [DS1923StudyPreset] = OneWireViewModel.loadPresets() {
         didSet { savePresets() }
     }
-    @Published var lastExportFolderPath: String = UserDefaults.standard.string(forKey: OneWireViewModel.exportFolderKey) ?? "" {
+    var lastTurnaroundPresetID: UUID? = {
+        guard let raw = UserDefaults.standard.string(forKey: OneWireViewModel.lastTurnaroundPresetKey) else { return nil }
+        return UUID(uuidString: raw)
+    }() {
+        didSet {
+            UserDefaults.standard.set(lastTurnaroundPresetID?.uuidString, forKey: Self.lastTurnaroundPresetKey)
+        }
+    }
+    var lastExportFolderPath: String = UserDefaults.standard.string(forKey: OneWireViewModel.exportFolderKey) ?? "" {
         didSet { UserDefaults.standard.set(lastExportFolderPath, forKey: Self.exportFolderKey) }
     }
-    @Published var lastParticipantID: String = UserDefaults.standard.string(forKey: OneWireViewModel.participantIDKey) ?? "" {
+    var lastParticipantID: String = UserDefaults.standard.string(forKey: OneWireViewModel.participantIDKey) ?? "" {
         didSet { UserDefaults.standard.set(lastParticipantID, forKey: Self.participantIDKey) }
     }
-    @Published var lastPartNumber: Int = max(1, UserDefaults.standard.integer(forKey: OneWireViewModel.partNumberKey)) {
+    var lastPartNumber: Int = max(1, UserDefaults.standard.integer(forKey: OneWireViewModel.partNumberKey)) {
         didSet { UserDefaults.standard.set(lastPartNumber, forKey: Self.partNumberKey) }
     }
 
     // Device state
-    @Published var missionData: DS1923MissionData?
-    @Published var realTimeReading: DS1923RealTimeReading?
-    @Published var liveTempHistory: [MissionChartPoint] = []
-    @Published var liveHumidityHistory: [MissionChartPoint] = []
-    @Published var deviceClock: Date?
-    @Published var isClockRunning: Bool = true
-    @Published var passwordConfig: DS1923PasswordConfig = .default
-    @Published var passwordStatus: DS1923PasswordStatus?
-    @Published var memoryPages: [(page: Int, bytes: [UInt8])] = []
-    @Published var selectedMemoryBank: MemoryBank = .registerControl
+    var missionData: DS1923MissionData?
+    var realTimeReading: DS1923RealTimeReading?
+    var liveTempHistory: [MissionChartPoint] = []
+    var liveHumidityHistory: [MissionChartPoint] = []
+    var deviceClock: Date?
+    var isClockRunning: Bool = true
+    var passwordConfig: DS1923PasswordConfig = .default
+    var passwordStatus: DS1923PasswordStatus?
+    var memoryPages: [(page: Int, bytes: [UInt8])] = []
+    var selectedMemoryBank: MemoryBank = .registerControl
 
     // Mission view controls (matching Windows Section C + DS1923.pdf 3-stage calibration)
-    @Published var temperatureUnit: TemperatureUnit = .celsius
-    @Published var factoryHumidityCalibration: Bool = true
-    @Published var tempCompensatedHumidity: Bool = true
-    @Published var saturationDriftCompensated: Bool = true
-    @Published var limitSaturationDrift: Bool = true
+    var temperatureUnit: TemperatureUnit = .celsius
+    var factoryHumidityCalibration: Bool = true
+    var tempCompensatedHumidity: Bool = true
+    var saturationDriftCompensated: Bool = true
+    var limitSaturationDrift: Bool = true
 
     // UI state
-    @Published private(set) var isBusy: Bool = false
-    @Published private(set) var isDownloadingMission: Bool = false
-    @Published private(set) var deviceClockSyncedAt: Date?
-    private var busyDepth: Int = 0
-    private var isRefreshingClock: Bool = false
-    @Published var downloadProgress: Double = 0
-    @Published var errorMessage: String?
-    @Published var statusBanner: String?
-    @Published var showInitializeMissionSheet: Bool = false
-    @Published var showOverwriteMissionAlert: Bool = false
-    @Published var showTurnaroundSheet: Bool = false
+    private(set) var isBusy: Bool = false
+    private(set) var isDownloadingMission: Bool = false
+    private(set) var deviceClockSyncedAt: Date?
+    @ObservationIgnored private var busyDepth: Int = 0
+    @ObservationIgnored private var isRefreshingClock: Bool = false
+    @ObservationIgnored private var statusDismissTask: Task<Void, Never>?
+    var downloadProgress: Double = 0
+    var errorMessage: String?
+    var statusBanner: String?
+    var showInspector: Bool = true
+    var showLiveCheckPopover: Bool = false
+    var showCalibrationPopover: Bool = false
+    var showInitializeMissionSheet: Bool = false
+    var showOverwriteMissionAlert: Bool = false
+    var showTurnaroundSheet: Bool = false
 
     var missionSummary: DS1923MissionSummary? {
         guard let data = missionData else { return nil }
@@ -182,8 +203,30 @@ final class OneWireViewModel: ObservableObject {
         !isBusy && selectedDS1923Driver != nil && isClockRunning && !isMissionActive
     }
 
-    private var transport: OneWireTransport
-    private var pollingTask: Task<Void, Never>?
+    @ObservationIgnored private var transport: OneWireTransport
+    @ObservationIgnored private var pollingTask: Task<Void, Never>?
+
+    func displayName(for rom: ROMAddress) -> String {
+        sensorAliases.displayName(for: rom)
+    }
+
+    func alias(for rom: ROMAddress) -> String? {
+        sensorAliases.alias(for: rom.hexString)
+    }
+
+    func setAlias(_ alias: String?, for rom: ROMAddress) {
+        sensorAliases.setAlias(alias, for: rom.hexString)
+    }
+
+    func showStatus(_ message: String, autoDismissAfter seconds: Double = 3.5) {
+        statusDismissTask?.cancel()
+        statusBanner = message
+        statusDismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0.5, seconds) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.statusBanner = nil
+        }
+    }
 
     init() {
         self.transport = DS2490USBTransport()
@@ -224,7 +267,11 @@ final class OneWireViewModel: ObservableObject {
 
     func reconnectTransport() async {
         await transport.close()
+        #if DEBUG
         transport = isSimulatorMode ? SimulatedDS1923Transport() : DS2490USBTransport()
+        #else
+        transport = DS2490USBTransport()
+        #endif
         missionData = nil
         realTimeReading = nil
         deviceClock = nil
@@ -265,9 +312,30 @@ final class OneWireViewModel: ObservableObject {
                 selectedROM = found.first(where: { $0.familyCode == 0x41 }) ?? found.first
             } else if selectedROM == nil {
                 selectedROM = found.first(where: { $0.familyCode == 0x41 }) ?? found.first
+            } else if let driver = selectedDS1923Driver, missionData != nil {
+                await checkForNewMissionSamples(driver: driver)
             }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func checkForNewMissionSamples(driver: DS1923Driver) async {
+        guard !isBusy, !isRefreshingClock,
+              let currentStatus = missionData?.status,
+              currentStatus.isMissionActive else {
+            return
+        }
+        do {
+            let latest = try await driver.readStatus()
+            if latest.sampleCount != currentStatus.sampleCount
+                || latest.isMissionActive != currentStatus.isMissionActive
+                || latest.rolloverOccurred != currentStatus.rolloverOccurred {
+                await refreshMissionResults(driver: driver, silent: true)
+                showStatus("Updated: \(latest.sampleCount) samples logged")
+            }
+        } catch {
+            // Ignore transient background poll errors
         }
     }
 
@@ -304,21 +372,32 @@ final class OneWireViewModel: ObservableObject {
         }
     }
 
-    func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil) async {
+    func refreshMissionResults(driver explicitDriver: DS1923Driver? = nil, silent: Bool = false) async {
         guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
         await withBusy {
-            isDownloadingMission = true
-            defer { isDownloadingMission = false }
-            downloadProgress = 0
+            if !silent {
+                isDownloadingMission = true
+                downloadProgress = 0
+            }
+            defer {
+                if !silent {
+                    isDownloadingMission = false
+                }
+            }
             do {
                 let data = try await driver.readMissionData { [weak self] prog in
+                    guard !silent else { return }
                     Task { @MainActor in self?.downloadProgress = prog }
                 }
                 missionData = data
                 errorMessage = nil
-                statusBanner = "Loaded \(data.samples.count) samples from \(data.rom.hexString)"
+                if !silent {
+                    showStatus("Loaded \(data.samples.count) samples from \(data.rom.hexString)")
+                }
             } catch {
-                errorMessage = error.localizedDescription
+                if !silent {
+                    errorMessage = error.localizedDescription
+                }
             }
         }
     }
@@ -336,7 +415,7 @@ final class OneWireViewModel: ObservableObject {
         await withBusy {
             do {
                 try await driver.startMission(config: config)
-                statusBanner = "Mission started & clock synchronized."
+                showStatus("Mission started & clock synchronized.")
                 errorMessage = nil
                 await refreshMissionResults(driver: driver)
                 await refreshClock(driver: driver)
@@ -353,7 +432,7 @@ final class OneWireViewModel: ObservableObject {
                 try await driver.stopMission()
                 // Battery protection: an idle iButton should not keep its RTC oscillator running.
                 try await driver.haltClock()
-                statusBanner = "Mission stopped and clock halted to preserve battery."
+                showStatus("Mission stopped and clock halted to preserve battery.")
                 errorMessage = nil
                 await refreshMissionResults(driver: driver)
                 await refreshClock(driver: driver)
@@ -378,10 +457,9 @@ final class OneWireViewModel: ObservableObject {
                 if liveHumidityHistory.count > 500 {
                     liveHumidityHistory.removeFirst(liveHumidityHistory.count - 500)
                 }
-                statusBanner = "Done polling."
+                showStatus("Live reading updated.")
                 errorMessage = nil
             } catch {
-                statusBanner = "Error reading device: \(error.localizedDescription)"
                 errorMessage = error.localizedDescription
             }
         }
@@ -440,7 +518,7 @@ final class OneWireViewModel: ObservableObject {
                 deviceClock = state.date
                 deviceClockSyncedAt = Date()
                 isClockRunning = state.isRunning
-                statusBanner = "Real-Time Clock synchronized with Mac system time."
+                showStatus("Real-Time Clock synchronized with Mac system time.")
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
@@ -455,7 +533,7 @@ final class OneWireViewModel: ObservableObject {
                 try await driver.haltClock()
                 deviceClockSyncedAt = Date()
                 isClockRunning = false
-                statusBanner = "Real-Time Clock halted (low-power battery preservation mode)."
+                showStatus("Real-Time Clock halted (low-power battery preservation mode).")
                 await refreshMissionResults(driver: driver)
             } catch {
                 errorMessage = error.localizedDescription
@@ -583,52 +661,65 @@ final class OneWireViewModel: ObservableObject {
         partNumber: Int?,
         includeTemp: Bool,
         includeHum: Bool,
-        includeCombined: Bool
+        includeCombined: Bool,
+        includeTemplateXLSX: Bool = false
     ) throws -> [URL] {
         guard let data = missionData else {
             throw OneWireError.invalidConfiguration("No mission data loaded to export.")
         }
-        var targets: [(suffix: String, content: String)] = []
+        var targets: [(filename: String, data: Data)] = []
         if includeTemp {
-            targets.append(("TEMP", CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit)))
+            let content = CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit)
+            let name = CSVExporter.suggestedStudyFilename(participantID: participantID, partNumber: partNumber, suffix: "TEMP", data: data)
+            targets.append((name, Data(content.utf8)))
         }
         if includeHum {
-            targets.append(("HUM", CSVExporter.exportHumidityCSV(
+            let content = CSVExporter.exportHumidityCSV(
                 data: data,
                 factoryCalibrated: factoryHumidityCalibration,
                 tempCompensated: tempCompensatedHumidity,
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
-            )))
+            )
+            let name = CSVExporter.suggestedStudyFilename(participantID: participantID, partNumber: partNumber, suffix: "HUM", data: data)
+            targets.append((name, Data(content.utf8)))
         }
         if includeCombined {
-            targets.append(("COMBINED", CSVExporter.exportCombinedCSV(
+            let content = CSVExporter.exportCombinedCSV(
                 data: data,
                 unit: temperatureUnit,
                 factoryCalibrated: factoryHumidityCalibration,
                 tempCompensated: tempCompensatedHumidity,
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
-            )))
+            )
+            let name = CSVExporter.suggestedStudyFilename(participantID: participantID, partNumber: partNumber, suffix: "COMBINED", data: data)
+            targets.append((name, Data(content.utf8)))
+        }
+        if includeTemplateXLSX {
+            let xlsxData = XLSXTemplateExporter.exportTemplateWorkbook(
+                data: data,
+                unit: temperatureUnit,
+                factoryCalibrated: factoryHumidityCalibration,
+                tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift
+            )
+            let name = XLSXTemplateExporter.suggestedTemplateFilename(participantID: participantID, partNumber: partNumber, data: data)
+            targets.append((name, xlsxData))
         }
         guard !targets.isEmpty else {
-            throw OneWireError.invalidConfiguration("Select at least one CSV export format.")
+            throw OneWireError.invalidConfiguration("Select at least one export format.")
         }
 
         var writtenURLs: [URL] = []
         for target in targets {
-            let filename = CSVExporter.suggestedStudyFilename(
-                participantID: participantID,
-                partNumber: partNumber,
-                suffix: target.suffix,
-                data: data
-            )
-            let fileURL = folderURL.appendingPathComponent(filename)
-            try target.content.write(to: fileURL, atomically: true, encoding: .utf8)
+            let fileURL = folderURL.appendingPathComponent(target.filename)
+            try target.data.write(to: fileURL, options: .atomic)
             let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
             let fileSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             guard FileManager.default.fileExists(atPath: fileURL.path), fileSize > 0 else {
-                throw OneWireError.invalidConfiguration("Disk verification failed for \(filename).")
+                throw OneWireError.invalidConfiguration("Disk verification failed for \(target.filename).")
             }
             writtenURLs.append(fileURL)
         }
@@ -642,6 +733,7 @@ final class OneWireViewModel: ObservableObject {
         includeTemp: Bool,
         includeHum: Bool,
         includeCombined: Bool,
+        includeTemplateXLSX: Bool = false,
         newConfig: DS1923MissionConfig,
         onStage: @MainActor (String) -> Void
     ) async throws -> [URL] {
@@ -656,14 +748,15 @@ final class OneWireViewModel: ObservableObject {
             }
             missionData = downloaded
 
-            onStage("2/3 Saving and verifying CSV files on disk...")
+            onStage("2/3 Saving and verifying export files on disk...")
             let urls = try exportCSVsToFolder(
                 folderURL: folderURL,
                 participantID: participantID,
                 partNumber: partNumber,
                 includeTemp: includeTemp,
                 includeHum: includeHum,
-                includeCombined: includeCombined
+                includeCombined: includeCombined,
+                includeTemplateXLSX: includeTemplateXLSX
             )
 
             onStage("3/3 Syncing clock and starting new mission...")
@@ -673,43 +766,59 @@ final class OneWireViewModel: ObservableObject {
             lastExportFolderPath = folderURL.path
             lastParticipantID = participantID
             if let partNumber { lastPartNumber = partNumber }
-            statusBanner = "Saved \(urls.count) CSV(s) & started new mission."
+            showStatus("Saved \(urls.count) file(s) & started new mission.")
             errorMessage = nil
             return urls
         }
     }
 
-    // MARK: - CSV Export (NSSavePanel)
+    // MARK: - CSV & Template Export (NSSavePanel)
 
     enum ExportKind {
         case temperature
         case humidity
         case combined
+        case templateXLSX
     }
 
     func exportCSV(_ kind: ExportKind) {
         guard let data = missionData else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
         let suffix: String
-        let csvContent: String
+        let exportData: Data
 
         switch kind {
         case .temperature:
+            panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "temperature"
-            csvContent = CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit)
+            exportData = Data(CSVExporter.exportTemperatureCSV(data: data, unit: temperatureUnit).utf8)
+            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
         case .humidity:
+            panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "humidity"
-            csvContent = CSVExporter.exportHumidityCSV(
+            exportData = Data(CSVExporter.exportHumidityCSV(
                 data: data,
                 factoryCalibrated: factoryHumidityCalibration,
                 tempCompensated: tempCompensatedHumidity,
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
-            )
+            ).utf8)
+            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
         case .combined:
+            panel.allowedContentTypes = [.commaSeparatedText]
             suffix = "combined"
-            csvContent = CSVExporter.exportCombinedCSV(
+            exportData = Data(CSVExporter.exportCombinedCSV(
+                data: data,
+                unit: temperatureUnit,
+                factoryCalibrated: factoryHumidityCalibration,
+                tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift
+            ).utf8)
+            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
+        case .templateXLSX:
+            panel.allowedContentTypes = [UTType(filenameExtension: "xlsx") ?? .data]
+            exportData = XLSXTemplateExporter.exportTemplateWorkbook(
                 data: data,
                 unit: temperatureUnit,
                 factoryCalibrated: factoryHumidityCalibration,
@@ -717,15 +826,15 @@ final class OneWireViewModel: ObservableObject {
                 saturationDriftCompensated: saturationDriftCompensated,
                 limitSaturationDrift: limitSaturationDrift
             )
+            panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_template.xlsx"
         }
 
-        panel.nameFieldStringValue = "\(data.rom.partName)_\(data.rom.hexString)_\(suffix).csv"
         if panel.runModal() == .OK, let url = panel.url {
             do {
-                try csvContent.write(to: url, atomically: true, encoding: .utf8)
-                statusBanner = "Exported \(url.lastPathComponent)"
+                try exportData.write(to: url, options: .atomic)
+                showStatus("Exported \(url.lastPathComponent)")
             } catch {
-                errorMessage = "Failed to save CSV: \(error.localizedDescription)"
+                errorMessage = "Failed to save file: \(error.localizedDescription)"
             }
         }
     }
