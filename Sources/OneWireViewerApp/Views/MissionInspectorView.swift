@@ -97,6 +97,9 @@ struct MissionInspectorView: View {
                                 if status.deviceModel.isDS1921 {
                                     return status.deviceModel == .ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit"
                                 }
+                                if status.deviceModel == .ds1925 {
+                                    return status.tempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit"
+                                }
                                 return status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"
                             }()
                             channelMiniCard(

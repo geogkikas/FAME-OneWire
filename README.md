@@ -5,7 +5,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
-    <img src="https://img.shields.io/badge/hardware-DS1923%20%7C%20DS1922%20%7C%20DS1921%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 | DS1922 | DS1921 + DS9490R#" />
+    <img src="https://img.shields.io/badge/hardware-DS1923%20%7C%20DS1922%20%7C%20DS1921%20%7C%20DS1925%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 | DS1922 | DS1921 | DS1925 + DS9490R#" />
     <img src="https://img.shields.io/badge/swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   </p>
 </div>
@@ -23,7 +23,7 @@
 | **DS1921G** | `0x21` | Temperature | `0.5 °C` (`-40` to `+85 °C`) | Supported |
 | **DS1921H** | `0x21` | Temperature | `0.125 °C` (`+15` to `+46 °C`) | Supported |
 | **DS1921Z** | `0x21` | Temperature | `0.125 °C` (`-5` to `+26 °C`) | Supported |
-| **DS1925** | `0x53` | Temperature | `0.5 / 0.0625 °C` | Planned (Wave 3) |
+| **DS1925** | `0x53` | Temperature | `0.5 / 0.0625 °C` (122 KB) | Supported |
 
 > [!IMPORTANT]
 > Connect **1 iButton sensor at a time** on the **DS9490R#** probe. Multi-sensor simultaneous polling is untested.
@@ -31,7 +31,7 @@
 ## Key Features
 
 - **1-Click Download & Restart:** Downloads all mission readings, writes and verifies CSV / `.xlsx` exports on disk, then clears memory, syncs the RTC, and starts the next mission.
-- **Model-Aware Calibration & UI:** Automatically adapts KPIs, dual-axis charts, mission configuration, and exports for humidity-capable (`DS1923`) vs. temperature-only (`DS1922L/T/E`, `DS1921G/H/Z`) loggers.
+- **Model-Aware Calibration & UI:** Automatically adapts KPIs, dual-axis charts, mission configuration, and exports for humidity-capable (`DS1923`) vs. temperature-only (`DS1922L/T/E`, `DS1921G/H/Z`, `DS1925`) loggers.
 - **Full 4-Stage DS1923 Calibration:** Factory Page 18 coefficients, temperature-compensated humidity, saturation drift compensation, and `0–100 %RH` clamping with `QC_Flag` (`OK`, `CLAMPED_OVER_100`, `INVALID_BELOW_0`).
 - **Excel Template Export (`.xlsx`):** Exports clean multi-sheet (`temperature`, `humidity`) or single-sheet (`temperature`) workbooks with real Excel date/time serials and metadata headers.
 - **Hardware Clock Safety:** Automatically syncs the RTC on mission start (`CENT = 0` for 2000–2099) and halts the oscillator on stop to preserve battery life.

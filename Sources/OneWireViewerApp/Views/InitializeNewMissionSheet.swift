@@ -6,6 +6,7 @@ struct InitializeNewMissionSheet: View {
     let presets: [DS1923StudyPreset]
     var supportsHumidity: Bool = true
     var isDS1921: Bool = false
+    var deviceModel: ThermochronModel = .ds1923
     let onSavePreset: (String, DS1923MissionConfig) -> Void
     let onDeletePreset: (UUID) -> Void
     let onConfirm: (DS1923MissionConfig) -> Void
@@ -121,7 +122,7 @@ struct InitializeNewMissionSheet: View {
                     capacityStat(
                         icon: "internaldrive",
                         title: "Max Capacity",
-                        value: "\(config.maxSamples) readings"
+                        value: "\(config.maxSamples(for: deviceModel)) readings"
                     )
                     Divider().frame(height: 30)
                     capacityStat(
@@ -226,7 +227,7 @@ struct InitializeNewMissionSheet: View {
                         } else {
                             Picker("Temp Resolution", selection: $config.temperatureResolution) {
                                 Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
-                                Text("0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
+                                Text(deviceModel == .ds1925 ? "0.0625 °C (16-bit)" : "0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
                             }
                             .labelsHidden()
                             .pickerStyle(.segmented)

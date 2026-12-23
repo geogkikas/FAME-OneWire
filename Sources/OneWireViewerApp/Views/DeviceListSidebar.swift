@@ -45,9 +45,9 @@ struct DeviceListSidebar: View {
             List(vm.devices, selection: $vm.selectedROM) { rom in
                 let customAlias = vm.alias(for: rom)
                 HStack(spacing: 10) {
-                    Image(systemName: (rom.familyCode == 0x41 || rom.familyCode == 0x21) ? "thermometer.medium" : "cable.connector")
+                    Image(systemName: (rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53) ? "thermometer.medium" : "cable.connector")
                         .font(.body)
-                        .foregroundStyle((rom.familyCode == 0x41 || rom.familyCode == 0x21) ? Color.accentColor : .secondary)
+                        .foregroundStyle((rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53) ? Color.accentColor : .secondary)
                         .frame(width: 18)
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -60,7 +60,7 @@ struct DeviceListSidebar: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
 
-                        if rom == vm.selectedROM, (rom.familyCode == 0x41 || rom.familyCode == 0x21), let status = vm.missionData?.status {
+                        if rom == vm.selectedROM, (rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53), let status = vm.missionData?.status {
                             HStack(spacing: 4) {
                                 Circle()
                                     .fill(status.isMissionActive ? Color.green : Color.secondary.opacity(0.6))

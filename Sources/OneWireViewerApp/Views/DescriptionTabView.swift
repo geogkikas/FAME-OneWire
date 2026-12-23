@@ -41,7 +41,7 @@ struct DescriptionTabView: View {
                 VStack(spacing: 6) {
                     Text("Place an iButton on the Probe")
                         .font(.title3.weight(.semibold))
-                    Text("Ready for DS1923 Hygrochron, DS1922L/T/E, and DS1921G/H/Z Thermochron loggers.")
+                    Text("Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -91,7 +91,7 @@ struct DescriptionTabView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Unsupported / Untested iButton Model (Family 0x\(String(format: "%02X", rom.familyCode)))")
                             .font(.subheadline.weight(.semibold))
-                        Text("FAME OneWire currently supports Family 0x41 (DS1923, DS1922L/T/E) and Family 0x21 (DS1921G/H/Z) loggers, one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
+                        Text("FAME OneWire supports Family 0x41 (DS1923, DS1922L/T/E), Family 0x21 (DS1921G/H/Z), and Family 0x53 (DS1925) loggers, one sensor at a time. Mission, clock, and calibration controls are disabled for other iButton models.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

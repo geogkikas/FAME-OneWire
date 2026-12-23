@@ -93,7 +93,7 @@ $$\text{Raw}_{^\circ\text{C}} = \frac{\text{DataH}}{2} + \frac{\text{DataL}}{512
    - Reuses `DS1923Driver` (`0x69`/`0x99`/`0x3C`, Page 18 calibration) parameterized by `ThermochronModel` (`0x0226` flavor byte `Offset` & `Tr1`) and skips humidity channels/sheets when `supportsHumidity == false`.
 3. **Wave 2 — `DS1921G / DS1921H / DS1921Z` (`0x21`) — Implemented:**
    - Implemented `ThermochronDriver` protocol and `DS1921Driver` (`0xF0` read, `0x0F`/`0xAA`/`0x55` scratchpad, `0x3C` clear, `0x44` convert, single status byte `0x0214`, minute-based sample rate `0x020D`, 2 KB datalog at `0x1000`, ROM `4F2h`/`3B2h` model detection, and G/H/Z linear conversion).
-4. **Wave 3 — `DS1925` (`0x53`):**
-   - Implement `DS1925Driver` with XPC (`0x66`) command framing, strong pull-up on DS2490, 32-bit Epoch RTC encode/decode, and chunked/progress-reported 122 KB datalog downloads.
+4. **Wave 3 — `DS1925` (`0x53`) — Implemented:**
+   - Implemented `DS1925Driver` with XPC (`0x66`) command framing (`0x44`, `0x99`, `0x3C`, `0xCC`, `0x33`, `0x55`), 24-bit addressing (`0x00000..0x1F9FF`), 32-bit Epoch RTC encode/decode, 8/16-bit signed temperature decoding, and 122 KB datalog downloads.
 5. **UI Adaptation (`OneWireViewerApp`):**
    - When `capabilities.supportsHumidity == false`, automatically hide the **Humidity** KPI card, **Humidity** & **Dew Pt** chart controls/series, **Calibration** toolbar popover, and **Humidity** CSV/XLSX sheet options.

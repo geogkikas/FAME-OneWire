@@ -205,7 +205,19 @@ final class OneWireViewModel {
     }
 
     var supportsHumidity: Bool {
-        missionData?.status.deviceModel.supportsHumidity ?? true
+        missionData?.status.deviceModel.supportsHumidity ?? selectedDeviceModel.supportsHumidity
+    }
+
+    var selectedDeviceModel: ThermochronModel {
+        if let model = missionData?.status.deviceModel {
+            return model
+        }
+        guard let rom = selectedROM else { return .ds1923 }
+        switch rom.familyCode {
+        case 0x21: return ThermochronModel.fromDS1921ROM(rom)
+        case 0x53: return .ds1925
+        default: return .ds1923
+        }
     }
 
     @ObservationIgnored private var transport: OneWireTransport
@@ -251,7 +263,7 @@ final class OneWireViewModel {
     }
 
     func availableTabs(for rom: ROMAddress) -> [MainTab] {
-        if rom.familyCode == 0x41 || rom.familyCode == 0x21 {
+        if rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53 {
             if isMinimalMode {
                 return [.mission]
             }
@@ -275,6 +287,10 @@ final class OneWireViewModel {
         selectedROM?.familyCode == 0x21
     }
 
+    var isDS1925: Bool {
+        selectedROM?.familyCode == 0x53
+    }
+
     var supportsPasswords: Bool {
         selectedDS1923Driver?.supportsPasswords ?? false
     }
@@ -290,6 +306,8 @@ final class OneWireViewModel {
             return DS1923Driver(transport: transport, rom: rom, passwords: passwordConfig)
         case 0x21:
             return DS1921Driver(transport: transport, rom: rom)
+        case 0x53:
+            return DS1925Driver(transport: transport, rom: rom, passwords: passwordConfig)
         default:
             return nil
         }
@@ -346,9 +364,9 @@ final class OneWireViewModel {
             errorMessage = nil
             devices = found
             if let current = selectedROM, !found.contains(current) {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ?? found.first
+                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
             } else if selectedROM == nil {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 }) ?? found.first
+                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
             } else if let driver = selectedDS1923Driver, missionData != nil {
                 await checkForNewMissionSamples(driver: driver)
             }

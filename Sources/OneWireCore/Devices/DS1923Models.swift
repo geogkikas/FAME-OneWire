@@ -183,11 +183,16 @@ public struct DS1923MissionConfig: Sendable, Equatable, Codable {
     public init() {}
 
     public var maxSamples: Int {
+        maxSamples(for: .ds1923)
+    }
+
+    public func maxSamples(for model: ThermochronModel) -> Int {
         DS1923DataLogLayout(
             tempEnabled: enableTemperature,
-            humidityEnabled: enableHumidity,
-            tempHighRes: temperatureResolution == .high11Or12Bit,
-            humidityHighRes: humidityResolution == .high11Or12Bit
+            humidityEnabled: model.supportsHumidity && enableHumidity,
+            tempHighRes: !model.isDS1921 && temperatureResolution == .high11Or12Bit,
+            humidityHighRes: model.supportsHumidity && humidityResolution == .high11Or12Bit,
+            totalBytes: model.dataLogCapacityBytes
         ).capacitySamples
     }
 }
