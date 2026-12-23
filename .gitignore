@@ -7,3 +7,10 @@ DerivedData/
 local/
 *.csv
 *.xlsx
+
+# Local / private documentation
+docs/HUMIDITY_CALIBRATION_GUIDE.md
+docs/MIGRATION_GUIDE.md
+docs/datasheets/*.pdf
+docs/manuals/
+docs/superpowers/
