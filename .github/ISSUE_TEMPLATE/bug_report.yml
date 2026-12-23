@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a bug in FAME Hygrochron or FAME Hygrochron Classic
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please include as much hardware/edition context as possible.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - FAME Hygrochron (main / Researcher UX)
+        - FAME Hygrochron Classic (classic / Windows-parity)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App Version / Tag
+      placeholder: e.g. v2.0.0 or v1.1.0-classic
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version & Architecture
+      placeholder: e.g. macOS 15.4 (Apple Silicon M2)
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: 1-Wire Hardware
+      description: Adapter and iButton model used (e.g. DS9490R# + DS1923-F5#)
+      placeholder: DS9490R# + DS1923-F5#
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Connect DS9490R#
+        2. Click '...'
+        3. Observe error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Export Snippet
+      render: shell

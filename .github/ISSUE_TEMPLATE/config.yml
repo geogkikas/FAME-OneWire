@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Humidity Calibration Guide
+    url: https://github.com/geogkikas/OneWireViewer_MacOS/blob/main/docs/HUMIDITY_CALIBRATION_GUIDE.md
+    about: Reference for DS1923 humidity calibration formulas and Windows/ExpressThermo comparison
