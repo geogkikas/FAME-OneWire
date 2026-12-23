@@ -107,6 +107,8 @@ Run the test suite locally (uses simulated transports — safe with live hardwar
 swift test
 ```
 
+For offline UI testing without physical hardware, run `./scripts/dev.sh` (Debug only) and toggle **Simulator** in the device popover to switch between all 8 simulated iButton models (`DS1923`, `DS1922L/T/E`, `DS1921G/H/Z`, `DS1925`).
+
 ## Troubleshooting
 
 - **Adapter not detected:** Connect the DS9490R# directly to the Mac (avoid unpowered hubs) and ensure no other process (`FAME OneWire` or `OneWireProbe`) holds the USB interface.

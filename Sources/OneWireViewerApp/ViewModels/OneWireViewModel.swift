@@ -74,6 +74,13 @@ final class OneWireViewModel {
     var isSimulatorMode: Bool = false {
         didSet { Task { await reconnectTransport() } }
     }
+    var simulatedModel: ThermochronModel = .ds1923 {
+        didSet {
+            if isSimulatorMode {
+                Task { await reconnectTransport() }
+            }
+        }
+    }
     #else
     let isSimulatorMode: Bool = false
     #endif
@@ -316,7 +323,7 @@ final class OneWireViewModel {
     func reconnectTransport() async {
         await transport.close()
         #if DEBUG
-        transport = isSimulatorMode ? SimulatedDS1923Transport() : DS2490USBTransport()
+        transport = isSimulatorMode ? SimulatedThermochronTransport(model: simulatedModel) : DS2490USBTransport()
         #else
         transport = DS2490USBTransport()
         #endif

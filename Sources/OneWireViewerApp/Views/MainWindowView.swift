@@ -186,6 +186,24 @@ struct MainWindowView: View {
                 #endif
             }
 
+            #if DEBUG
+            if vm.isSimulatorMode {
+                HStack {
+                    Text("Simulated Sensor")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Picker("Simulated Sensor", selection: $vm.simulatedModel) {
+                        ForEach(ThermochronModel.allCases, id: \.self) { model in
+                            Text(model.displayName).tag(model)
+                        }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                }
+            }
+            #endif
+
             Divider()
 
             if vm.devices.isEmpty {

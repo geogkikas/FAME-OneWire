@@ -5,7 +5,7 @@ This directory contains the technical protocol, register map, calibration, and m
 ## Technical Reference Documents (Included)
 - [DS1923_REGISTER_MAP.md](./DS1923_REGISTER_MAP.md) — DS1923 memory map, 1-Wire function commands, RTC/Mission register bitfields, raw-to-physical conversion, factory polynomial calibration, temperature-compensated humidity, and saturation drift formulas.
 - [DS2490_USB_PROTOCOL.md](./DS2490_USB_PROTOCOL.md) — USB VID/PID (`0x04FA:0x2490`), endpoints, alternate setting 3, vendor-specific `CONTROL_CMD` / `COMM_CMD` / `MODE_CMD` setup packets, and 16-byte status register layout.
-- [THERMOCHRON_FAMILY_MIGRATION.md](./THERMOCHRON_FAMILY_MIGRATION.md) — Cross-generation migration reference for **DS1921 (`0x21`)**, **DS1922L/T/E & DS1923 (`0x41`)**, and **DS1925 (`0x53`)**, including `0x0226` flavor bytes, XPC (`0x66`) commands, 32-bit Epoch RTC, conversion formulas, and the multi-sensor roadmap.
+- [THERMOCHRON_FAMILY_MIGRATION.md](./THERMOCHRON_FAMILY_MIGRATION.md) — Cross-generation reference for **DS1921 (`0x21`)**, **DS1922L/T/E & DS1923 (`0x41`)**, and **DS1925 (`0x53`)**, including `0x0226` flavor bytes, XPC (`0x66`) commands, 32-bit Epoch RTC, conversion formulas, and implemented driver waves.
 
 ## Included Official PDF Datasheets
 - [DS1923_Hygrochron_Datasheet.pdf](./DS1923_Hygrochron_Datasheet.pdf) — Official **DS1923** Hygrochron Temperature/Humidity Logger iButton datasheet
