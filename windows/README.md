@@ -33,20 +33,37 @@
 
 ### Option 2: Build from Source
 
-Requires the **[.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)**.
+Requires **Git** and the **[.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)** (no Administrator prompt needed).
+
+<details>
+<summary><strong>One-Command Source Install (PowerShell)</strong></summary>
 
 ```powershell
-git clone --depth 1 --branch main https://github.com/geogkikas/FAME-OneWire.git
-cd FAME-OneWire/windows
-dotnet test FAMEOneWire.sln --configuration Release
-dotnet publish src/FAMEOneWire.App/FAMEOneWire.App.csproj `
-  --configuration Release `
-  --runtime win-x64 `
-  --self-contained true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
-  --output publish/FAMEOneWire-win-x64
+& {
+  $ErrorActionPreference = "Stop"
+  $tmp = Join-Path $env:TEMP ("fame-onewire-" + [guid]::NewGuid().ToString("N").Substring(0,8))
+  $installDir = Join-Path $env:LOCALAPPDATA "Programs\FAME OneWire"
+  try {
+    git clone --depth 1 --branch main https://github.com/geogkikas/FAME-OneWire.git "$tmp\repo"
+    if ($LASTEXITCODE -ne 0) { throw "git clone failed" }
+    New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+    dotnet publish "$tmp\repo\windows\src\FAMEOneWire.App\FAMEOneWire.App.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "$installDir"
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+    $wsh = New-Object -ComObject WScript.Shell
+    foreach ($dir in @([Environment]::GetFolderPath("Desktop"), (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))) {
+      $lnk = $wsh.CreateShortcut((Join-Path $dir "FAME OneWire.lnk"))
+      $lnk.TargetPath = Join-Path $installDir "FAMEOneWire.exe"
+      $lnk.WorkingDirectory = $installDir
+      $lnk.Save()
+    }
+    Write-Host "Installed to $installDir (Desktop & Start Menu shortcuts created)."
+  } finally {
+    if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+  }
+}
 ```
+
+</details>
 
 ## Architecture & Layout
 
