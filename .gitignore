@@ -8,6 +8,16 @@ local/
 *.csv
 *.xlsx
 
+# macOS SwiftPM / bundle outputs
+macos/.build/
+macos/.swiftpm/
+macos/build/
+
+# Windows .NET / Avalonia outputs
+windows/**/bin/
+windows/**/obj/
+publish/
+
 # Local / private documentation
 docs/HUMIDITY_CALIBRATION_GUIDE.md
 docs/MIGRATION_GUIDE.md

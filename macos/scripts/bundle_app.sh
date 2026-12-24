@@ -17,7 +17,8 @@ TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift build \
     -c release \
     --disable-sandbox \
     --scratch-path "$SCRATCH_PATH" \
-    --product "$PRODUCT_NAME"
+    --product "$PRODUCT_NAME" \
+    --package-path "$ROOT_DIR"
 
 BIN_PATH="$SCRATCH_PATH/release/$PRODUCT_NAME"
 if [[ ! -f "$BIN_PATH" ]]; then

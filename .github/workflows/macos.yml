@@ -1,0 +1,32 @@
+name: macOS Build & Test
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'macos/**'
+      - '.github/workflows/macos.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'macos/**'
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install libusb & pkg-config
+        run: brew install libusb pkg-config
+
+      - name: Run unit tests
+        working-directory: macos
+        run: TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift test --disable-sandbox --scratch-path /tmp/owv-build
+
+      - name: Build release binary
+        working-directory: macos
+        run: TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift build -c release --disable-sandbox --scratch-path /tmp/owv-build

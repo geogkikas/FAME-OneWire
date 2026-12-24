@@ -1,4 +1,4 @@
-name: Release macOS App
+name: Release FAME OneWire
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-macos:
     runs-on: macos-14
 
     steps:
@@ -21,16 +21,19 @@ jobs:
         run: brew install libusb pkg-config
 
       - name: Run unit tests
+        working-directory: macos
         run: TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift test --disable-sandbox --scratch-path /tmp/owv-build
 
       - name: Build & bundle macOS .app
+        working-directory: macos
         run: ./scripts/bundle_app.sh
 
       - name: Package .zip & SHA-256 checksum
+        working-directory: macos
         run: |
           APP_PATH="$(find build -maxdepth 1 -name '*.app' -print -quit)"
           if [[ -z "$APP_PATH" ]]; then
-            echo "No .app bundle found in build/" >&2
+            echo "No .app bundle found in macos/build/" >&2
             exit 1
           fi
           APP_BASE="$(basename "$APP_PATH" .app)"
@@ -39,14 +42,71 @@ jobs:
           ZIP_NAME="${SLUG}-${TAG}-macOS-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_NAME"
           shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256"
-          echo "RELEASE_ZIP=$ZIP_NAME" >> "$GITHUB_ENV"
-          echo "RELEASE_SHA=${ZIP_NAME}.sha256" >> "$GITHUB_ENV"
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            macos/*.zip
+            macos/*.zip.sha256
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Test Core
+        run: dotnet test windows/FAMEOneWire.sln --configuration Release
+
+      - name: Publish Self-Contained Windows x64
+        run: |
+          dotnet publish windows/src/FAMEOneWire.App/FAMEOneWire.App.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            --output publish/FAMEOneWire-win-x64
+
+      - name: Package .zip & SHA-256 checksum
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "manual" }
+          $zipName = "FAME-OneWire-$tag-Windows-x64.zip"
+          Compress-Archive -Path "publish/FAMEOneWire-win-x64/*" -DestinationPath $zipName -Force
+          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Out-File -FilePath "$zipName.sha256" -Encoding ascii -NoNewline
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            *.zip
+            *.zip.sha256
+
+  publish-release:
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ env.RELEASE_ZIP }}
-            ${{ env.RELEASE_SHA }}
+          files: release-assets/*
           generate_release_notes: true
