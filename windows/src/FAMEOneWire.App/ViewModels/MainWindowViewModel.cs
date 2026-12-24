@@ -1,0 +1,549 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FAMEOneWire.App.Services;
+using FAMEOneWire.Core.Bus;
+using FAMEOneWire.Core.Devices;
+using FAMEOneWire.Core.Export;
+using FAMEOneWire.Core.Transport;
+
+namespace FAMEOneWire.App.ViewModels;
+
+public partial class MainWindowViewModel : ObservableObject
+{
+    private readonly AppSettings _settings;
+    private IOneWireTransport _transport;
+    private readonly DispatcherTimer _pollTimer;
+    private readonly DispatcherTimer _clockTickTimer;
+    private DateTimeOffset? _clockSyncedAt;
+    private DateTimeOffset? _deviceClock;
+    private bool _isClockRunning;
+    private int _busyDepth;
+
+    public ObservableCollection<RomAddress> Devices { get; } = new();
+    public ObservableCollection<StudyPreset> StudyPresets { get; } = new();
+
+    public IReadOnlyList<ThermochronModel> AllModels { get; } = Enum.GetValues<ThermochronModel>();
+
+    [ObservableProperty] private RomAddress? _selectedRom;
+    [ObservableProperty] private MissionData? _missionData;
+    [ObservableProperty] private MissionSummary? _missionSummary;
+    [ObservableProperty] private BatteryEstimate? _batteryEstimate;
+    [ObservableProperty] private RealTimeReading? _realTimeReading;
+    [ObservableProperty] private bool _isAdapterConnected;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isDownloadingMission;
+    [ObservableProperty] private double _downloadProgress;
+    [ObservableProperty] private string _adapterStatusText = "DS9490R# Not Connected";
+    [ObservableProperty] private string? _statusBanner;
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private bool _showInspector = true;
+    [ObservableProperty] private TemperatureUnit _temperatureUnit = TemperatureUnit.Celsius;
+    [ObservableProperty] private string _timeWindow = "All";
+    [ObservableProperty] private bool _showDewPoint;
+
+    [ObservableProperty] private bool _factoryHumidityCalibration;
+    [ObservableProperty] private bool _tempCompensatedHumidity;
+    [ObservableProperty] private bool _saturationDriftCompensated;
+    [ObservableProperty] private bool _limitSaturationDrift;
+
+    [ObservableProperty] private string _displayedClockText = "--:--:--";
+    [ObservableProperty] private string _clockDriftText = "";
+
+    [ObservableProperty] private ThermochronModel _simulatedModel = ThermochronModel.Ds1923;
+#if DEBUG
+    [ObservableProperty] private bool _isSimulatorMode;
+#else
+    public bool IsSimulatorMode => false;
+#endif
+
+    public MainWindowViewModel()
+    {
+        _settings = SettingsStore.Load();
+        foreach (var p in _settings.StudyPresets) StudyPresets.Add(p);
+        _factoryHumidityCalibration = _settings.FactoryHumidityCalibration;
+        _tempCompensatedHumidity = _settings.TempCompensatedHumidity;
+        _saturationDriftCompensated = _settings.SaturationDriftCompensated;
+        _limitSaturationDrift = _settings.LimitSaturationDrift;
+
+        _transport = new TmexUsbTransport();
+
+        _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _pollTimer.Tick += async (_, _) => await PollDevicesAsync();
+        _pollTimer.Start();
+
+        _clockTickTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTickTimer.Tick += (_, _) => UpdateDisplayedClock();
+        _clockTickTimer.Start();
+
+        _ = ReconnectTransportAsync();
+    }
+
+    public AppSettings Settings => _settings;
+
+    public ThermochronModel SelectedDeviceModel
+    {
+        get
+        {
+            if (MissionData is MissionData md) return md.Status.DeviceModel;
+            if (SelectedRom is not RomAddress rom) return ThermochronModel.Ds1923;
+            return rom.FamilyCode switch
+            {
+                0x21 => ThermochronModelExtensions.FromDS1921Rom(rom),
+                0x53 => ThermochronModel.Ds1925,
+                _ => ThermochronModel.Ds1923
+            };
+        }
+    }
+
+    public bool SupportsHumidity =>
+        MissionData?.Status.DeviceModel.SupportsHumidity() ?? SelectedDeviceModel.SupportsHumidity();
+
+    public bool IsDS1921 => SelectedRom?.FamilyCode == 0x21;
+    public bool IsDS1925 => SelectedRom?.FamilyCode == 0x53;
+
+    public bool HasSupportedLoggerSelected =>
+        SelectedRom is RomAddress r && r.FamilyCode is 0x41 or 0x21 or 0x53;
+
+    public bool IsWaitingForSensor =>
+        SelectedRom is RomAddress r && r.FamilyCode is 0x01 or 0x81;
+
+    public string ToolbarDeviceLabel
+    {
+        get
+        {
+            if (SelectedRom is not RomAddress rom) return "No Adapter";
+            if (rom.FamilyCode is 0x01 or 0x81) return "No Sensor";
+            return DisplayName(rom);
+        }
+    }
+
+    public string WindowTitle =>
+        SelectedRom is RomAddress rom
+            ? $"FAME OneWire - {DisplayName(rom)} ({rom.HexString})"
+            : $"FAME OneWire - {AdapterStatusText}";
+
+    public IThermochronDriver? SelectedDriver
+    {
+        get
+        {
+            if (SelectedRom is not RomAddress rom) return null;
+            return rom.FamilyCode switch
+            {
+                0x41 => new DS1923Driver(_transport, rom),
+                0x21 => new DS1921Driver(_transport, rom),
+                0x53 => new DS1925Driver(_transport, rom),
+                _ => null
+            };
+        }
+    }
+
+    public string DisplayName(RomAddress rom)
+    {
+        if (_settings.SensorAliases.TryGetValue(rom.HexString, out string? alias) && !string.IsNullOrWhiteSpace(alias))
+            return alias;
+        if (MissionData is MissionData md && md.Rom.Equals(rom))
+            return md.Status.DeviceModel.DisplayName();
+        return rom.PartName;
+    }
+
+    partial void OnSelectedRomChanged(RomAddress? value)
+    {
+        OnPropertyChanged(nameof(ToolbarDeviceLabel));
+        OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(HasSupportedLoggerSelected));
+        OnPropertyChanged(nameof(IsWaitingForSensor));
+        OnPropertyChanged(nameof(SelectedDeviceModel));
+        OnPropertyChanged(nameof(SupportsHumidity));
+        OnPropertyChanged(nameof(IsDS1921));
+        OnPropertyChanged(nameof(IsDS1925));
+        _ = LoadSelectedDeviceDataAsync();
+    }
+
+    partial void OnMissionDataChanged(MissionData? value)
+    {
+        RecomputeAnalytics();
+        OnPropertyChanged(nameof(ToolbarDeviceLabel));
+        OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(SelectedDeviceModel));
+        OnPropertyChanged(nameof(SupportsHumidity));
+    }
+
+    partial void OnTemperatureUnitChanged(TemperatureUnit value) => RecomputeAnalytics();
+    partial void OnFactoryHumidityCalibrationChanged(bool value) { _settings.FactoryHumidityCalibration = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
+    partial void OnTempCompensatedHumidityChanged(bool value) { _settings.TempCompensatedHumidity = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
+    partial void OnSaturationDriftCompensatedChanged(bool value) { _settings.SaturationDriftCompensated = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
+    partial void OnLimitSaturationDriftChanged(bool value) { _settings.LimitSaturationDrift = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
+
+#if DEBUG
+    partial void OnIsSimulatorModeChanged(bool value) => _ = ReconnectTransportAsync();
+    partial void OnSimulatedModelChanged(ThermochronModel value) { if (IsSimulatorMode) _ = ReconnectTransportAsync(); }
+#endif
+
+    private void RecomputeAnalytics()
+    {
+        if (MissionData is not MissionData data)
+        {
+            MissionSummary = null;
+            BatteryEstimate = null;
+            return;
+        }
+        MissionSummary = MissionSummary.Compute(
+            data, TemperatureUnit,
+            FactoryHumidityCalibration, TempCompensatedHumidity,
+            SaturationDriftCompensated, LimitSaturationDrift);
+        BatteryEstimate = BatteryEstimate.FromStatus(data.Status, data.Status.TempHighResolution || data.Status.HumidityHighResolution);
+    }
+
+    [RelayCommand]
+    public async Task ReconnectTransportAsync()
+    {
+        await _transport.CloseAsync();
+#if DEBUG
+        _transport = IsSimulatorMode ? new SimulatedThermochronTransport(SimulatedModel) : new TmexUsbTransport();
+#else
+        _transport = new TmexUsbTransport();
+#endif
+        MissionData = null;
+        RealTimeReading = null;
+        _deviceClock = null;
+        _clockSyncedAt = null;
+        SelectedRom = null;
+        Devices.Clear();
+
+        try
+        {
+            await _transport.OpenAsync();
+            IsAdapterConnected = true;
+            AdapterStatusText = _transport.AdapterLabel;
+            ErrorMessage = null;
+            await PollDevicesAsync();
+        }
+        catch (Exception ex)
+        {
+            IsAdapterConnected = false;
+            AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+            ErrorMessage = IsSimulatorMode ? ex.Message : null;
+        }
+        OnPropertyChanged(nameof(WindowTitle));
+    }
+
+    public async Task PollDevicesAsync()
+    {
+        if (IsBusy) return;
+        if (!_transport.IsConnected)
+        {
+            try
+            {
+                await _transport.OpenAsync();
+                IsAdapterConnected = true;
+                AdapterStatusText = _transport.AdapterLabel;
+                ErrorMessage = null;
+            }
+            catch
+            {
+                IsAdapterConnected = false;
+                Devices.Clear();
+                SelectedRom = null;
+                AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+                OnPropertyChanged(nameof(WindowTitle));
+                return;
+            }
+        }
+
+        try
+        {
+            var found = await _transport.SearchDevicesAsync();
+            IsAdapterConnected = true;
+            ErrorMessage = null;
+            Devices.Clear();
+            foreach (var d in found) Devices.Add(d);
+
+            if (SelectedRom is null || !found.Contains(SelectedRom))
+            {
+                SelectedRom = found.FirstOrDefault(d => d.FamilyCode is 0x41 or 0x21 or 0x53) ?? found.FirstOrDefault();
+            }
+            else if (SelectedDriver is IThermochronDriver driver && MissionData is MissionData md && md.Status.IsMissionActive)
+            {
+                var latest = await driver.ReadStatusAsync();
+                if (latest.SampleCount != md.Status.SampleCount || latest.IsMissionActive != md.Status.IsMissionActive)
+                {
+                    await RefreshMissionInternalAsync(driver, silent: true);
+                    ShowStatus($"Updated: {latest.SampleCount} samples logged");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            await _transport.CloseAsync();
+            IsAdapterConnected = false;
+            Devices.Clear();
+            SelectedRom = null;
+            MissionData = null;
+            RealTimeReading = null;
+            _deviceClock = null;
+            _clockSyncedAt = null;
+            AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+            ErrorMessage = IsSimulatorMode ? ex.Message : null;
+        }
+        OnPropertyChanged(nameof(WindowTitle));
+    }
+
+    [RelayCommand]
+    public async Task RefreshAllAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            await RefreshMissionInternalAsync(driver, silent: false);
+            await RefreshClockInternalAsync(driver);
+        });
+    }
+
+    private async Task LoadSelectedDeviceDataAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver)
+        {
+            MissionData = null;
+            RealTimeReading = null;
+            _deviceClock = null;
+            _clockSyncedAt = null;
+            return;
+        }
+        await RefreshAllAsync();
+    }
+
+    private async Task RefreshMissionInternalAsync(IThermochronDriver driver, bool silent)
+    {
+        if (!silent) { IsDownloadingMission = true; DownloadProgress = 0; }
+        try
+        {
+            var progress = new Progress<double>(p => DownloadProgress = p);
+            MissionData = await driver.ReadMissionDataAsync(progress);
+            ErrorMessage = null;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            if (!silent) IsDownloadingMission = false;
+        }
+    }
+
+    private async Task RefreshClockInternalAsync(IThermochronDriver driver)
+    {
+        try
+        {
+            var (date, running) = await driver.ReadClockStateAsync();
+            _deviceClock = date;
+            _clockSyncedAt = DateTimeOffset.Now;
+            _isClockRunning = running;
+            UpdateDisplayedClock();
+        }
+        catch { }
+    }
+
+    private void UpdateDisplayedClock()
+    {
+        if (_deviceClock is not DateTimeOffset c)
+        {
+            DisplayedClockText = "--:--:--";
+            ClockDriftText = "";
+            return;
+        }
+        DateTimeOffset now = DateTimeOffset.Now;
+        DateTimeOffset effective = (_isClockRunning && _clockSyncedAt is DateTimeOffset anchor)
+            ? c + (now - anchor)
+            : c;
+        DisplayedClockText = effective.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        int drift = (int)Math.Round((effective - now).TotalSeconds);
+        ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
+    }
+
+    [RelayCommand]
+    public async Task SyncClockAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            try
+            {
+                await driver.SyncClockAsync(DateTimeOffset.Now);
+                await RefreshClockInternalAsync(driver);
+                ShowStatus("Synchronized iButton clock to PC time.");
+            }
+            catch (Exception ex) { ErrorMessage = ex.Message; }
+        });
+    }
+
+    [RelayCommand]
+    public async Task HaltClockAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            try
+            {
+                await driver.HaltClockAsync();
+                await RefreshClockInternalAsync(driver);
+                ShowStatus("iButton RTC oscillator halted.");
+            }
+            catch (Exception ex) { ErrorMessage = ex.Message; }
+        });
+    }
+
+    [RelayCommand]
+    public async Task StopMissionAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            try
+            {
+                await driver.StopMissionAsync();
+                await RefreshMissionInternalAsync(driver, silent: false);
+                ShowStatus("Mission stopped.");
+            }
+            catch (Exception ex) { ErrorMessage = ex.Message; }
+        });
+    }
+
+    [RelayCommand]
+    public async Task PerformForcedConversionAsync()
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            try
+            {
+                RealTimeReading = await driver.ForceConversionAsync();
+                ErrorMessage = null;
+            }
+            catch (Exception ex) { ErrorMessage = ex.Message; }
+        });
+    }
+
+    public async Task StartNewMissionAsync(MissionConfig config)
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return;
+        await WithBusyAsync(async () =>
+        {
+            try
+            {
+                await driver.StartMissionAsync(config);
+                await RefreshMissionInternalAsync(driver, silent: false);
+                await RefreshClockInternalAsync(driver);
+                ShowStatus("New mission started.");
+            }
+            catch (Exception ex) { ErrorMessage = ex.Message; }
+        });
+    }
+
+    public async Task<IReadOnlyList<string>> DownloadAndRestartMissionAsync(
+        string folderPath,
+        string participantId,
+        bool includeTemp,
+        bool includeHum,
+        bool includeCombined,
+        bool includeTemplateXlsx,
+        MissionConfig newConfig,
+        Action<int> onStage)
+    {
+        if (SelectedDriver is not IThermochronDriver driver)
+            throw new InvalidOperationException("No supported iButton selected.");
+
+        return await WithBusyAsync(async () =>
+        {
+            onStage(1);
+            var data = await driver.ReadMissionDataAsync(new Progress<double>(p => DownloadProgress = p));
+            MissionData = data;
+
+            onStage(2);
+            var written = new List<string>();
+            if (includeTemp)
+            {
+                string p = Path.Combine(folderPath, CsvExporter.SuggestedStudyFilename(participantId, null, "TEMP", data));
+                await File.WriteAllTextAsync(p, CsvExporter.ExportTemperatureCsv(data, TemperatureUnit));
+                written.Add(p);
+            }
+            if (data.Status.DeviceModel.SupportsHumidity() && includeHum)
+            {
+                string p = Path.Combine(folderPath, CsvExporter.SuggestedStudyFilename(participantId, null, "HUM", data));
+                await File.WriteAllTextAsync(p, CsvExporter.ExportHumidityCsv(data, FactoryHumidityCalibration, TempCompensatedHumidity, SaturationDriftCompensated, LimitSaturationDrift));
+                written.Add(p);
+            }
+            if (data.Status.DeviceModel.SupportsHumidity() && includeCombined)
+            {
+                string p = Path.Combine(folderPath, CsvExporter.SuggestedStudyFilename(participantId, null, "COMBINED", data));
+                await File.WriteAllTextAsync(p, CsvExporter.ExportCombinedCsv(data, TemperatureUnit, FactoryHumidityCalibration, TempCompensatedHumidity, SaturationDriftCompensated, LimitSaturationDrift));
+                written.Add(p);
+            }
+            if (includeTemplateXlsx)
+            {
+                string p = Path.Combine(folderPath, XlsxTemplateExporter.SuggestedTemplateFilename(participantId, null, data));
+                await File.WriteAllBytesAsync(p, XlsxTemplateExporter.ExportTemplateWorkbook(data, TemperatureUnit, FactoryHumidityCalibration, TempCompensatedHumidity, SaturationDriftCompensated, LimitSaturationDrift));
+                written.Add(p);
+            }
+
+            _settings.LastExportFolderPath = folderPath;
+            _settings.LastParticipantId = participantId;
+            SettingsStore.Save(_settings);
+
+            onStage(3);
+            await driver.StartMissionAsync(newConfig);
+            await RefreshMissionInternalAsync(driver, silent: false);
+            await RefreshClockInternalAsync(driver);
+            return (IReadOnlyList<string>)written;
+        });
+    }
+
+    public void SavePreset(string name, MissionConfig config)
+    {
+        var preset = new StudyPreset(Guid.NewGuid(), name.Trim(), config);
+        StudyPresets.Add(preset);
+        _settings.StudyPresets = StudyPresets.ToList();
+        SettingsStore.Save(_settings);
+    }
+
+    public void DeletePreset(Guid id)
+    {
+        var target = StudyPresets.FirstOrDefault(p => p.Id == id);
+        if (target is null || StudyPresets.Count <= 1) return;
+        StudyPresets.Remove(target);
+        _settings.StudyPresets = StudyPresets.ToList();
+        SettingsStore.Save(_settings);
+    }
+
+    private async Task<T> WithBusyAsync<T>(Func<Task<T>> body)
+    {
+        _busyDepth++;
+        IsBusy = true;
+        try { return await body(); }
+        finally { _busyDepth--; IsBusy = _busyDepth > 0; }
+    }
+
+    private async Task WithBusyAsync(Func<Task> body)
+    {
+        _busyDepth++;
+        IsBusy = true;
+        try { await body(); }
+        finally { _busyDepth--; IsBusy = _busyDepth > 0; }
+    }
+
+    public void ShowStatus(string message)
+    {
+        StatusBanner = message;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(3500);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (StatusBanner == message) StatusBanner = null;
+            });
+        });
+    }
+}

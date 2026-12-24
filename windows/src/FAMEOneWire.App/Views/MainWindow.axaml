@@ -1,0 +1,281 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:FAMEOneWire.App.ViewModels"
+        xmlns:sp="clr-namespace:ScottPlot.Avalonia;assembly=ScottPlot.Avalonia"
+        x:Class="FAMEOneWire.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding WindowTitle}"
+        Width="1240" Height="780"
+        MinWidth="1020" MinHeight="650"
+        Background="#28282A">
+
+  <DockPanel>
+    <!-- Top Toolbar -->
+    <Border DockPanel.Dock="Top" Background="#222224" BorderBrush="#38383C" BorderThickness="0,0,0,1" Padding="14,10">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <!-- Left: Device Switcher Button + Flyout -->
+        <Button Grid.Column="0" Background="#323234" BorderBrush="#48484C" BorderThickness="1" Padding="10,6">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Ellipse Width="8" Height="8" Fill="{Binding IsAdapterConnected, Converter={x:Static ObjectConverters.IsNotNull}}" Name="ConnectionDot" />
+            <TextBlock Text="{Binding ToolbarDeviceLabel}" FontWeight="SemiBold" Foreground="#F2F2F7" />
+            <TextBlock Text="▾" Foreground="#98989D" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel Width="290" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Text="{Binding AdapterStatusText}" FontWeight="SemiBold" FontSize="13" />
+                    <TextBlock Text="Maxim TMEX (IBFS64.dll)" FontSize="11" Foreground="#98989D" IsVisible="{Binding !IsSimulatorMode}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsSimulatorMode}" Name="SimulatorToggle" Content="Sim" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSimulatorMode}">
+                  <TextBlock Text="Simulated Sensor" VerticalAlignment="Center" FontSize="12" Foreground="#98989D" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding AllModels}" SelectedItem="{Binding SimulatedModel}" Width="125" />
+                </Grid>
+                <Separator Background="#3E3E42" />
+                <TextBlock Text="Detected Devices" FontSize="11" FontWeight="SemiBold" Foreground="#98989D" />
+                <ItemsControl ItemsSource="{Binding Devices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Padding="6,4"
+                              Click="OnSelectDeviceClick" Tag="{Binding}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding PartName}" FontWeight="Medium" FontSize="12" />
+                          <TextBlock Text="{Binding HexString}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#98989D" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+
+        <!-- Right: Refresh, Calibration, Live Check, Inspector -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button Content="↻ Refresh" Command="{Binding RefreshAllCommand}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" />
+
+          <Button Content="⚙ Calibration" IsVisible="{Binding SupportsHumidity}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="250" Spacing="8">
+                  <TextBlock Text="Humidity Calibration" FontWeight="SemiBold" FontSize="13" />
+                  <CheckBox Content="Factory Calibration (Page 18)" IsChecked="{Binding FactoryHumidityCalibration}" />
+                  <CheckBox Content="%RH Temp Compensation" IsChecked="{Binding TempCompensatedHumidity}" />
+                  <CheckBox Content="Saturation Drift Compensation" IsChecked="{Binding SaturationDriftCompensated}" />
+                  <CheckBox Content="Limit %RH to 0%–100%" IsChecked="{Binding LimitSaturationDrift}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+
+          <Button Content="🌡 Live Check" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" Click="OnOpenLiveCheckClick">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="250" Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Live Spot Check" FontWeight="SemiBold" FontSize="13" />
+                    <Button Grid.Column="1" Content="↻" Command="{Binding PerformForcedConversionCommand}" Padding="6,2" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding RealTimeReading, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <StackPanel>
+                      <TextBlock Text="Temperature" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Name="LiveTempText" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding SupportsHumidity}">
+                      <TextBlock Text="Humidity" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Name="LiveRhText" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+
+          <Button Content="◫ Inspector" Click="OnToggleInspectorClick" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main Content Area -->
+    <Grid>
+      <!-- Empty State 1: No USB Adapter -->
+      <Border IsVisible="{Binding !IsAdapterConnected}" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Classes="card" Padding="28" Width="450">
+        <StackPanel Spacing="14" HorizontalAlignment="Center">
+          <TextBlock Text="🔌" FontSize="32" HorizontalAlignment="Center" />
+          <TextBlock Text="No USB Adapter Connected" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="Connect your DS9490R# 1-Wire USB adapter (via Maxim 1-Wire Drivers / IBFS64.dll) to read and configure iButton data loggers."
+                     TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          <Border Classes="elevated" Padding="12">
+            <StackPanel Spacing="6">
+              <TextBlock Text="1. Plug the DS9490R# adapter into a USB port" FontSize="12" />
+              <TextBlock Text="2. Seat a DS1923, DS1922L/T/E, DS1921G/H/Z, or DS1925 iButton on the probe" FontSize="12" />
+            </StackPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+            <Button Content="Retry Connection" Command="{Binding ReconnectTransportCommand}" Padding="12,6" />
+            <Button Content="Enable Simulator Mode" Click="OnEnableSimulatorClick" Name="EmptySimButton"
+                    Background="#0A84FF" Foreground="White" Padding="12,6" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Empty State 2: Adapter Connected, Waiting for iButton -->
+      <Border IsVisible="{Binding IsWaitingForSensor}" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Classes="card" Padding="28" Width="450">
+        <StackPanel Spacing="14" HorizontalAlignment="Center">
+          <Border Background="#1B3B2B" CornerRadius="12" Padding="10,4" HorizontalAlignment="Center">
+            <TextBlock Text="● DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" />
+          </Border>
+          <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers."
+                     TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          <TextBlock Text="Scanning 1-Wire bus automatically…" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <!-- Logger Workspace (Mission + Inspector) -->
+      <Grid IsVisible="{Binding HasSupportedLoggerSelected}" ColumnDefinitions="*,Auto">
+        <ScrollViewer Grid.Column="0" Padding="16">
+          <StackPanel Spacing="14">
+            <!-- Unified Header + RTC Strip + Status Banner -->
+            <Border Classes="card" Padding="14">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+                  <TextBlock Grid.Column="0" Name="DeviceModelHeader" Text="{Binding ToolbarDeviceLabel}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Name="DeviceRomHeader" Margin="10,0,0,0" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+                  <Button Grid.Column="3" Content="↻ Download &amp; Restart…" Click="OnOpenDownloadAndRestartClick"
+                          Background="#0A84FF" Foreground="White" Padding="12,6" Margin="0,0,8,0" />
+                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                    <Button Content="▶ New Mission…" Click="OnOpenNewMissionClick" Background="#30D158" Foreground="Black" FontWeight="SemiBold" Padding="12,6" />
+                    <Button Content="■ Stop" Command="{Binding StopMissionCommand}" Name="StopButton" Background="#FF453A" Foreground="White" Padding="12,6" />
+                  </StackPanel>
+                </Grid>
+
+                <Separator Background="#3E3E42" />
+
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+                  <TextBlock Grid.Column="0" Name="RtcStateLabel" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding DisplayedClockText}" Margin="10,0,0,0" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+                    <Button Content="Sync to PC" Command="{Binding SyncClockCommand}" Padding="8,4" FontSize="11" />
+                    <Button Content="Halt" Command="{Binding HaltClockCommand}" Padding="8,4" FontSize="11" />
+                  </StackPanel>
+                </Grid>
+
+                <Border Name="MissionStateBanner" CornerRadius="8" Padding="10,6">
+                  <TextBlock Name="MissionStateBannerText" FontSize="12" FontWeight="Medium" />
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- KPI Row -->
+            <Grid ColumnDefinitions="*,*,*">
+              <Border Grid.Column="0" Classes="card" Padding="14" Margin="0,0,6,0">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Temperature (°C)" FontSize="12" Foreground="#AEAEB2" />
+                  <TextBlock Name="TempKpiText" Text="—" FontSize="26" FontWeight="Bold" />
+                  <TextBlock Name="TempRangeText" Text="No samples" FontSize="11" Foreground="#8E8E93" />
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="1" Classes="card" Padding="14" Margin="6,0" IsVisible="{Binding SupportsHumidity}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Humidity (%RH)" FontSize="12" Foreground="#AEAEB2" />
+                  <TextBlock Name="RhKpiText" Text="—" FontSize="26" FontWeight="Bold" />
+                  <TextBlock Name="RhRangeText" Text="No samples" FontSize="11" Foreground="#8E8E93" />
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="2" Classes="card" Padding="14" Margin="6,0,0,0">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Samples &amp; Span" FontSize="12" Foreground="#AEAEB2" />
+                  <TextBlock Name="SamplesKpiText" Text="0" FontSize="26" FontWeight="Bold" />
+                  <TextBlock Name="SamplesSpanText" Text="—" FontSize="11" Foreground="#8E8E93" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <!-- Chart Card -->
+            <Border Classes="card" Padding="14">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Text="Mission Telemetry" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
+                    <Button Content="All" Tag="All" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Content="7d" Tag="7d" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Content="24h" Tag="24h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Content="6h" Tag="6h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Content="↥ Export ▾" Padding="10,4" FontSize="11">
+                    <Button.Flyout>
+                      <MenuFlyout>
+                        <MenuItem Header="Export Temperature CSV…" Click="OnExportTempCsvClick" />
+                        <MenuItem Header="Export Humidity CSV…" Click="OnExportHumCsvClick" IsVisible="{Binding SupportsHumidity}" />
+                        <MenuItem Header="Export Combined CSV…" Click="OnExportCombinedCsvClick" IsVisible="{Binding SupportsHumidity}" />
+                        <Separator />
+                        <MenuItem Header="Export Template Workbook (.xlsx)…" Click="OnExportXlsxClick" />
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                </Grid>
+                <sp:AvaPlot Name="TelemetryPlot" Height="360" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Right Mission Inspector -->
+        <Border Grid.Column="1" Width="300" IsVisible="{Binding ShowInspector}"
+                Background="#222224" BorderBrush="#38383C" BorderThickness="1,0,0,0" Padding="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <Border Classes="card" Padding="12">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Battery Estimate" FontWeight="SemiBold" FontSize="13" />
+                  <TextBlock Name="BatteryLabel" Text="Good" FontSize="14" FontWeight="Bold" Foreground="#30D158" />
+                  <ProgressBar Name="BatteryBar" Minimum="0" Maximum="100" Value="95" Height="6" />
+                  <TextBlock Name="BatterySamplesText" Text="0 lifetime samples" FontSize="11" Foreground="#8E8E93" />
+                </StackPanel>
+              </Border>
+
+              <TextBlock Text="Mission Status" FontWeight="SemiBold" FontSize="14" />
+
+              <Border Classes="elevated" Padding="10">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Memory Usage" FontSize="12" Foreground="#AEAEB2" />
+                    <TextBlock Grid.Column="1" Name="MemoryText" Text="0 / 2048" FontSize="12" FontWeight="SemiBold" />
+                  </Grid>
+                  <ProgressBar Name="MemoryBar" Minimum="0" Maximum="100" Value="0" Height="6" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="elevated" Padding="10">
+                <StackPanel Spacing="6">
+                  <TextBlock Name="InspectorRate" Text="Sample Rate: —" FontSize="12" />
+                  <TextBlock Name="InspectorStart" Text="Mission Start: —" FontSize="12" />
+                  <TextBlock Name="InspectorRollover" Text="Rollover: —" FontSize="12" />
+                  <TextBlock Name="InspectorTrigger" Text="Trigger: Immediate" FontSize="12" />
+                  <TextBlock Name="InspectorTempRes" Text="Temp Res: —" FontSize="12" />
+                  <TextBlock Name="InspectorRhRes" Text="Humidity Res: —" FontSize="12" IsVisible="{Binding SupportsHumidity}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+
+      <!-- Transient Status / Error Pill -->
+      <Border IsVisible="{Binding StatusBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
+              VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18"
+              Background="#1F2E24" BorderBrush="#30D158" BorderThickness="1" CornerRadius="16" Padding="14,7">
+        <TextBlock Text="{Binding StatusBanner}" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" />
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

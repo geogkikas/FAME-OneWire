@@ -1,0 +1,105 @@
+using System.IO.Compression;
+using System.Text;
+using FAMEOneWire.Core.Bus;
+using FAMEOneWire.Core.Devices;
+using FAMEOneWire.Core.Export;
+using FAMEOneWire.Core.MathUtils;
+using FAMEOneWire.Core.Transport;
+using Xunit;
+
+namespace FAMEOneWire.Core.Tests;
+
+public sealed class CoreTests
+{
+    [Fact]
+    public void Crc8AndRomParsingMatchDallasVectors()
+    {
+        byte[] rom7 = { 0x41, 0xA2, 0x5B, 0x19, 0x00, 0x00, 0x00 };
+        byte crc = OneWireCrc.Crc8(rom7);
+        var rom = new RomAddress(rom7.Append(crc).ToArray());
+        Assert.Equal(0x41, rom.FamilyCode);
+        Assert.Equal("DS1923", rom.PartName);
+        Assert.Equal(16, rom.HexString.Length);
+    }
+
+    [Fact]
+    public void SaturationDriftDatasheetPage52AndBelow70Invariance()
+    {
+        // Datasheet p. 52 example: 8 hours at ~91..93.7 %RH -> ~90.24 %RH
+        double[] series = { 91.1, 92.5, 92.9, 93.1, 93.2, 93.3, 93.6, 93.7 };
+        double[] temps = { 25.1, 25.0, 24.9, 25.0, 25.1, 25.1, 25.0, 24.9 };
+        var compensated = DS1923Calibration.ApplySaturationDriftAndClamp(series, temps, 3600, true, false);
+        Assert.Equal(90.243, compensated[^1], 2);
+
+        // < 70 %RH must never be modified
+        double[] mixed = { 55.0, 69.9, 85.0, 85.0, 60.0 };
+        double[] tMixed = { 25.0, 25.0, 25.0, 25.0, 25.0 };
+        var noDrift = DS1923Calibration.ApplySaturationDriftAndClamp(mixed, tMixed, 3600, false, false);
+        var withDrift = DS1923Calibration.ApplySaturationDriftAndClamp(mixed, tMixed, 3600, true, false);
+        Assert.Equal(noDrift[0], withDrift[0], 6);
+        Assert.Equal(noDrift[1], withDrift[1], 6);
+        Assert.Equal(noDrift[4], withDrift[4], 6);
+        Assert.True(withDrift[2] < noDrift[2]);
+        Assert.True(withDrift[3] < withDrift[2]);
+    }
+
+    [Fact]
+    public void DS1922TAndDS1921FormulasMatchDatasheets()
+    {
+        Assert.Equal(1.0, ThermochronModel.Ds1922T.TempOffsetC());
+        Assert.Equal(90.0, ThermochronModel.Ds1922T.TempTr1());
+        Assert.Equal(100.0, DS1923Calibration.RawTemperatureCelsius(0x00, 202, true, 1.0), 4);
+
+        Assert.Equal(20.0, ThermochronModel.Ds1921G.DecodeDS1921Temperature(120), 3);
+        Assert.Equal(36.5, ThermochronModel.Ds1921H.DecodeDS1921Temperature(176), 3);
+        Assert.Equal(15.0, ThermochronModel.Ds1921Z.DecodeDS1921Temperature(164), 3);
+    }
+
+    [Fact]
+    public void DS1925EpochAndSignedTemperatureDecoding()
+    {
+        Assert.Equal(25.5, DS1925Driver.DecodeTemperature(0x98, 0x01, true), 4);
+        Assert.Equal(-10.25, DS1925Driver.DecodeTemperature(0x5C, 0xFF, true), 4);
+        Assert.Equal(25.0, DS1925Driver.DecodeTemperature(0x00, 130, false), 4);
+
+        var dt = DateTimeOffset.FromUnixTimeSeconds(1_780_000_123);
+        byte[] encoded = DS1925Driver.EncodeEpochDate(dt);
+        Assert.Equal(dt, DS1925Driver.DecodeEpochDate(encoded));
+    }
+
+    [Fact]
+    public async Task All8SimulatedModelsWorkEndToEndWithCsvAndXlsx()
+    {
+        foreach (var model in Enum.GetValues<ThermochronModel>())
+        {
+            var sim = new SimulatedThermochronTransport(model);
+            await sim.OpenAsync();
+            var devices = await sim.SearchDevicesAsync();
+            Assert.Equal(2, devices.Count);
+
+            IThermochronDriver driver = sim.DeviceRom.FamilyCode switch
+            {
+                0x21 => new DS1921Driver(sim, sim.DeviceRom),
+                0x53 => new DS1925Driver(sim, sim.DeviceRom),
+                _ => new DS1923Driver(sim, sim.DeviceRom)
+            };
+
+            var status = await driver.ReadStatusAsync();
+            Assert.Equal(model, status.DeviceModel);
+            Assert.Equal(model.SupportsHumidity(), status.HumidityLoggingEnabled);
+
+            var mission = await driver.ReadMissionDataAsync();
+            Assert.Equal(24, mission.Samples.Count);
+            Assert.NotNull(mission.Samples[0].CalibratedTemperatureC);
+
+            string csv = CsvExporter.ExportTemperatureCsv(mission, TemperatureUnit.Celsius);
+            Assert.Contains($"1-Wire/iButton Part Number: {model.DisplayName()}", csv);
+
+            byte[] xlsx = XlsxTemplateExporter.ExportTemplateWorkbook(mission, TemperatureUnit.Celsius);
+            using var ms = new MemoryStream(xlsx);
+            using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+            Assert.NotNull(zip.GetEntry("xl/worksheets/sheet1.xml"));
+            Assert.Equal(model.SupportsHumidity(), zip.GetEntry("xl/worksheets/sheet2.xml") is not null);
+        }
+    }
+}

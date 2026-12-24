@@ -117,3 +117,12 @@ For offline UI testing without physical hardware, run `./scripts/dev.sh` (Debug 
 ## Classic Edition
 
 Need 1:1 parity with the original Windows 1-Wire Viewer tabs? **FAME Hygrochron Classic** is maintained on the [`classic` branch](https://github.com/geogkikas/FAME-OneWire/tree/classic) with a separate app name and bundle ID so both editions can be installed side-by-side in `/Applications`.
+
+## Windows Edition (`windows/`)
+
+A matching **C# / .NET 8 + Avalonia UI** port lives in [`windows/`](./windows) and uses Analog Devices / Maxim's official **1-Wire TMEX driver (`IBFS64.dll`)** so it runs plug-and-play alongside the original Windows OneWireViewer with zero driver conflicts.
+
+```bash
+dotnet test windows/FAMEOneWire.sln
+dotnet publish windows/src/FAMEOneWire.App/FAMEOneWire.App.csproj -c Release -r win-x64 --self-contained true
+```

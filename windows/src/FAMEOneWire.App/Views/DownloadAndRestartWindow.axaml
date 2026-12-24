@@ -1,0 +1,114 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FAMEOneWire.App.Views.DownloadAndRestartWindow"
+        Title="Download &amp; Restart Mission"
+        Width="680" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="#28282A">
+  <StackPanel Margin="20" Spacing="14">
+    <StackPanel>
+      <TextBlock Text="Download &amp; Restart Mission" FontSize="20" FontWeight="SemiBold" />
+      <TextBlock Text="Save verified exports before clearing memory and starting the next run" FontSize="12" Foreground="#98989D" />
+    </StackPanel>
+
+    <!-- Step 1 Card -->
+    <Border Classes="card" Padding="14">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Background="#0A84FF" CornerRadius="11" Width="22" Height="22">
+            <TextBlock Text="1" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock Text="Export &amp; Verify Existing Data" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Text="Save verified files before clearing the sensor" FontSize="11" Foreground="#98989D" />
+          </StackPanel>
+          <Border Grid.Column="2" Name="Step1StatusPill" Background="#382818" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+            <TextBlock Name="Step1StatusText" Text="Select folder" Foreground="#FF9F0A" FontSize="11" FontWeight="SemiBold" />
+          </Border>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Name="FolderText" Text="No folder selected" FontFamily="Consolas,Menlo,monospace" FontSize="12" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Choose Folder…" Click="OnChooseFolderClick" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Participant ID:" VerticalAlignment="Center" />
+          <TextBox Name="ParticipantIdBox" Watermark="e.g. HA07" Width="150" TextChanged="OnInputsChanged" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <CheckBox Name="TempCsvCheck" Content="Temperature CSV" IsChecked="True" IsCheckedChanged="OnInputsChanged" />
+          <CheckBox Name="HumCsvCheck" Content="Humidity CSV" IsChecked="True" IsCheckedChanged="OnInputsChanged" />
+          <CheckBox Name="CombinedCsvCheck" Content="Combined CSV" IsChecked="True" IsCheckedChanged="OnInputsChanged" />
+          <CheckBox Name="XlsxCheck" Content="Template (.xlsx)" IsChecked="False" IsCheckedChanged="OnInputsChanged" />
+        </StackPanel>
+
+        <StackPanel Spacing="2">
+          <TextBlock Text="Preview:" FontSize="11" FontWeight="SemiBold" Foreground="#98989D" />
+          <TextBlock Name="PreviewText" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#AEAEB2" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Step 2 Card -->
+    <Border Classes="card" Padding="14">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Background="#30D158" CornerRadius="11" Width="22" Height="22">
+            <TextBlock Text="2" Foreground="Black" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock Text="Configure Next Mission" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Text="Applied automatically after files are verified" FontSize="11" Foreground="#98989D" />
+          </StackPanel>
+          <Border Grid.Column="2" Background="#3A3A3D" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+            <TextBlock Name="ModelPillText" Text="DS1923" FontSize="11" FontWeight="SemiBold" Foreground="#E5E5EA" />
+          </Border>
+        </Grid>
+
+        <Grid ColumnDefinitions="110,*">
+          <TextBlock Text="Study Preset" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Name="PresetCombo" HorizontalAlignment="Stretch" SelectionChanged="OnPresetChanged" />
+        </Grid>
+
+        <Grid ColumnDefinitions="110,70,*,Auto">
+          <TextBlock Text="Sample Rate (s)" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Name="SampleRateBox" Text="600" TextChanged="OnConfigChanged" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0">
+            <Button Content="30s" Tag="30" Click="OnQuickRateClick" Name="Quick30sBtn" Padding="6,3" FontSize="11" />
+            <Button Content="1m" Tag="60" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
+            <Button Content="5m" Tag="300" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
+            <Button Content="10m" Tag="600" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
+            <Button Content="15m" Tag="900" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
+            <Button Content="30m" Tag="1800" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="3" Name="RolloverToggle" Content="Rollover" IsCheckedChanged="OnConfigChanged" />
+        </Grid>
+
+        <Grid ColumnDefinitions="110,*">
+          <TextBlock Text="Temp Res" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Name="TempResCombo" Width="220" SelectionChanged="OnConfigChanged" />
+        </Grid>
+
+        <Grid ColumnDefinitions="110,*" Name="HumResRow">
+          <TextBlock Text="Humidity Res" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Name="HumResCombo" Width="220" SelectionChanged="OnConfigChanged" />
+        </Grid>
+
+        <Border Classes="elevated" Padding="8">
+          <TextBlock Name="CapacitySummaryText" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#AEAEB2" />
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <TextBlock Name="StatusText" FontSize="12" Foreground="#FF453A" IsVisible="False" />
+
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <TextBlock Text="Safety: iButton is never cleared unless files are verified on disk." FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Cancel" Click="OnCancelClick" Margin="0,0,8,0" Padding="12,6" />
+      <Button Grid.Column="2" Name="RunBtn" Content="Download, Save &amp; Restart" Click="OnRunClick" Background="#0A84FF" Foreground="White" Padding="14,6" />
+    </Grid>
+  </StackPanel>
+</Window>
