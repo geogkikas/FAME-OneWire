@@ -1,0 +1,78 @@
+<div align="center">
+  <img src="../macos/Resources/AppIcon.png" alt="FAME OneWire Windows Icon" width="96" />
+  <h1>FAME OneWire — Windows</h1>
+  <p><strong>Native Windows x64 application built with C# / .NET 8 and Avalonia UI, powered by Maxim's official 1-Wire TMEX driver (<code>IBFS64.dll</code>).</strong></p>
+
+  <p>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
+    <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 8" />
+    <img src="https://img.shields.io/badge/UI-Avalonia%2011-8B44AC?style=flat-square" alt="Avalonia 11" />
+  </p>
+</div>
+
+---
+
+## Driver Coexistence (`IBFS64.dll`)
+
+> [!IMPORTANT]
+> **Plug-and-Play Alongside OneWireViewer:** Unlike `libusb` / WinUSB tools that require replacing the Windows driver with Zadig, **FAME OneWire** calls Analog Devices / Maxim's official 64-bit 1-Wire Drivers (`IBFS64.dll`) directly. Both **OneWireViewer** and **FAME OneWire** work on the same machine with zero driver conflicts.
+
+1. Install the official **1-Wire Drivers (x64)** from Analog Devices / Maxim (included with OneWireViewer or available separately).
+2. Plug in your **DS9490R#** USB adapter and seat one supported iButton on the probe.
+
+## Installation
+
+### Option 1: Prebuilt Executable via GitHub Releases (Recommended)
+
+> [!NOTE]
+> Every `v*` tag is automatically built, tested, and published as a self-contained single-file executable by [GitHub Actions](../.github/workflows/release.yml). No `.NET` runtime installation is required.
+
+1. Download `FAME-OneWire-v...-Windows-x64.zip` from **Releases**.
+2. Extract the archive and run `FAMEOneWire.exe`.
+
+### Option 2: Build from Source
+
+Requires the **[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)**.
+
+```powershell
+git clone --depth 1 --branch main https://github.com/geogkikas/FAME-OneWire.git
+cd FAME-OneWire/windows
+dotnet test FAMEOneWire.sln --configuration Release
+dotnet publish src/FAMEOneWire.App/FAMEOneWire.App.csproj `
+  --configuration Release `
+  --runtime win-x64 `
+  --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  --output publish/FAMEOneWire-win-x64
+```
+
+## Architecture & Layout
+
+```text
+windows/
+├── FAMEOneWire.sln
+├── src/
+│   ├── FAMEOneWire.Core/        # IOneWireTransport, TmexNative (IBFS64.dll), CRC, DS1923/DS1921/DS1925 drivers, calibration, CSV & XLSX export
+│   └── FAMEOneWire.App/         # Avalonia 11 MVVM desktop app, ScottPlot 5 dual-axis charts, Mission & Download/Restart dialogs
+└── tests/
+    └── FAMEOneWire.Core.Tests/  # xUnit protocol, calibration, analytics & driver tests (SimulatedThermochronTransport)
+```
+
+## Development
+
+Run tests and launch locally:
+
+```powershell
+cd windows
+dotnet test FAMEOneWire.sln
+dotnet run --project src/FAMEOneWire.App/FAMEOneWire.App.csproj
+```
+
+> [!NOTE]
+> Debug builds expose a **Simulator** dropdown in the top bar to test all 8 iButton models (`DS1923`, `DS1922L/T/E`, `DS1921G/H/Z`, `DS1925`) without physical hardware. Release builds hide all simulator UI.
+
+## Troubleshooting
+
+- **`IBFS64.dll` not found:** Install the 64-bit Analog Devices / Maxim 1-Wire Drivers package (available alongside OneWireViewer).
+- **Port in use / Adapter not detected:** Do not poll the same DS9490R# port simultaneously in both OneWireViewer and FAME OneWire — close one app before connecting in the other.

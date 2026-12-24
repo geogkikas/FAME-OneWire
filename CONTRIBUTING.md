@@ -1,30 +1,33 @@
-# Contributing to FAME Hygrochron
+# Contributing to FAME OneWire
 
-Thank you for contributing to **FAME Hygrochron** (`FAME-Hygrochron`).
+Thank you for contributing to **FAME OneWire** (`FAME-OneWire`).
 
 ## Branch Model
 
 This repository maintains two parallel product branches:
 
-- `main` (`v2.x`) — **FAME Hygrochron**: streamlined macOS Researcher UX.
-- `classic` (`v1.x-classic`) — **FAME Hygrochron Classic**: 1:1 Windows OneWireViewer parity UI.
+- `main` (`v2.x`) — **FAME OneWire**: cross-platform Researcher UX (`macos/` Swift 6 + `windows/` C#/.NET 8).
+- `classic` (`v1.x-classic`) — **FAME Hygrochron Classic**: 1:1 Windows OneWireViewer parity UI (macOS only).
 
-Shared documentation, governance files (`.github/`, `CONTRIBUTING.md`, `LICENSE`, `docs/`), and core `OneWireCore` fixes should be kept in sync across both branches when applicable.
+Shared documentation, governance files (`.github/`, `CONTRIBUTING.md`, `LICENSE`, `docs/`), and core driver fixes should be kept in sync when applicable.
 
 ## Hardware Safety Rules
 
 > [!CAUTION]
-> **Never** run automated tests or unverified write commands against a physical DS1923 iButton that holds active mission data.
-> Always use `SimulatedDS1923Transport` for unit and integration tests.
+> **Never** run automated tests or unverified write commands against a physical iButton that holds active mission data.
+> Always use `SimulatedThermochronTransport` for unit and integration tests.
 
 ## Development & Testing
 
 ```bash
-# Run unit tests (uses SimulatedDS1923Transport)
-swift test
+# macOS unit tests (uses SimulatedThermochronTransport)
+cd macos && swift test
 
-# Build & package the macOS .app bundle into build/
-./scripts/bundle_app.sh
+# Build & package the macOS .app bundle into macos/build/
+cd macos && ./scripts/bundle_app.sh
+
+# Windows unit tests (uses SimulatedThermochronTransport)
+dotnet test windows/FAMEOneWire.sln
 ```
 
 ## Commit Convention
@@ -41,5 +44,5 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 ## Pull Requests
 
 1. Fork or branch from `main` (or `classic` for Classic-only changes).
-2. Ensure `swift test` passes with zero errors.
+2. Ensure `swift test` (in `macos/`) and `dotnet test windows/FAMEOneWire.sln` pass with zero errors.
 3. Fill out `.github/pull_request_template.md` completely.
