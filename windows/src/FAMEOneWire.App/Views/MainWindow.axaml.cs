@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using FAMEOneWire.App.ViewModels;
 using FAMEOneWire.Core.Bus;
 using FAMEOneWire.Core.Devices;
@@ -53,6 +54,11 @@ public partial class MainWindow : Window
 
     private void RefreshUiFromViewModel()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshUiFromViewModel);
+            return;
+        }
         if (_vm is null) return;
 
         ConnectionDot.Fill = _vm.IsSimulatorMode

@@ -78,7 +78,7 @@ public partial class MainWindowViewModel : ObservableObject
         _clockTickTimer.Tick += (_, _) => UpdateDisplayedClock();
         _clockTickTimer.Start();
 
-        _ = ReconnectTransportAsync();
+        Dispatcher.UIThread.Post(() => _ = ReconnectTransportAsync());
     }
 
     public AppSettings Settings => _settings;
@@ -225,7 +225,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             IsAdapterConnected = false;
             AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
-            ErrorMessage = IsSimulatorMode ? ex.Message : null;
+            ErrorMessage = ex.Message;
         }
         OnPropertyChanged(nameof(WindowTitle));
     }
@@ -242,12 +242,13 @@ public partial class MainWindowViewModel : ObservableObject
                 AdapterStatusText = _transport.AdapterLabel;
                 ErrorMessage = null;
             }
-            catch
+            catch (Exception ex)
             {
                 IsAdapterConnected = false;
                 Devices.Clear();
                 SelectedRom = null;
                 AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+                ErrorMessage = ex.Message;
                 OnPropertyChanged(nameof(WindowTitle));
                 return;
             }
@@ -286,7 +287,7 @@ public partial class MainWindowViewModel : ObservableObject
             _deviceClock = null;
             _clockSyncedAt = null;
             AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
-            ErrorMessage = IsSimulatorMode ? ex.Message : null;
+            ErrorMessage = ex.Message;
         }
         OnPropertyChanged(nameof(WindowTitle));
     }

@@ -1,18 +1,19 @@
-using System.Runtime.InteropServices;
 using FAMEOneWire.Core.Bus;
 
 namespace FAMEOneWire.Core.Transport;
 
 /// <summary>
 /// Official Maxim TMEX (<c>IBFS64.dll</c>) USB transport for DS9490R# on Windows x64.
-/// Uses short-lived TMEX sessions when probing/executing transactions so Maxim OneWireViewer
-/// and FAME OneWire can coexist on the same machine without driver replacement or port lockouts.
+/// Runs blocking TMEX P/Invoke calls off the UI thread and allocates the required 15,360-byte state buffer.
 /// </summary>
 public sealed class TmexUsbTransport : IOneWireTransport
 {
+    private const int MaxBlockStreamChunk = 64;
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private int _sessionHandle;
     private short _portNum = 1;
+    private short _portType = TmexNative.PortTypeUsb;
     private bool _isConnected;
 
     public string AdapterLabel => _isConnected ? $"DS9490 USB{_portNum} (TMEX)" : "DS9490R# Not Connected";
@@ -26,25 +27,59 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            CloseSessionCore();
-            for (short port = 1; port <= 4; port++)
+            await Task.Run(() =>
             {
-                int handle = TryOpenPort(port);
-                if (handle > 0)
+                CloseSessionCore();
+                bool sawBusyPort = false;
+
+                // 1. Try Maxim's configured default 1-Wire port first (if set in 1-Wire Drivers)
+                short defaultPort = 0;
+                short defaultType = 0;
+                if (TmexNative.TMReadDefaultPort(ref defaultPort, ref defaultType) == 1 && defaultPort > 0 && defaultType > 0)
                 {
-                    _portNum = port;
-                    _sessionHandle = handle;
-                    _isConnected = true;
-                    return;
+                    int defHandle = TryOpenPort(defaultPort, defaultType, out bool busy);
+                    if (defHandle > 0)
+                    {
+                        _portNum = defaultPort;
+                        _portType = defaultType;
+                        _sessionHandle = defHandle;
+                        _isConnected = true;
+                        return;
+                    }
+                    sawBusyPort |= busy;
                 }
-            }
-            _isConnected = false;
-            throw new OneWireException("No DS9490R# USB adapter found via Maxim 1-Wire Drivers (IBFS64.dll).");
+
+                // 2. Scan USB ports 1..15 (PortType 6 = DS9490R# / DS2490)
+                for (short port = 1; port <= 15; port++)
+                {
+                    int handle = TryOpenPort(port, TmexNative.PortTypeUsb, out bool busy);
+                    if (handle > 0)
+                    {
+                        _portNum = port;
+                        _portType = TmexNative.PortTypeUsb;
+                        _sessionHandle = handle;
+                        _isConnected = true;
+                        return;
+                    }
+                    sawBusyPort |= busy;
+                }
+
+                _isConnected = false;
+                if (sawBusyPort)
+                    throw new OneWireException("DS9490R# port is in use (close OneWireViewer and click Retry).");
+
+                throw new OneWireException("No DS9490R# USB adapter found via Maxim 1-Wire Drivers (IBFS64.dll).");
+            }, ct);
         }
         catch (DllNotFoundException ex)
         {
             _isConnected = false;
             throw new OneWireException("Maxim 1-Wire Drivers (IBFS64.dll) not installed. Install the official Analog Devices 1-Wire x64 driver.", ex);
+        }
+        catch (BadImageFormatException ex)
+        {
+            _isConnected = false;
+            throw new OneWireException("IBFS64.dll architecture mismatch. Install the 64-bit (x64) Maxim 1-Wire Drivers.", ex);
         }
         finally
         {
@@ -71,9 +106,12 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            short res = TmexNative.TMTouchReset(handle);
-            return res is 1 or 2; // 1 = presence pulse, 2 = alarming presence
+            return await Task.Run(() =>
+            {
+                int handle = EnsureSession();
+                short res = TmexNative.TMTouchReset(handle);
+                return res is 1 or 2; // 1 = presence pulse, 2 = alarming presence
+            }, ct);
         }
         finally
         {
@@ -86,44 +124,47 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            var state = new byte[512];
-            var found = new List<RomAddress>();
-            short[] romWords = new short[8];
-
-            short hasNext = alarmingOnly
-                ? TmexNative.TMFirstAlarm(handle, state)
-                : TmexNative.TMFirst(handle, state);
-
-            while (hasNext == 1)
+            return await Task.Run<IReadOnlyList<RomAddress>>(() =>
             {
-                romWords[0] = 0; // 0 = read ROM from stateBuf
-                if (TmexNative.TMRom(handle, state, romWords) == 1)
+                int handle = EnsureSession();
+                var state = new byte[TmexNative.StateBufferSize];
+                var found = new List<RomAddress>();
+                short[] romWords = new short[8];
+
+                short hasNext = alarmingOnly
+                    ? TmexNative.TMFirstAlarm(handle, state)
+                    : TmexNative.TMFirst(handle, state);
+
+                while (hasNext == 1)
                 {
-                    byte[] wire = new byte[8];
-                    for (int i = 0; i < 8; i++) wire[i] = (byte)(romWords[i] & 0xFF);
-                    try
+                    romWords[0] = 0; // 0 = read ROM from stateBuf
+                    if (TmexNative.TMRom(handle, state, romWords) == 1)
                     {
-                        found.Add(new RomAddress(wire));
+                        byte[] wire = new byte[8];
+                        for (int i = 0; i < 8; i++) wire[i] = (byte)(romWords[i] & 0xFF);
+                        try
+                        {
+                            found.Add(new RomAddress(wire));
+                        }
+                        catch
+                        {
+                            // Skip corrupted search result
+                        }
                     }
-                    catch
-                    {
-                        // Skip corrupted search result
-                    }
+                    hasNext = alarmingOnly
+                        ? TmexNative.TMNextAlarm(handle, state)
+                        : TmexNative.TMNext(handle, state);
                 }
-                hasNext = alarmingOnly
-                    ? TmexNative.TMNextAlarm(handle, state)
-                    : TmexNative.TMNext(handle, state);
-            }
 
-            if (hasNext < 0)
-            {
-                CloseSessionCore();
-                _isConnected = false;
-                throw new OneWireException($"TMEX bus search failed (code {hasNext}).");
-            }
+                if (hasNext < 0)
+                {
+                    CloseSessionCore();
+                    _isConnected = false;
+                    throw new OneWireException($"TMEX bus search failed (code {hasNext}).");
+                }
 
-            return found;
+                return found;
+            }, ct);
         }
         finally
         {
@@ -136,17 +177,20 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            short reset = TmexNative.TMTouchReset(handle);
-            if (reset is not (1 or 2))
-                throw OneWireException.NoPresencePulse();
+            await Task.Run(() =>
+            {
+                int handle = EnsureSession();
+                short reset = TmexNative.TMTouchReset(handle);
+                if (reset is not (1 or 2))
+                    throw OneWireException.NoPresencePulse();
 
-            var packet = new byte[9];
-            packet[0] = 0x55; // Match ROM
-            Array.Copy(rom.WireBytes, 0, packet, 1, 8);
-            short res = TmexNative.TMBlockStream(handle, packet, (short)packet.Length);
-            if (res < 0)
-                throw new OneWireException($"TMBlockStream MatchROM failed (code {res}).");
+                var packet = new byte[9];
+                packet[0] = 0x55; // Match ROM
+                Array.Copy(rom.WireBytes, 0, packet, 1, 8);
+                short res = TmexNative.TMBlockStream(handle, packet, (short)packet.Length);
+                if (res < 0)
+                    throw new OneWireException($"TMBlockStream MatchROM failed (code {res}).");
+            }, ct);
         }
         finally
         {
@@ -160,11 +204,20 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            byte[] buf = bytes.ToArray();
-            short res = TmexNative.TMBlockStream(handle, buf, (short)buf.Length);
-            if (res < 0)
-                throw new OneWireException($"TMBlockStream write failed (code {res}).");
+            byte[] all = bytes.ToArray();
+            await Task.Run(() =>
+            {
+                int handle = EnsureSession();
+                for (int offset = 0; offset < all.Length; offset += MaxBlockStreamChunk)
+                {
+                    int len = Math.Min(MaxBlockStreamChunk, all.Length - offset);
+                    var chunk = new byte[len];
+                    Array.Copy(all, offset, chunk, 0, len);
+                    short res = TmexNative.TMBlockStream(handle, chunk, (short)len);
+                    if (res < 0)
+                        throw new OneWireException($"TMBlockStream write failed (code {res}).");
+                }
+            }, ct);
         }
         finally
         {
@@ -178,12 +231,21 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            byte[] buf = Enumerable.Repeat((byte)0xFF, count).ToArray();
-            short res = TmexNative.TMBlockStream(handle, buf, (short)buf.Length);
-            if (res < 0)
-                throw new OneWireException($"TMBlockStream read failed (code {res}).");
-            return buf;
+            return await Task.Run(() =>
+            {
+                int handle = EnsureSession();
+                var result = new byte[count];
+                for (int offset = 0; offset < count; offset += MaxBlockStreamChunk)
+                {
+                    int len = Math.Min(MaxBlockStreamChunk, count - offset);
+                    var chunk = Enumerable.Repeat((byte)0xFF, len).ToArray();
+                    short res = TmexNative.TMBlockStream(handle, chunk, (short)len);
+                    if (res < 0)
+                        throw new OneWireException($"TMBlockStream read failed (code {res}).");
+                    Array.Copy(chunk, 0, result, offset, len);
+                }
+                return result;
+            }, ct);
         }
         finally
         {
@@ -197,10 +259,17 @@ public sealed class TmexUsbTransport : IOneWireTransport
         await _gate.WaitAsync(ct);
         try
         {
-            int handle = EnsureSession();
-            TmexNative.TMOneWireLevel(handle, 1, TmexNative.LevelStrongPullup, TmexNative.PrimedNone);
+            int handle = await Task.Run(() =>
+            {
+                int h = EnsureSession();
+                TmexNative.TMOneWireLevel(h, TmexNative.LevelSet, TmexNative.LevelStrongPullup, TmexNative.PrimedNone);
+                return h;
+            }, ct);
             await Task.Delay(milliseconds, ct);
-            TmexNative.TMOneWireLevel(handle, 1, TmexNative.LevelNormal, TmexNative.PrimedNone);
+            await Task.Run(() =>
+            {
+                TmexNative.TMOneWireLevel(handle, TmexNative.LevelSet, TmexNative.LevelNormal, TmexNative.PrimedNone);
+            }, CancellationToken.None);
         }
         finally
         {
@@ -213,7 +282,7 @@ public sealed class TmexUsbTransport : IOneWireTransport
         if (_sessionHandle > 0 && TmexNative.TMValidSession(_sessionHandle) == 1)
             return _sessionHandle;
 
-        int handle = TryOpenPort(_portNum);
+        int handle = TryOpenPort(_portNum, _portType, out _);
         if (handle > 0)
         {
             _sessionHandle = handle;
@@ -224,10 +293,17 @@ public sealed class TmexUsbTransport : IOneWireTransport
         throw new OneWireException("DS9490R# TMEX session is no longer valid.");
     }
 
-    private static int TryOpenPort(short portNum)
+    private static int TryOpenPort(short portNum, short portType, out bool portBusy)
     {
-        int handle = TmexNative.TMExtendedStartSession(portNum, TmexNative.PortTypeUsb, IntPtr.Zero);
-        if (handle <= 0) return -1;
+        portBusy = false;
+        int handle = TmexNative.TMExtendedStartSession(portNum, portType, IntPtr.Zero);
+        if (handle == 0)
+        {
+            portBusy = true;
+            return -1;
+        }
+        if (handle < 0) return -1;
+
         if (TmexNative.TMSetup(handle) != 1)
         {
             TmexNative.TMEndSession(handle);

@@ -5,6 +5,7 @@
         x:Class="FAMEOneWire.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding WindowTitle}"
+        Icon="/Assets/AppIcon.ico"
         Width="1240" Height="780"
         MinWidth="1020" MinHeight="650"
         Background="#28282A">
@@ -16,7 +17,7 @@
         <!-- Left: Device Switcher Button + Flyout -->
         <Button Grid.Column="0" Background="#323234" BorderBrush="#48484C" BorderThickness="1" Padding="10,6">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse Width="8" Height="8" Fill="{Binding IsAdapterConnected, Converter={x:Static ObjectConverters.IsNotNull}}" Name="ConnectionDot" />
+            <Ellipse Width="8" Height="8" Fill="#8E8E93" Name="ConnectionDot" />
             <TextBlock Text="{Binding ToolbarDeviceLabel}" FontWeight="SemiBold" Foreground="#F2F2F7" />
             <TextBlock Text="▾" Foreground="#98989D" />
           </StackPanel>
@@ -104,12 +105,15 @@
     <Grid>
       <!-- Empty State 1: No USB Adapter -->
       <Border IsVisible="{Binding !IsAdapterConnected}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="28" Width="450">
+              Classes="card" Padding="28" Width="460">
         <StackPanel Spacing="14" HorizontalAlignment="Center">
-          <TextBlock Text="🔌" FontSize="32" HorizontalAlignment="Center" />
+          <Image Source="/Assets/AppIcon.png" Width="56" Height="56" HorizontalAlignment="Center" />
           <TextBlock Text="No USB Adapter Connected" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
           <TextBlock Text="Connect your DS9490R# 1-Wire USB adapter (via Maxim 1-Wire Drivers / IBFS64.dll) to read and configure iButton data loggers."
                      TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          <TextBlock Text="{Binding ErrorMessage}"
+                     IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="#FF9F0A" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" />
           <Border Classes="elevated" Padding="12">
             <StackPanel Spacing="6">
               <TextBlock Text="1. Plug the DS9490R# adapter into a USB port" FontSize="12" />

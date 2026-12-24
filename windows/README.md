@@ -54,6 +54,7 @@ Requires **Git** and the **[.NET 10 SDK (LTS)](https://dotnet.microsoft.com/down
       $lnk = $wsh.CreateShortcut((Join-Path $dir "FAME OneWire.lnk"))
       $lnk.TargetPath = Join-Path $installDir "FAMEOneWire.exe"
       $lnk.WorkingDirectory = $installDir
+      $lnk.IconLocation = "$(Join-Path $installDir 'FAMEOneWire.exe'),0"
       $lnk.Save()
     }
     Write-Host "Installed to $installDir (Desktop & Start Menu shortcuts created)."
