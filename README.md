@@ -44,7 +44,7 @@ Prebuilt binaries for both **macOS (arm64)** and **Windows (x64)** are published
 | Platform | Tech Stack | USB Driver | Guide |
 | :--- | :--- | :--- | :--- |
 | **macOS 14+ (Apple Silicon)** | Swift 6 + SwiftUI | `libusb-1.0` (bundled) | [macos/README.md](./macos/README.md) |
-| **Windows 10 / 11 (x64)** | C# / .NET 8 + Avalonia UI | Maxim `IBFS64.dll` (TMEX) | [windows/README.md](./windows/README.md) |
+| **Windows 10 / 11 (x64)** | C# / .NET 10 + Avalonia UI | Maxim `IBFS64.dll` (TMEX) | [windows/README.md](./windows/README.md) |
 
 > [!TIP]
 > **Windows Driver Coexistence:** Because the Windows edition uses Maxim's official `IBFS64.dll` API instead of WinUSB/libusb, you can keep **OneWireViewer** and **FAME OneWire** installed on the same PC with zero driver conflicts.
@@ -59,7 +59,7 @@ FAME-OneWire/
 │   ├── Tests/                 # 51 unit & driver tests (SimulatedThermochronTransport)
 │   ├── Resources/             # AppIcon.icns / AppIcon.png
 │   └── scripts/               # dev.sh & bundle_app.sh
-├── windows/                   # Native Windows app (C# / .NET 8 / Avalonia UI / TMEX)
+├── windows/                   # Native Windows app (C# / .NET 10 / Avalonia UI / TMEX)
 │   ├── FAMEOneWire.sln
 │   ├── src/                   # FAMEOneWire.Core & FAMEOneWire.App
 │   └── tests/                 # xUnit core & driver tests

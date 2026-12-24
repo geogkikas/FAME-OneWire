@@ -6,7 +6,7 @@ Thank you for contributing to **FAME OneWire** (`FAME-OneWire`).
 
 This repository maintains two parallel product branches:
 
-- `main` (`v2.x`) — **FAME OneWire**: cross-platform Researcher UX (`macos/` Swift 6 + `windows/` C#/.NET 8).
+- `main` (`v2.x`) — **FAME OneWire**: cross-platform Researcher UX (`macos/` Swift 6 + `windows/` C#/.NET 10).
 - `classic` (`v1.x-classic`) — **FAME Hygrochron Classic**: 1:1 Windows OneWireViewer parity UI (macOS only).
 
 Shared documentation, governance files (`.github/`, `CONTRIBUTING.md`, `LICENSE`, `docs/`), and core driver fixes should be kept in sync when applicable.
