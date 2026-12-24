@@ -1,11 +1,12 @@
 <div align="center">
   <img src="../macos/Resources/AppIcon.png" alt="FAME OneWire Windows Icon" width="96" />
   <h1>FAME OneWire — Windows</h1>
-  <p><strong>Native Windows x64 application built with C# / .NET 10 and Avalonia UI, powered by Maxim's official 1-Wire TMEX driver (<code>IBFS64.dll</code>).</strong></p>
+  <p><strong>Native Windows x64 application built with C# / .NET 10 LTS and Avalonia UI, powered by Maxim's official 1-Wire TMEX driver (<code>IBFS64.dll</code>).</strong></p>
 
   <p>
+    <a href="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-windows.yml"><img src="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-windows.yml/badge.svg" alt="CI — Windows" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
-    <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10" />
+    <img src="https://img.shields.io/badge/.NET-10.0%20LTS-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10 LTS" />
     <img src="https://img.shields.io/badge/UI-Avalonia%2011-8B44AC?style=flat-square" alt="Avalonia 11" />
   </p>
 </div>
@@ -25,14 +26,14 @@
 ### Option 1: Prebuilt Executable via GitHub Releases (Recommended)
 
 > [!NOTE]
-> Every `v*` tag is automatically built, tested, and published as a self-contained single-file executable by [GitHub Actions](../.github/workflows/release.yml). No `.NET` runtime installation is required.
+> Every `vX.Y.Z` or `windows-vX.Y.Z` tag is automatically built, tested, and published as a self-contained single-file executable by [GitHub Actions](../.github/workflows/release.yml). No `.NET` runtime installation is required.
 
-1. Download `FAME-OneWire-v...-Windows-x64.zip` from **Releases**.
+1. Download `FAME-OneWire-v...-Windows-x64.zip` from **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)**.
 2. Extract the archive and run `FAMEOneWire.exe`.
 
 ### Option 2: Build from Source
 
-Requires the **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)**.
+Requires the **[.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0)**.
 
 ```powershell
 git clone --depth 1 --branch main https://github.com/geogkikas/FAME-OneWire.git

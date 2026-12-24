@@ -4,6 +4,7 @@
   <p><strong>Native Apple Silicon SwiftUI application communicating directly with the DS9490R# USB adapter via <code>libusb-1.0</code>.</strong></p>
 
   <p>
+    <a href="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-macos.yml"><img src="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-macos.yml/badge.svg" alt="CI — macOS" /></a>
     <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
     <img src="https://img.shields.io/badge/swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   </p>
@@ -16,9 +17,9 @@
 ### Option 1: Prebuilt App via GitHub Releases (Recommended)
 
 > [!NOTE]
-> Every `v*` tag is automatically built, tested, and published as a `.zip` + `.sha256` by [GitHub Actions](../.github/workflows/release.yml). No Xcode or Homebrew is required.
+> Every `vX.Y.Z` or `macos-vX.Y.Z` tag is automatically built, tested, and published as a `.zip` + `.sha256` by [GitHub Actions](../.github/workflows/release.yml). No Xcode or Homebrew is required.
 
-1. Download the latest `FAME-OneWire-v...-macOS-arm64.zip` from **Releases**.
+1. Download the latest `FAME-OneWire-v...-macOS-arm64.zip` from **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)**.
 2. Unzip and move `FAME OneWire.app` into `/Applications`.
 3. Clear the macOS quarantine attribute once in **Terminal**:
    ```bash
@@ -76,7 +77,7 @@ macos/
 ├── Resources/             # AppIcon.icns & AppIcon.png
 └── scripts/
     ├── dev.sh             # Local debug / watch / release runner
-    └── bundle_app.sh      # Release build, dylib relinking, Info.plist, icon & ad-hoc codesign
+    └── bundle_app.sh      # Release build (supports APP_VERSION override), dylib relinking, Info.plist, icon & ad-hoc codesign
 ```
 
 Run the unit test suite from `macos/` (uses simulated transports — safe with live hardware connected):

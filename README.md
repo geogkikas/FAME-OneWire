@@ -4,6 +4,8 @@
   <p><strong>Cross-platform desktop suite by FAME Lab for the DS9490R# 1-Wire USB adapter and Thermochron / Hygrochron iButton data loggers on macOS and Windows.</strong></p>
 
   <p>
+    <a href="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-macos.yml"><img src="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-macos.yml/badge.svg" alt="CI — macOS" /></a>
+    <a href="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-windows.yml"><img src="https://github.com/geogkikas/FAME-OneWire/actions/workflows/ci-windows.yml/badge.svg" alt="CI — Windows" /></a>
     <img src="https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon)-000000?style=flat-square&logo=apple" alt="macOS 14+ Apple Silicon" />
     <img src="https://img.shields.io/badge/Windows-10%2F11%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
     <img src="https://img.shields.io/badge/hardware-DS1923%20%7C%20DS1922%20%7C%20DS1921%20%7C%20DS1925%20%2B%20DS9490R%23-2563EB?style=flat-square" alt="DS1923 | DS1922 | DS1921 | DS1925 + DS9490R#" />
@@ -39,12 +41,12 @@
 
 ## Platforms & Installation
 
-Prebuilt binaries for both **macOS (arm64)** and **Windows (x64)** are published automatically to **GitHub Releases** on every `v*` tag.
+Prebuilt binaries for both **macOS (arm64)** and **Windows (x64)** are published automatically to **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)** on `vX.Y.Z` (unified), `macos-vX.Y.Z`, and `windows-vX.Y.Z` tags.
 
 | Platform | Tech Stack | USB Driver | Guide |
 | :--- | :--- | :--- | :--- |
 | **macOS 14+ (Apple Silicon)** | Swift 6 + SwiftUI | `libusb-1.0` (bundled) | [macos/README.md](./macos/README.md) |
-| **Windows 10 / 11 (x64)** | C# / .NET 10 + Avalonia UI | Maxim `IBFS64.dll` (TMEX) | [windows/README.md](./windows/README.md) |
+| **Windows 10 / 11 (x64)** | C# / .NET 10 LTS + Avalonia UI | Maxim `IBFS64.dll` (TMEX) | [windows/README.md](./windows/README.md) |
 
 > [!TIP]
 > **Windows Driver Coexistence:** Because the Windows edition uses Maxim's official `IBFS64.dll` API instead of WinUSB/libusb, you can keep **OneWireViewer** and **FAME OneWire** installed on the same PC with zero driver conflicts.
@@ -59,12 +61,12 @@ FAME-OneWire/
 │   ├── Tests/                 # 51 unit & driver tests (SimulatedThermochronTransport)
 │   ├── Resources/             # AppIcon.icns / AppIcon.png
 │   └── scripts/               # dev.sh & bundle_app.sh
-├── windows/                   # Native Windows app (C# / .NET 10 / Avalonia UI / TMEX)
+├── windows/                   # Native Windows app (C# / .NET 10 LTS / Avalonia UI / TMEX)
 │   ├── FAMEOneWire.sln
 │   ├── src/                   # FAMEOneWire.Core & FAMEOneWire.App
 │   └── tests/                 # xUnit core & driver tests
 ├── docs/                      # Architecture notes & official iButton/DS2490 datasheets
-└── .github/workflows/         # macOS CI, Windows CI & unified v* Release workflow
+└── .github/workflows/         # ci-macos.yml, ci-windows.yml & release.yml
 ```
 
 - **Protocol & Datasheets:** [docs/datasheets/README.md](./docs/datasheets/README.md) and [docs/datasheets/THERMOCHRON_FAMILY_MIGRATION.md](./docs/datasheets/THERMOCHRON_FAMILY_MIGRATION.md)
