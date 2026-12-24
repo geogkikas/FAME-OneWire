@@ -56,10 +56,8 @@ private struct ChartCacheKey: Equatable {
     let tempCount: Int
     let rhCount: Int
     let dewCount: Int
-    let tempFirst: Double?
-    let tempLast: Double?
-    let rhFirst: Double?
-    let rhLast: Double?
+    let tempChecksum: Double
+    let rhChecksum: Double
 }
 
 private let chartTooltipFormatter: DateFormatter = {
@@ -310,10 +308,8 @@ struct CombinedMissionChartView: View {
             tempCount: tempPoints.count,
             rhCount: rhPoints.count,
             dewCount: dewPointPoints.count,
-            tempFirst: tempPoints.first?.value,
-            tempLast: tempPoints.last?.value,
-            rhFirst: rhPoints.first?.value,
-            rhLast: rhPoints.last?.value
+            tempChecksum: tempPoints.reduce(0.0) { $0 + $1.value },
+            rhChecksum: rhPoints.reduce(0.0) { $0 + $1.value }
         )
     }
 

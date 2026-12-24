@@ -107,4 +107,33 @@ final class DS1923CalibrationTests: XCTestCase {
         )
         XCTAssertEqual(cal.correctTemperature(20.5), 20.0, accuracy: 0.01)
     }
+
+    func testSaturationDriftNeverModifiesBelow70PercentAndReducesAbove70AfterOneHour() {
+        let series = [55.0, 69.9, 85.0, 85.0, 60.0]
+        let temps = [25.0, 25.0, 25.0, 25.0, 25.0]
+
+        let withoutDrift = DS1923Calibration.applySaturationDriftAndClamp(
+            humiditySeries: series,
+            temperaturesC: temps,
+            sampleRateSeconds: 3600,
+            applySaturationDrift: false,
+            limitTo0And100Percent: false
+        )
+        let withDrift = DS1923Calibration.applySaturationDriftAndClamp(
+            humiditySeries: series,
+            temperaturesC: temps,
+            sampleRateSeconds: 3600,
+            applySaturationDrift: true,
+            limitTo0And100Percent: false
+        )
+
+        // < 70 %RH samples must remain completely unchanged
+        XCTAssertEqual(withDrift[0], withoutDrift[0], accuracy: 0.000001)
+        XCTAssertEqual(withDrift[1], withoutDrift[1], accuracy: 0.000001)
+        XCTAssertEqual(withDrift[4], withoutDrift[4], accuracy: 0.000001)
+
+        // >= 70 %RH samples at >= 1 hour must be strictly reduced
+        XCTAssertLessThan(withDrift[2], withoutDrift[2])
+        XCTAssertLessThan(withDrift[3], withDrift[2])
+    }
 }

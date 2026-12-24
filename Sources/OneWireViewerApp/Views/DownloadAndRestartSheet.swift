@@ -8,8 +8,6 @@ struct DownloadAndRestartSheet: View {
 
     @State private var folderPath: String = ""
     @State private var participantID: String = ""
-    @State private var partNumber: Int = 1
-    @State private var usePartNumber: Bool = true
     @State private var includeTemp: Bool = true
     @State private var includeHum: Bool = true
     @State private var includeCombined: Bool = true
@@ -24,17 +22,66 @@ struct DownloadAndRestartSheet: View {
     @State private var errorText: String?
     @State private var completedFiles: [URL] = []
 
-    private var previewFilename: String {
-        guard let data = vm.missionData else {
-            let id = participantID.trimmingCharacters(in: .whitespacesAndNewlines)
-            return id.isEmpty ? "DS1923_<ROM>_combined.csv" : "\(id)_ibutton_COMBINED_part\(partNumber)_YYYYMMDD_to_YYYYMMDD.csv"
+    private let quickRates: [(label: String, seconds: Int)] = [
+        ("30s", 30),
+        ("1m", 60),
+        ("5m", 300),
+        ("10m", 600),
+        ("15m", 900),
+        ("30m", 1800)
+    ]
+
+    private var selectedPreset: DS1923StudyPreset? {
+        guard let id = selectedPresetID else { return nil }
+        return vm.studyPresets.first { $0.id == id }
+    }
+
+    private var isExportReady: Bool {
+        !folderPath.isEmpty && !previewFilenames.isEmpty
+    }
+
+    private var previewFilenames: [String] {
+        var names: [String] = []
+        let cleanID = participantID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let modelName = vm.selectedDeviceModel.displayName
+
+        func csvName(suffix: String, lower: String) -> String {
+            if let data = vm.missionData {
+                return CSVExporter.suggestedStudyFilename(
+                    participantID: participantID,
+                    partNumber: nil,
+                    suffix: suffix,
+                    data: data
+                )
+            }
+            return cleanID.isEmpty
+                ? "\(modelName)_<ROM>_\(lower).csv"
+                : "\(cleanID)_ibutton_\(suffix)_YYYYMMDD_to_YYYYMMDD.csv"
         }
-        return CSVExporter.suggestedStudyFilename(
-            participantID: participantID,
-            partNumber: usePartNumber ? partNumber : nil,
-            suffix: includeCombined ? "COMBINED" : (includeTemp ? "TEMP" : "HUM"),
-            data: data
-        )
+
+        if includeTemp {
+            names.append(csvName(suffix: "TEMP", lower: "temperature"))
+        }
+        if vm.supportsHumidity && includeHum {
+            names.append(csvName(suffix: "HUM", lower: "humidity"))
+        }
+        if vm.supportsHumidity && includeCombined {
+            names.append(csvName(suffix: "COMBINED", lower: "combined"))
+        }
+        if includeTemplateXLSX {
+            if let data = vm.missionData {
+                names.append(XLSXTemplateExporter.suggestedTemplateFilename(
+                    participantID: participantID,
+                    partNumber: nil,
+                    data: data
+                ))
+            } else {
+                names.append(cleanID.isEmpty
+                    ? "\(modelName)_<ROM>_template.xlsx"
+                    : "\(cleanID)_ibutton_TEMPLATE_YYYYMMDD_to_YYYYMMDD.xlsx")
+            }
+        }
+        return names
     }
 
     var body: some View {
@@ -59,7 +106,14 @@ struct DownloadAndRestartSheet: View {
                     .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            sectionCard(icon: "folder", title: "1. Export Destination & Filename", tint: .blue) {
+            stepSectionCard(
+                stepNumber: 1,
+                title: "Export & Verify Existing Data",
+                subtitle: "Save verified files before clearing the sensor",
+                tint: .blue,
+                statusText: isExportReady ? "Ready" : (folderPath.isEmpty ? "Select folder" : "Select format"),
+                statusTint: isExportReady ? .green : .orange
+            ) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(folderPath.isEmpty ? "No folder selected" : folderPath)
@@ -73,18 +127,13 @@ struct DownloadAndRestartSheet: View {
                         }
                     }
 
-                    HStack(spacing: 12) {
-                        HStack {
-                            Text("Participant ID:")
-                                .font(.subheadline)
-                            TextField("e.g. HA07", text: $participantID)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 120)
-                        }
-                        Toggle("Part #", isOn: $usePartNumber)
-                        Stepper("\(partNumber)", value: $partNumber, in: 1...99)
-                            .disabled(!usePartNumber)
-                            .frame(width: 110)
+                    HStack {
+                        Text("Participant ID:")
+                            .font(.subheadline)
+                        TextField("e.g. HA07", text: $participantID)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 140)
+                        Spacer()
                     }
 
                     HStack(spacing: 14) {
@@ -97,21 +146,42 @@ struct DownloadAndRestartSheet: View {
                     }
                     .toggleStyle(.checkbox)
 
-                    Text("Preview: \(previewFilename)")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Preview:")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        if previewFilenames.isEmpty {
+                            Text("No export format selected")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        } else {
+                            ForEach(previewFilenames, id: \.self) { name in
+                                Text("• \(name)")
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
+                    }
                 }
             }
 
-            sectionCard(icon: "gearshape", title: "2. Next Mission Settings", tint: .secondary) {
+            stepSectionCard(
+                stepNumber: 2,
+                title: "Configure Next Mission",
+                subtitle: "Applied automatically after files are verified",
+                tint: .green,
+                statusText: vm.selectedDeviceModel.displayName,
+                statusTint: .secondary
+            ) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Study Preset:")
+                        Text("Study Preset")
                             .font(.subheadline)
+                            .frame(width: 110, alignment: .leading)
                         Picker("Preset", selection: $selectedPresetID) {
-                            Text("Custom / Current").tag(UUID?.none)
+                            Text("Custom").tag(UUID?.none)
                             ForEach(vm.studyPresets) { preset in
                                 Text(preset.name).tag(UUID?.some(preset.id))
                             }
@@ -123,12 +193,101 @@ struct DownloadAndRestartSheet: View {
                                 newConfig = preset.config
                             }
                         }
+                        .onChange(of: newConfig) { _, updated in
+                            if let preset = selectedPreset, preset.config != updated {
+                                selectedPresetID = nil
+                                vm.lastTurnaroundPresetID = nil
+                            }
+                        }
                     }
 
-                    HStack(spacing: 16) {
-                        Label("\(newConfig.maxSamples) samples", systemImage: "internaldrive")
-                        Label(newConfig.formattedMaxDuration, systemImage: "clock")
-                        Text("Ends ~ \(newConfig.estimatedEndDate().formatted(date: .abbreviated, time: .shortened))")
+                    Divider()
+
+                    // Sample Rate + Quick Chips + Rollover
+                    HStack(spacing: 8) {
+                        Text("Sample Rate")
+                            .font(.subheadline)
+                            .frame(width: 110, alignment: .leading)
+                        TextField("600", value: $newConfig.sampleRateSeconds, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 64)
+                        Text("s")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        HStack(spacing: 4) {
+                            ForEach(quickRates.filter { !vm.isDS1921 || $0.seconds >= 60 }, id: \.seconds) { item in
+                                Button(item.label) {
+                                    newConfig.useOneSecondTest = false
+                                    newConfig.sampleRateSeconds = item.seconds
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(newConfig.sampleRateSeconds == item.seconds ? .accentColor : .secondary)
+                            }
+                        }
+
+                        Spacer()
+
+                        Toggle("Rollover", isOn: $newConfig.enableRollover)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+
+                    // Temperature Resolution
+                    HStack {
+                        Text("Temp Res")
+                            .font(.subheadline)
+                            .frame(width: 110, alignment: .leading)
+                        if vm.isDS1921 {
+                            Text("Fixed 8-bit (\(vm.selectedDeviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Picker("Temp Resolution", selection: $newConfig.temperatureResolution) {
+                                Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
+                                Text(vm.isDS1925 ? "0.0625 °C (16-bit)" : "0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(width: 280)
+                        }
+                        Spacer()
+                    }
+
+                    // Humidity Resolution (DS1923 only)
+                    if vm.supportsHumidity {
+                        HStack {
+                            Text("Humidity Res")
+                                .font(.subheadline)
+                                .frame(width: 110, alignment: .leading)
+                            Picker("Humidity Resolution", selection: $newConfig.humidityResolution) {
+                                Text("0.6 %RH (8-bit)").tag(DS1923Resolution.low8Bit)
+                                Text("0.04 %RH (12-bit)").tag(DS1923Resolution.high11Or12Bit)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .frame(width: 280)
+                            Spacer()
+                        }
+                    }
+
+                    let capacity = newConfig.maxSamples(for: vm.selectedDeviceModel)
+                    let maxDurationSeconds = TimeInterval(capacity * max(1, newConfig.effectiveSampleRateSeconds))
+                    let totalSeconds = Int(maxDurationSeconds)
+                    let days = totalSeconds / 86_400
+                    let hours = (totalSeconds % 86_400) / 3_600
+                    let mins = (totalSeconds % 3_600) / 60
+                    let durationFormatted = days > 0 ? "\(days)d \(hours)h \(mins)m" : (hours > 0 ? "\(hours)h \(mins)m" : "\(mins)m")
+                    let estEnd = Date().addingTimeInterval(maxDurationSeconds)
+
+                    HStack(spacing: 14) {
+                        Label("\(capacity) samples", systemImage: "internaldrive")
+                        Label(durationFormatted, systemImage: "clock")
+                        Label(newConfig.enableRollover ? "Rollover On" : "Stop Full", systemImage: newConfig.enableRollover ? "arrow.triangle.2.circlepath" : "lock.shield")
+                            .foregroundStyle(newConfig.enableRollover ? .orange : .secondary)
+                        Spacer()
+                        Text("Ends ~ \(estEnd.formatted(date: .abbreviated, time: .shortened))")
                             .foregroundStyle(.secondary)
                     }
                     .font(.caption.monospacedDigit())
@@ -144,7 +303,7 @@ struct DownloadAndRestartSheet: View {
 
             if isRunning || currentStep > 0 {
                 VStack(alignment: .leading, spacing: 8) {
-                    stepRow(step: 1, title: "Download readings from DS1923")
+                    stepRow(step: 1, title: "Download readings from \(vm.selectedDeviceModel.displayName)")
                     if currentStep == 1 {
                         ProgressView(value: vm.downloadProgress)
                             .progressViewStyle(.linear)
@@ -193,7 +352,7 @@ struct DownloadAndRestartSheet: View {
                         runTurnaround()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isRunning || folderPath.isEmpty || (!includeTemp && !includeHum && !includeCombined && !includeTemplateXLSX))
+                    .disabled(isRunning || !isExportReady)
                 } else {
                     Button("Prepare Next Sensor") {
                         prepareNextSensor()
@@ -203,7 +362,7 @@ struct DownloadAndRestartSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 630)
+        .frame(width: 680)
         .onAppear {
             folderPath = vm.lastExportFolderPath
             if !vm.lastParticipantID.isEmpty {
@@ -211,7 +370,6 @@ struct DownloadAndRestartSheet: View {
             } else if let rom = vm.selectedROM, let alias = vm.alias(for: rom) {
                 participantID = DS1923AliasSanitizer.sanitizeForFilename(alias)
             }
-            partNumber = max(1, vm.lastPartNumber)
 
             if let savedID = vm.lastTurnaroundPresetID,
                let preset = vm.studyPresets.first(where: { $0.id == savedID }) {
@@ -243,16 +401,42 @@ struct DownloadAndRestartSheet: View {
         }
     }
 
-    private func sectionCard<Content: View>(
-        icon: String,
+    private func stepSectionCard<Content: View>(
+        stepNumber: Int,
         title: String,
+        subtitle: String,
         tint: Color,
+        statusText: String?,
+        statusTint: Color,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint)
+            HStack(spacing: 10) {
+                Text("\(stepNumber)")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(tint, in: Circle())
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if let statusText {
+                    Text(statusText)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(statusTint)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(statusTint.opacity(0.14), in: Capsule())
+                }
+            }
             content()
         }
         .padding(12)
@@ -276,9 +460,6 @@ struct DownloadAndRestartSheet: View {
     }
 
     private func prepareNextSensor() {
-        if usePartNumber {
-            partNumber = min(99, partNumber + 1)
-        }
         completedFiles = []
         currentStep = 0
         errorText = nil
@@ -299,7 +480,7 @@ struct DownloadAndRestartSheet: View {
                 let urls = try await vm.downloadAndRestartMission(
                     folderURL: folderURL,
                     participantID: participantID,
-                    partNumber: usePartNumber ? partNumber : nil,
+                    partNumber: nil,
                     includeTemp: includeTemp,
                     includeHum: vm.supportsHumidity && includeHum,
                     includeCombined: vm.supportsHumidity && includeCombined,

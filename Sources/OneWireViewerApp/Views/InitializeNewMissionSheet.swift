@@ -30,11 +30,6 @@ struct InitializeNewMissionSheet: View {
         return presets.first { $0.id == id }
     }
 
-    private var isPresetModified: Bool {
-        guard let preset = selectedPreset else { return false }
-        return preset.config != config
-    }
-
     private var validationErrors: [String] {
         var errors: [String] = []
         let humEnabled = supportsHumidity && config.enableHumidity
@@ -67,7 +62,7 @@ struct InitializeNewMissionSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("New Mission")
                         .font(.title2.weight(.semibold))
-                    Text("Configure logging parameters for DS1923")
+                    Text("Configure logging parameters for \(deviceModel.displayName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -75,15 +70,6 @@ struct InitializeNewMissionSheet: View {
                 Spacer()
 
                 HStack(spacing: 6) {
-                    if isPresetModified {
-                        Text("Modified")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Color.orange.opacity(0.14), in: Capsule())
-                    }
-
                     Picker("Preset", selection: $selectedPresetID) {
                         Text("Custom").tag(UUID?.none)
                         ForEach(presets) { preset in
@@ -97,12 +83,19 @@ struct InitializeNewMissionSheet: View {
                             config = preset.config
                         }
                     }
-
-                    Button(isPresetModified ? "Save New…" : "Save…") {
-                        newPresetName = ""
-                        showSavePresetPrompt = true
+                    .onChange(of: config) { _, newConfig in
+                        if let preset = selectedPreset, preset.config != newConfig {
+                            selectedPresetID = nil
+                        }
                     }
-                    .fixedSize()
+
+                    if selectedPresetID == nil {
+                        Button("Save…") {
+                            newPresetName = ""
+                            showSavePresetPrompt = true
+                        }
+                        .fixedSize()
+                    }
 
                     if let id = selectedPresetID, presets.count > 1 {
                         Button {
