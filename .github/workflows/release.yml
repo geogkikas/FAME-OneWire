@@ -1,17 +1,48 @@
-name: Release FAME OneWire
+name: Release — macOS & Windows
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'macos-v*'
+      - 'windows-v*'
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Platform(s) to build and package'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
 
 permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ensure GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "FAME OneWire $TAG" --generate-notes
+
   build-macos:
-    runs-on: macos-14
+    needs: prepare-release
+    if: |
+      always() &&
+      (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') &&
+      (!startsWith(github.ref, 'refs/tags/windows-v')) &&
+      (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos')
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
@@ -24,34 +55,44 @@ jobs:
         working-directory: macos
         run: TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache swift test --disable-sandbox --scratch-path /tmp/owv-build
 
-      - name: Build & bundle macOS .app
-        working-directory: macos
-        run: ./scripts/bundle_app.sh
-
-      - name: Package .zip & SHA-256 checksum
+      - name: Build, bundle & package macOS .app
         working-directory: macos
         run: |
+          TAG="${GITHUB_REF_NAME:-manual}"
+          RAW_VER="${TAG#macos-v}"
+          RAW_VER="${RAW_VER#v}"
+          if [[ "$RAW_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            export APP_VERSION="$RAW_VER"
+          else
+            export APP_VERSION="2.0.0"
+          fi
+          ./scripts/bundle_app.sh
           APP_PATH="$(find build -maxdepth 1 -name '*.app' -print -quit)"
           if [[ -z "$APP_PATH" ]]; then
             echo "No .app bundle found in macos/build/" >&2
             exit 1
           fi
-          APP_BASE="$(basename "$APP_PATH" .app)"
-          SLUG="${APP_BASE// /-}"
-          TAG="${GITHUB_REF_NAME:-manual}"
-          ZIP_NAME="${SLUG}-${TAG}-macOS-arm64.zip"
+          ZIP_NAME="FAME-OneWire-${TAG}-macOS-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_NAME"
           shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256"
+          echo "RELEASE_ZIP=$ZIP_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_SHA=${ZIP_NAME}.sha256" >> "$GITHUB_ENV"
 
-      - name: Upload macOS release artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-macos
-          path: |
-            macos/*.zip
-            macos/*.zip.sha256
+      - name: Upload macOS assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: macos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" "$RELEASE_ZIP" "$RELEASE_SHA" --clobber
 
   build-windows:
+    needs: prepare-release
+    if: |
+      always() &&
+      (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') &&
+      (!startsWith(github.ref, 'refs/tags/macos-v')) &&
+      (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows')
     runs-on: windows-latest
 
     steps:
@@ -66,8 +107,10 @@ jobs:
       - name: Restore & Test Core
         run: dotnet test windows/FAMEOneWire.sln --configuration Release
 
-      - name: Publish Self-Contained Windows x64
+      - name: Publish & package Windows x64
+        shell: pwsh
         run: |
+          $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "manual" }
           dotnet publish windows/src/FAMEOneWire.App/FAMEOneWire.App.csproj `
             --configuration Release `
             --runtime win-x64 `
@@ -75,38 +118,16 @@ jobs:
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             --output publish/FAMEOneWire-win-x64
-
-      - name: Package .zip & SHA-256 checksum
-        shell: pwsh
-        run: |
-          $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "manual" }
           $zipName = "FAME-OneWire-$tag-Windows-x64.zip"
           Compress-Archive -Path "publish/FAMEOneWire-win-x64/*" -DestinationPath $zipName -Force
           $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
           "$hash  $zipName" | Out-File -FilePath "$zipName.sha256" -Encoding ascii -NoNewline
+          "RELEASE_ZIP=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "RELEASE_SHA=$zipName.sha256" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Upload Windows release artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-windows
-          path: |
-            *.zip
-            *.zip.sha256
-
-  publish-release:
-    needs: [build-macos, build-windows]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download release artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-assets/*
-          generate_release_notes: true
+      - name: Upload Windows assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$env:GITHUB_REF_NAME" "$env:RELEASE_ZIP" "$env:RELEASE_SHA" --clobber

@@ -1,20 +1,21 @@
-name: macOS Build & Test
+name: CI — macOS
 
 on:
   push:
     branches: [ main ]
     paths:
       - 'macos/**'
-      - '.github/workflows/macos.yml'
+      - '.github/workflows/ci-macos.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'macos/**'
+      - '.github/workflows/ci-macos.yml'
   workflow_dispatch:
 
 jobs:
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository

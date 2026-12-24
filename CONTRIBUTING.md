@@ -30,6 +30,15 @@ cd macos && ./scripts/bundle_app.sh
 dotnet test windows/FAMEOneWire.sln
 ```
 
+## Release Tagging
+
+Releases are published automatically via `.github/workflows/release.yml`:
+
+- `vX.Y.Z` — Unified **macOS + Windows** GitHub Release (e.g., `v2.1.0`)
+- `macos-vX.Y.Z` — **macOS-only** GitHub Release
+- `windows-vX.Y.Z` — **Windows-only** GitHub Release
+- `vX.Y.Z-classic` — **Classic** branch only (macOS)
+
 ## Commit Convention
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
