@@ -103,6 +103,7 @@
 
     <!-- Main Content Area -->
     <Grid>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" Height="3" ZIndex="10" />
       <!-- Empty State 1: No USB Adapter -->
       <Border IsVisible="{Binding !IsAdapterConnected}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Classes="card" Padding="28" Width="460">
@@ -165,9 +166,10 @@
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
                   <TextBlock Grid.Column="0" Name="RtcStateLabel" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding DisplayedClockText}" Margin="10,0,0,0" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
-                    <Button Content="Sync to PC" Command="{Binding SyncClockCommand}" Padding="8,4" FontSize="11" />
-                    <Button Content="Halt" Command="{Binding HaltClockCommand}" Padding="8,4" FontSize="11" />
+                  <TextBlock Grid.Column="3" Name="ClockLockedLabel" Text="🔒 Clock locked while logging" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" IsVisible="False" />
+                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
+                    <Button Name="SyncClockButton" Content="Sync to PC" Command="{Binding SyncClockCommand}" Padding="8,4" FontSize="11" />
+                    <Button Name="HaltClockButton" Content="Halt" Command="{Binding HaltClockCommand}" Padding="8,4" FontSize="11" />
                   </StackPanel>
                 </Grid>
 
@@ -279,6 +281,16 @@
               VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18"
               Background="#1F2E24" BorderBrush="#30D158" BorderThickness="1" CornerRadius="16" Padding="14,7">
         <TextBlock Text="{Binding StatusBanner}" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" />
+      </Border>
+
+      <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,58"
+              Background="#3A1D1D" BorderBrush="#FF453A" BorderThickness="1" CornerRadius="12" Padding="14,8"
+              MaxWidth="680">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="#FF6961" FontSize="12" FontWeight="Medium" TextWrapping="Wrap" MaxWidth="560" VerticalAlignment="Center" />
+          <Button Content="Dismiss" Command="{Binding DismissErrorCommand}" Padding="8,3" FontSize="11" />
+        </StackPanel>
       </Border>
     </Grid>
   </DockPanel>

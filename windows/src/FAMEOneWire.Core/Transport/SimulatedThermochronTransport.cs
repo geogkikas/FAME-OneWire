@@ -303,8 +303,9 @@ public sealed class SimulatedThermochronTransport : IOneWireTransport
             case 0x33:
                 Memory[0x0215] &= 0xFD;
                 break;
-            case 0x3C:
+            case 0x96:
                 Memory[0x0220] = 0; Memory[0x0221] = 0; Memory[0x0222] = 0;
+                Array.Clear(Memory, 0x1000, 0x2000);
                 Memory[0x0215] |= 0x08;
                 Memory[0x0215] &= 0xFD;
                 break;

@@ -356,14 +356,23 @@ public partial class MainWindowViewModel : ObservableObject
             ClockDriftText = "";
             return;
         }
+        if (!_isClockRunning)
+        {
+            DisplayedClockText = "Low-Power Mode (oscillator off to save battery)";
+            ClockDriftText = "";
+            return;
+        }
         DateTimeOffset now = DateTimeOffset.Now;
-        DateTimeOffset effective = (_isClockRunning && _clockSyncedAt is DateTimeOffset anchor)
+        DateTimeOffset effective = (_clockSyncedAt is DateTimeOffset anchor)
             ? c + (now - anchor)
             : c;
         DisplayedClockText = effective.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         int drift = (int)Math.Round((effective - now).TotalSeconds);
         ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
     }
+
+    [RelayCommand]
+    public void DismissError() => ErrorMessage = null;
 
     [RelayCommand]
     public async Task SyncClockAsync()
@@ -374,7 +383,9 @@ public partial class MainWindowViewModel : ObservableObject
             try
             {
                 await driver.SyncClockAsync(DateTimeOffset.Now);
+                await RefreshMissionInternalAsync(driver, silent: true);
                 await RefreshClockInternalAsync(driver);
+                ErrorMessage = null;
                 ShowStatus("Synchronized iButton clock to PC time.");
             }
             catch (Exception ex) { ErrorMessage = ex.Message; }
@@ -390,7 +401,9 @@ public partial class MainWindowViewModel : ObservableObject
             try
             {
                 await driver.HaltClockAsync();
+                await RefreshMissionInternalAsync(driver, silent: true);
                 await RefreshClockInternalAsync(driver);
+                ErrorMessage = null;
                 ShowStatus("iButton RTC oscillator halted.");
             }
             catch (Exception ex) { ErrorMessage = ex.Message; }
@@ -407,6 +420,8 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 await driver.StopMissionAsync();
                 await RefreshMissionInternalAsync(driver, silent: false);
+                await RefreshClockInternalAsync(driver);
+                ErrorMessage = null;
                 ShowStatus("Mission stopped.");
             }
             catch (Exception ex) { ErrorMessage = ex.Message; }
@@ -428,19 +443,29 @@ public partial class MainWindowViewModel : ObservableObject
         });
     }
 
-    public async Task StartNewMissionAsync(MissionConfig config)
+    public async Task<bool> StartNewMissionAsync(MissionConfig config)
     {
-        if (SelectedDriver is not IThermochronDriver driver) return;
-        await WithBusyAsync(async () =>
+        if (SelectedDriver is not IThermochronDriver driver)
+        {
+            ErrorMessage = "No supported iButton selected.";
+            return false;
+        }
+        return await WithBusyAsync(async () =>
         {
             try
             {
                 await driver.StartMissionAsync(config);
                 await RefreshMissionInternalAsync(driver, silent: false);
                 await RefreshClockInternalAsync(driver);
+                ErrorMessage = null;
                 ShowStatus("New mission started.");
+                return true;
             }
-            catch (Exception ex) { ErrorMessage = ex.Message; }
+            catch (Exception ex)
+            {
+                ErrorMessage = ex.Message;
+                return false;
+            }
         });
     }
 

@@ -278,6 +278,10 @@ public sealed class DS1923Driver : IThermochronDriver
         page16[0x05] = ToBcd(local.Year % 100);
         page16[0x12] |= 0x01;
         await WriteRegisterPageAsync(16, page16, ct);
+
+        var (_, isRunning) = await ReadClockStateAsync(ct);
+        if (!isRunning)
+            throw new OneWireException("The iButton did not accept the clock synchronization (oscillator is still halted). Re-seat the iButton and try again.");
     }
 
     public async Task HaltClockAsync(CancellationToken ct = default)
@@ -287,21 +291,32 @@ public sealed class DS1923Driver : IThermochronDriver
             throw new OneWireException("Stop the active mission before halting the clock.");
         page16[0x12] &= 0xFE;
         await WriteRegisterPageAsync(16, page16, ct);
+
+        var (_, isRunning) = await ReadClockStateAsync(ct);
+        if (isRunning)
+            throw new OneWireException("The iButton did not halt the oscillator. Re-seat the iButton and try again.");
     }
 
     public async Task StopMissionAsync(CancellationToken ct = default)
     {
         await Transport.MatchRomAsync(Rom, ct);
         await Transport.WriteBytesAsync(new byte[] { 0x33 }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
-        await Transport.StrongPullupAsync(50, ct);
     }
 
     public async Task ClearMemoryAsync(CancellationToken ct = default)
     {
         await StopMissionAsync(ct);
-        await Transport.MatchRomAsync(Rom, ct);
-        await Transport.WriteBytesAsync(new byte[] { 0x3C }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
-        await Transport.StrongPullupAsync(50, ct);
+        for (int attempt = 1; attempt <= 2; attempt++)
+        {
+            await Transport.MatchRomAsync(Rom, ct);
+            await Transport.WriteBytesAsync(new byte[] { 0x96 }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
+            await Transport.StrongPullupAsync(100, ct);
+
+            MissionStatus verify = await ReadStatusAsync(ct);
+            if (verify.IsMemoryCleared)
+                return;
+        }
+        throw new OneWireException("Failed to clear iButton datalog memory (0x96). Re-seat the iButton and try again.");
     }
 
     public async Task StartMissionAsync(MissionConfig config, CancellationToken ct = default)
@@ -353,6 +368,7 @@ public sealed class DS1923Driver : IThermochronDriver
 
         await Transport.MatchRomAsync(Rom, ct);
         await Transport.WriteBytesAsync(new byte[] { 0xCC }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
+        await Task.Delay(50, ct);
     }
 
     private async Task WriteRegisterPageAsync(int page, byte[] bytes, CancellationToken ct)

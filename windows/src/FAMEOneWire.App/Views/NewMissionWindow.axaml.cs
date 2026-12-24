@@ -137,8 +137,17 @@ public partial class NewMissionWindow : Window
     private async void OnStartClick(object? sender, RoutedEventArgs e)
     {
         ReadUiIntoConfig();
+        ValidationText.Text = "";
         StartBtn.IsEnabled = false;
-        await _vm.StartNewMissionAsync(_config);
-        Close();
+        bool ok = await _vm.StartNewMissionAsync(_config);
+        if (ok)
+        {
+            Close();
+        }
+        else
+        {
+            ValidationText.Text = _vm.ErrorMessage ?? "Failed to start mission.";
+            StartBtn.IsEnabled = true;
+        }
     }
 }

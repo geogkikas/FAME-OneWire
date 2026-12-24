@@ -44,6 +44,7 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.MissionSummary)
             or nameof(MainWindowViewModel.BatteryEstimate)
             or nameof(MainWindowViewModel.IsAdapterConnected)
+            or nameof(MainWindowViewModel.SelectedRom)
             or nameof(MainWindowViewModel.HasSupportedLoggerSelected)
             or nameof(MainWindowViewModel.TimeWindow)
             or nameof(MainWindowViewModel.RealTimeReading))
@@ -82,6 +83,11 @@ public partial class MainWindow : Window
 
         var st = data.Status;
         StopButton.IsEnabled = st.IsMissionActive;
+        SyncClockButton.IsVisible = !st.IsMissionActive;
+        SyncClockButton.IsEnabled = !st.IsMissionActive;
+        HaltClockButton.IsVisible = !st.IsMissionActive;
+        HaltClockButton.IsEnabled = !st.IsMissionActive && st.IsOscillatorEnabled;
+        ClockLockedLabel.IsVisible = st.IsMissionActive;
 
         RtcStateLabel.Text = st.IsOscillatorEnabled ? "● RTC Running" : "⏸ RTC Halted";
         RtcStateLabel.Foreground = st.IsOscillatorEnabled ? Brushes.LimeGreen : Brushes.Orange;

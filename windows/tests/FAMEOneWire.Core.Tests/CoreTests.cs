@@ -102,4 +102,35 @@ public sealed class CoreTests
             Assert.Equal(model.SupportsHumidity(), zip.GetEntry("xl/worksheets/sheet2.xml") is not null);
         }
     }
+
+    [Fact]
+    public async Task DS1923Lifecycle_StopHaltSyncClear0x96AndStartMission()
+    {
+        var sim = new SimulatedThermochronTransport(ThermochronModel.Ds1923);
+        await sim.OpenAsync();
+        var driver = new DS1923Driver(sim, sim.DeviceRom);
+
+        await driver.StopMissionAsync();
+        var stopped = await driver.ReadStatusAsync();
+        Assert.False(stopped.IsMissionActive);
+
+        await driver.HaltClockAsync();
+        var haltedClock = await driver.ReadClockStateAsync();
+        Assert.False(haltedClock.IsRunning);
+
+        await driver.SyncClockAsync(DateTimeOffset.Now);
+        var runningClock = await driver.ReadClockStateAsync();
+        Assert.True(runningClock.IsRunning);
+
+        await driver.ClearMemoryAsync();
+        var cleared = await driver.ReadStatusAsync();
+        Assert.True(cleared.IsMemoryCleared);
+        Assert.Equal(0, cleared.SampleCount);
+
+        var cfg = new MissionConfig { SampleRateSeconds = 60, EnableTemperature = true, EnableHumidity = true };
+        await driver.StartMissionAsync(cfg);
+        var started = await driver.ReadStatusAsync();
+        Assert.True(started.IsMissionActive);
+        Assert.Equal(60, started.SampleRateSeconds);
+    }
 }
