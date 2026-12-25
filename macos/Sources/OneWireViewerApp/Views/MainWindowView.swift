@@ -107,6 +107,7 @@ struct MainWindowView: View {
                                 }
                             }
                             .fixedSize()
+                            .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
                             .help("Humidity Calibration Settings")
                             .popover(isPresented: $vm.showCalibrationPopover, arrowEdge: .bottom) {
                                 calibrationPopoverContent

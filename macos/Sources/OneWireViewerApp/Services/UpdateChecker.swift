@@ -72,8 +72,13 @@ enum UpdateChecker {
             return !tag.contains("classic") && !tag.hasPrefix("windows-v")
         }
 
+        let isMacZip: (GitHubRelease.Asset) -> Bool = { asset in
+            let name = asset.name.lowercased()
+            return name.hasSuffix("-macos-arm64.zip") || (name.contains("macos") && name.hasSuffix(".zip"))
+        }
+
         guard let latest = matching.first(where: { rel in
-            rel.assets.contains(where: { $0.name.lowercased().hasSuffix("-macos-arm64.zip") || $0.name.lowercased().hasSuffix(".zip") })
+            rel.assets.contains(where: isMacZip)
         }) else {
             return nil
         }
@@ -83,8 +88,7 @@ enum UpdateChecker {
             return nil
         }
 
-        let zipAsset = latest.assets.first(where: { $0.name.lowercased().hasSuffix("-macos-arm64.zip") })
-            ?? latest.assets.first(where: { $0.name.lowercased().hasSuffix(".zip") })
+        let zipAsset = latest.assets.first(where: isMacZip)
         guard let zipAsset, let zipURL = URL(string: zipAsset.browserDownloadUrl),
               let htmlURL = URL(string: latest.htmlUrl) else {
             return nil
