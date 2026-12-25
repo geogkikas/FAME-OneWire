@@ -400,7 +400,7 @@ public partial class MainWindow : Window
             if (s.Timestamp < cutoff) continue;
             double oa = s.Timestamp.LocalDateTime.ToOADate();
             double? tConv = s.CalibratedTemperatureC is double tc ? _vm.TemperatureUnit.ConvertFromCelsius(tc) : null;
-            double? rhVal = (i < evals.Length) ? evals[i]?.Value : null;
+            double? rhVal = (i < evals.Count) ? evals[i]?.Value : null;
             double? dpConv = (s.CalibratedTemperatureC is double tc2 && rhVal is double rv && MissionSummary.DewPointCelsius(tc2, rv) is double dpC)
                 ? _vm.TemperatureUnit.ConvertFromCelsius(dpC)
                 : null;
@@ -594,7 +594,7 @@ public partial class MainWindow : Window
             {
                 new TextBlock { Text = $"Set a custom label for {rom.HexString}.", FontSize = 12, Foreground = Brush.Parse("#AEAEB2"), TextWrapping = TextWrapping.Wrap },
                 box,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelBtn, saveBtn } }
+                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancelBtn, saveBtn } }
             }
         };
         await dlg.ShowDialog(this);
@@ -705,7 +705,7 @@ public partial class MainWindow : Window
                         Text = $"Starting a new mission will stop any active mission and clear all stored readings in the {_vm.SelectedDeviceModel.DisplayName()}. Make sure you have exported your data first.",
                         FontSize = 12, Foreground = Brush.Parse("#AEAEB2"), TextWrapping = TextWrapping.Wrap
                     },
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelBtn, continueBtn } }
+                    new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancelBtn, continueBtn } }
                 }
             };
             await dlg.ShowDialog(this);
