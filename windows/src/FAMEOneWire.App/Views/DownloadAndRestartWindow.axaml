@@ -39,7 +39,7 @@
 
         <StackPanel Orientation="Horizontal" Spacing="10">
           <TextBlock Text="Participant ID:" VerticalAlignment="Center" />
-          <TextBox Name="ParticipantIdBox" Watermark="e.g. HA07" Width="150" TextChanged="OnInputsChanged" />
+          <TextBox Name="ParticipantIdBox" Watermark="e.g. HA07" Width="150" VerticalAlignment="Center" TextChanged="OnInputsChanged" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="14">
@@ -80,7 +80,7 @@
         <Grid ColumnDefinitions="110,70,*,Auto">
           <TextBlock Text="Sample Rate (s)" VerticalAlignment="Center" />
           <TextBox Grid.Column="1" Name="SampleRateBox" Text="600" TextChanged="OnConfigChanged" VerticalAlignment="Center" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0" VerticalAlignment="Center">
             <Button Content="30s" Tag="30" Click="OnQuickRateClick" Name="Quick30sBtn" Padding="6,3" FontSize="11" />
             <Button Content="1m" Tag="60" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
             <Button Content="5m" Tag="300" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
@@ -88,7 +88,10 @@
             <Button Content="15m" Tag="900" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
             <Button Content="30m" Tag="1800" Click="OnQuickRateClick" Padding="6,3" FontSize="11" />
           </StackPanel>
-          <ToggleSwitch Grid.Column="3" Name="RolloverToggle" Content="Rollover" IsCheckedChanged="OnConfigChanged" />
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="Rollover" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" />
+            <ToggleSwitch Name="RolloverToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" IsCheckedChanged="OnConfigChanged" />
+          </StackPanel>
         </Grid>
 
         <Grid ColumnDefinitions="110,*">

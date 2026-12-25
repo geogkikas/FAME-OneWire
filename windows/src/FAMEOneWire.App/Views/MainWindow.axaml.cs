@@ -73,6 +73,7 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.IsDownloadingMission)
             or nameof(MainWindowViewModel.IsClockDriftWarning)
             or nameof(MainWindowViewModel.IsClockRunningPublic)
+            or nameof(MainWindowViewModel.ClockDriftText)
             or nameof(MainWindowViewModel.RealTimeReading)
             or nameof(MainWindowViewModel.SupportsHumidity)
             or nameof(MainWindowViewModel.LimitSaturationDrift))
@@ -98,7 +99,8 @@ public partial class MainWindow : Window
             : (!_vm.IsAdapterConnected ? Brush.Parse("#FF453A") : (_vm.HasSupportedLoggerSelected ? Brush.Parse("#30D158") : Brush.Parse("#FFD60A")));
 
         DeviceRomHeader.Text = _vm.SelectedRom?.HexString ?? "";
-        DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#AEAEB2");
+        DriftText.Text = string.IsNullOrEmpty(_vm.ClockDriftText) ? "—" : _vm.ClockDriftText;
+        DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
 
         // Collapse Humidity column cleanly for temp-only sensors
         KpiGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

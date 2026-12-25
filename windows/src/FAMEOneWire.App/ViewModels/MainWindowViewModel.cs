@@ -499,21 +499,27 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void UpdateDisplayedClock()
     {
-        IsClockRunningPublic = _isClockRunning;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(UpdateDisplayedClock);
+            return;
+        }
         if (_deviceClock is not DateTimeOffset c)
         {
             DisplayedClockText = "--:--:--";
-            ClockDriftText = "";
+            ClockDriftText = "—";
             _lastDriftSeconds = 0;
             IsClockDriftWarning = false;
+            IsClockRunningPublic = _isClockRunning;
             return;
         }
         if (!_isClockRunning)
         {
             DisplayedClockText = "Low-Power Mode (oscillator off to save battery)";
-            ClockDriftText = "";
+            ClockDriftText = "—";
             _lastDriftSeconds = 0;
             IsClockDriftWarning = false;
+            IsClockRunningPublic = false;
             return;
         }
         DateTimeOffset now = DateTimeOffset.Now;
@@ -525,6 +531,7 @@ public partial class MainWindowViewModel : ObservableObject
         _lastDriftSeconds = drift;
         IsClockDriftWarning = Math.Abs(drift) > 5;
         ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
+        IsClockRunningPublic = true;
     }
 
     partial void OnAvailableUpdateChanged(AvailableUpdate? value)
@@ -630,10 +637,12 @@ public partial class MainWindowViewModel : ObservableObject
             try
             {
                 await driver.StopMissionAsync();
+                // Battery protection: an idle iButton should not keep its RTC oscillator running.
+                await driver.HaltClockAsync();
                 await RefreshMissionInternalAsync(driver, silent: false);
                 await RefreshClockInternalAsync(driver);
                 ErrorMessage = null;
-                ShowStatus("Mission stopped.");
+                ShowStatus("Mission stopped and clock halted to preserve battery.");
             }
             catch (Exception ex) { ErrorMessage = ex.Message; }
         });
