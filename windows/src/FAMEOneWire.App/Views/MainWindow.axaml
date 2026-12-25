@@ -15,7 +15,7 @@
     <Border DockPanel.Dock="Top" Background="#222224" BorderBrush="#38383C" BorderThickness="0,0,0,1" Padding="14,10">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <!-- Left: Device Switcher Button + Flyout -->
-        <Button Grid.Column="0" Background="#323234" BorderBrush="#48484C" BorderThickness="1" Padding="10,6">
+        <Button Grid.Column="0" Background="#323234" BorderBrush="#48484C" BorderThickness="1" CornerRadius="15" Padding="12,5">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <Ellipse Width="8" Height="8" Fill="#8E8E93" Name="ConnectionDot" VerticalAlignment="Center" />
             <TextBlock Text="{Binding ToolbarDeviceLabel}" FontWeight="SemiBold" Foreground="#F2F2F7" VerticalAlignment="Center" />
@@ -90,14 +90,16 @@
 
         <!-- Right: Refresh, Calibration, Live Check, Separator, Inspector -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-          <Button Command="{Binding RefreshAllCommand}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+          <Button Command="{Binding RefreshAllCommand}" IsEnabled="{Binding HasSupportedLoggerSelected}"
+                  Background="#323234" BorderBrush="#48484C" BorderThickness="1" CornerRadius="15" Padding="12,5">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" />
               <TextBlock Text="Refresh" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
-          <Button IsVisible="{Binding SupportsHumidity}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+          <Button IsVisible="{Binding SupportsHumidity}" IsEnabled="{Binding HasSupportedLoggerSelected}"
+                  Background="#323234" BorderBrush="#48484C" BorderThickness="1" CornerRadius="15" Padding="12,5">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconSliders}" Width="13" Height="13" />
               <TextBlock Text="Calibration" VerticalAlignment="Center" />
@@ -115,7 +117,8 @@
             </Button.Flyout>
           </Button>
 
-          <Button IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" Click="OnOpenLiveCheckClick">
+          <Button IsEnabled="{Binding HasSupportedLoggerSelected}" Click="OnOpenLiveCheckClick"
+                  Background="#323234" BorderBrush="#48484C" BorderThickness="1" CornerRadius="15" Padding="12,5">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconThermometerCheck}" Width="14" Height="14" />
               <TextBlock Text="Live Check" VerticalAlignment="Center" />
@@ -155,7 +158,8 @@
 
           <Border Width="1" Height="18" Background="#464649" Margin="2,0" VerticalAlignment="Center" />
 
-          <Button Click="OnToggleInspectorClick" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+          <Button Click="OnToggleInspectorClick" IsEnabled="{Binding HasSupportedLoggerSelected}"
+                  Background="#323234" BorderBrush="#48484C" BorderThickness="1" CornerRadius="15" Padding="12,5">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconSidebarRight}" Width="13" Height="13" />
               <TextBlock Text="Inspector" VerticalAlignment="Center" />
