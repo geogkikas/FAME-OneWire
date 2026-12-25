@@ -8,9 +8,12 @@
         CanResize="False"
         Background="#28282A">
   <StackPanel Margin="20" Spacing="14">
-    <StackPanel>
-      <TextBlock Text="Download &amp; Restart Mission" FontSize="20" FontWeight="SemiBold" />
-      <TextBlock Text="Save verified exports before clearing memory and starting the next run" FontSize="12" Foreground="#98989D" />
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <PathIcon Data="{StaticResource IconDownloadRestart}" Width="20" Height="20" Foreground="#0A84FF" VerticalAlignment="Center" />
+      <StackPanel>
+        <TextBlock Text="Download &amp; Restart Mission" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="Save verified exports before clearing memory and starting the next run" FontSize="12" Foreground="#98989D" />
+      </StackPanel>
     </StackPanel>
 
     <!-- Step 1 Card -->
@@ -104,7 +107,15 @@
       </StackPanel>
     </Border>
 
-    <TextBlock Name="StatusText" FontSize="12" Foreground="#FF453A" IsVisible="False" />
+    <!-- 3-Stage Execution Progress Panel -->
+    <Border Name="ProgressPanel" IsVisible="False" Classes="elevated" Padding="10">
+      <StackPanel Spacing="6">
+        <TextBlock Name="ProgressStageText" Text="1/3 Downloading mission data…" FontSize="12" FontWeight="SemiBold" Foreground="#0A84FF" />
+        <ProgressBar IsIndeterminate="True" Height="5" />
+      </StackPanel>
+    </Border>
+
+    <TextBlock Name="StatusText" FontSize="12" Foreground="#FF453A" IsVisible="False" TextWrapping="Wrap" />
 
     <Grid ColumnDefinitions="*,Auto,Auto">
       <TextBlock Text="Safety: iButton is never cleared unless files are verified on disk." FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />

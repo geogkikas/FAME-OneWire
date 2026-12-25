@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using FAMEOneWire.App.ViewModels;
 using FAMEOneWire.Core.Devices;
 using FAMEOneWire.Core.Export;
@@ -142,8 +143,8 @@ public partial class DownloadAndRestartWindow : Window
         bool ready = !string.IsNullOrWhiteSpace(_folderPath) && names.Count > 0;
         RunBtn.IsEnabled = ready;
         Step1StatusText.Text = ready ? "Ready" : (string.IsNullOrWhiteSpace(_folderPath) ? "Select folder" : "Select format");
-        Step1StatusText.Foreground = ready ? Brushes.LimeGreen : Brushes.Orange;
-        Step1StatusPill.Background = new SolidColorBrush(Color.Parse(ready ? "#183222" : "#382818"));
+        Step1StatusText.Foreground = Brush.Parse(ready ? "#30D158" : "#FF9F0A");
+        Step1StatusPill.Background = Brush.Parse(ready ? "#183222" : "#382818");
 
         var model = _vm.SelectedDeviceModel;
         int cap = _config.MaxSamples(model);
@@ -158,6 +159,9 @@ public partial class DownloadAndRestartWindow : Window
     {
         RunBtn.IsEnabled = false;
         StatusText.IsVisible = false;
+        ProgressPanel.IsVisible = true;
+        ProgressStageText.Text = "1/3 Downloading mission data…";
+
         try
         {
             await _vm.DownloadAndRestartMissionAsync(
@@ -168,11 +172,21 @@ public partial class DownloadAndRestartWindow : Window
                 CombinedCsvCheck.IsChecked == true,
                 XlsxCheck.IsChecked == true,
                 _config,
-                _ => { });
+                stage => Dispatcher.UIThread.Post(() =>
+                {
+                    ProgressStageText.Text = stage switch
+                    {
+                        1 => "1/3 Downloading mission data…",
+                        2 => "2/3 Saving & verifying files…",
+                        3 => "3/3 Starting next mission…",
+                        _ => "Working…"
+                    };
+                }));
             Close();
         }
         catch (Exception ex)
         {
+            ProgressPanel.IsVisible = false;
             StatusText.Text = ex.Message;
             StatusText.IsVisible = true;
             RunBtn.IsEnabled = true;

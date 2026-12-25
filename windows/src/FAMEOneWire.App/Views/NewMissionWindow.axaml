@@ -3,40 +3,64 @@
         x:Class="FAMEOneWire.App.Views.NewMissionWindow"
         Title="New Mission"
         Icon="/Assets/AppIcon.ico"
-        Width="660" SizeToContent="Height"
+        Width="680" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
         Background="#28282A">
   <StackPanel Margin="20" Spacing="14">
-    <Grid ColumnDefinitions="*,Auto,Auto">
-      <StackPanel>
+    <!-- Header + Preset Picker -->
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+      <StackPanel Grid.Column="0">
         <TextBlock Text="New Mission" FontSize="20" FontWeight="SemiBold" />
         <TextBlock Name="SubtitleText" Text="Configure logging parameters" FontSize="12" Foreground="#98989D" />
       </StackPanel>
-      <ComboBox Grid.Column="1" Name="PresetCombo" Width="220" SelectionChanged="OnPresetChanged" Margin="0,0,8,0" />
-      <Button Grid.Column="2" Name="SavePresetButton" Content="Save…" Click="OnSavePresetClick" />
+      <ComboBox Grid.Column="1" Name="PresetCombo" Width="220" SelectionChanged="OnPresetChanged" Margin="0,0,6,0" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Name="SavePresetButton" Content="Save…" Click="OnSavePresetClick" Margin="0,0,6,0" VerticalAlignment="Center" />
+      <Button Grid.Column="3" Name="DeletePresetButton" IsVisible="False" Click="OnDeletePresetClick" Padding="8,6" VerticalAlignment="Center">
+        <PathIcon Data="{StaticResource IconTrash}" Width="13" Height="13" Foreground="#FF453A" />
+      </Button>
     </Grid>
 
-    <Border Classes="elevated" Padding="12">
-      <Grid ColumnDefinitions="*,*,*">
-        <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-          <TextBlock Text="Max Capacity" FontSize="11" Foreground="#98989D" HorizontalAlignment="Center" />
-          <TextBlock Name="CapacityText" Text="2048 readings" FontWeight="SemiBold" HorizontalAlignment="Center" />
-        </StackPanel>
-        <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-          <TextBlock Text="Max Duration" FontSize="11" Foreground="#98989D" HorizontalAlignment="Center" />
-          <TextBlock Name="DurationText" Text="1d 10h 8m" FontWeight="SemiBold" HorizontalAlignment="Center" />
-        </StackPanel>
-        <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-          <TextBlock Text="Estimated End Date" FontSize="11" Foreground="#98989D" HorizontalAlignment="Center" />
-          <TextBlock Name="EndDateText" Text="—" FontWeight="SemiBold" HorizontalAlignment="Center" />
-        </StackPanel>
-      </Grid>
-    </Border>
+    <!-- Hero Capacity & Rollover Safety Hint -->
+    <StackPanel Spacing="6">
+      <Border Classes="elevated" Padding="12">
+        <Grid ColumnDefinitions="*,*,*">
+          <StackPanel Grid.Column="0" HorizontalAlignment="Center" Spacing="3">
+            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+              <PathIcon Data="{StaticResource IconDrive}" Width="12" Height="12" Foreground="#98989D" />
+              <TextBlock Text="Max Capacity" FontSize="11" Foreground="#98989D" />
+            </StackPanel>
+            <TextBlock Name="CapacityText" Text="2048 readings" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="3">
+            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+              <PathIcon Data="{StaticResource IconClock}" Width="12" Height="12" Foreground="#98989D" />
+              <TextBlock Text="Max Duration" FontSize="11" Foreground="#98989D" />
+            </StackPanel>
+            <TextBlock Name="DurationText" Text="1d 10h 8m" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="3">
+            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+              <PathIcon Data="{StaticResource IconCalendar}" Width="12" Height="12" Foreground="#98989D" />
+              <TextBlock Text="Estimated End Date" FontSize="11" Foreground="#98989D" />
+            </StackPanel>
+            <TextBlock Name="EndDateText" Text="—" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Name="RolloverHintIcon" Data="{StaticResource IconLockShield}" Width="12" Height="12" Foreground="#98989D" VerticalAlignment="Center" />
+        <TextBlock Name="RolloverHintText" Text="Logging will stop automatically when memory fills." FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
 
+    <!-- General Settings Card -->
     <Border Classes="card" Padding="14">
       <StackPanel Spacing="10">
-        <TextBlock Text="General" FontWeight="SemiBold" FontSize="13" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconGear}" Width="13" Height="13" Foreground="#AEAEB2" VerticalAlignment="Center" />
+          <TextBlock Text="General" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
         <Grid ColumnDefinitions="130,80,*,Auto">
           <TextBlock Text="Sampling Rate (s)" VerticalAlignment="Center" />
           <TextBox Grid.Column="1" Name="SampleRateBox" Text="600" TextChanged="OnConfigInputChanged" />
@@ -48,7 +72,7 @@
             <Button Content="15m" Tag="900" Click="OnQuickRateClick" Padding="6,4" FontSize="11" />
             <Button Content="30m" Tag="1800" Click="OnQuickRateClick" Padding="6,4" FontSize="11" />
           </StackPanel>
-          <ToggleSwitch Grid.Column="3" Name="RolloverToggle" Content="Rollover" IsChecked="True" IsCheckedChanged="OnConfigInputChanged" />
+          <ToggleSwitch Grid.Column="3" Name="RolloverToggle" Content="Rollover" IsChecked="False" IsCheckedChanged="OnConfigInputChanged" />
         </Grid>
         <Grid ColumnDefinitions="130,80,*" Margin="0,2,0,0">
           <TextBlock Text="Start Delay (min)" VerticalAlignment="Center" />
@@ -58,30 +82,53 @@
       </StackPanel>
     </Border>
 
+    <!-- Temperature Channel Card -->
     <Border Classes="card" Padding="14">
-      <StackPanel Spacing="8">
-        <TextBlock Text="Temperature Channel" FontWeight="SemiBold" FontSize="13" Foreground="#FF453A" />
-        <Grid ColumnDefinitions="130,*,Auto">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <PathIcon Grid.Column="0" Data="{StaticResource IconThermometer}" Width="14" Height="14" Foreground="#FF453A" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Temperature Channel" FontWeight="SemiBold" FontSize="13" Foreground="#FF453A" Margin="6,0,0,0" VerticalAlignment="Center" />
+          <CheckBox Grid.Column="2" Name="EnableTempCheck" Content="Enable" IsChecked="True" IsCheckedChanged="OnConfigInputChanged" />
+        </Grid>
+        <Grid ColumnDefinitions="130,*">
           <TextBlock Text="Resolution" VerticalAlignment="Center" />
           <ComboBox Grid.Column="1" Name="TempResCombo" Width="220" SelectionChanged="OnConfigInputChanged" />
-          <CheckBox Grid.Column="2" Name="EnableTempCheck" Content="Enable" IsChecked="True" IsCheckedChanged="OnConfigInputChanged" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,Auto,68,Auto,68,*,Auto">
+          <CheckBox Grid.Column="0" Name="TempAlarmsToggle" Content="Alarms" IsChecked="False" IsCheckedChanged="OnConfigInputChanged" Margin="0,0,12,0" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Low (°C):" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <TextBox Grid.Column="2" Name="TempLowBox" Text="-10" TextChanged="OnConfigInputChanged" />
+          <TextBlock Grid.Column="3" Text="High (°C):" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" Margin="10,0,6,0" />
+          <TextBox Grid.Column="4" Name="TempHighBox" Text="40" TextChanged="OnConfigInputChanged" />
+          <ToggleSwitch Grid.Column="6" Name="SutaToggle" Content="SUTA" IsChecked="False" IsCheckedChanged="OnConfigInputChanged" />
         </Grid>
       </StackPanel>
     </Border>
 
+    <!-- Humidity Channel Card -->
     <Border Classes="card" Padding="14" Name="HumidityCard">
-      <StackPanel Spacing="8">
-        <TextBlock Text="Humidity Channel" FontWeight="SemiBold" FontSize="13" Foreground="#0A84FF" />
-        <Grid ColumnDefinitions="130,*,Auto">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <PathIcon Grid.Column="0" Data="{StaticResource IconHumidity}" Width="14" Height="14" Foreground="#0A84FF" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Humidity Channel" FontWeight="SemiBold" FontSize="13" Foreground="#0A84FF" Margin="6,0,0,0" VerticalAlignment="Center" />
+          <CheckBox Grid.Column="2" Name="EnableHumCheck" Content="Enable" IsChecked="True" IsCheckedChanged="OnConfigInputChanged" />
+        </Grid>
+        <Grid ColumnDefinitions="130,*">
           <TextBlock Text="Resolution" VerticalAlignment="Center" />
           <ComboBox Grid.Column="1" Name="HumResCombo" Width="220" SelectionChanged="OnConfigInputChanged" />
-          <CheckBox Grid.Column="2" Name="EnableHumCheck" Content="Enable" IsChecked="True" IsCheckedChanged="OnConfigInputChanged" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,Auto,68,Auto,68,*">
+          <CheckBox Grid.Column="0" Name="HumAlarmsToggle" Content="Alarms" IsChecked="False" IsCheckedChanged="OnConfigInputChanged" Margin="0,0,12,0" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Low (%RH):" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <TextBox Grid.Column="2" Name="HumLowBox" Text="20" TextChanged="OnConfigInputChanged" />
+          <TextBlock Grid.Column="3" Text="High (%RH):" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" Margin="10,0,6,0" />
+          <TextBox Grid.Column="4" Name="HumHighBox" Text="80" TextChanged="OnConfigInputChanged" />
         </Grid>
       </StackPanel>
     </Border>
 
     <Grid ColumnDefinitions="*,Auto,Auto">
-      <TextBlock Name="ValidationText" Foreground="#FF9F0A" FontSize="12" VerticalAlignment="Center" />
+      <TextBlock Name="ValidationText" Foreground="#FF9F0A" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
       <Button Grid.Column="1" Content="Cancel" Click="OnCancelClick" Margin="0,0,8,0" Padding="12,6" />
       <Button Grid.Column="2" Name="StartBtn" Content="Start Mission" Click="OnStartClick" Background="#0A84FF" Foreground="White" Padding="14,6" />
     </Grid>

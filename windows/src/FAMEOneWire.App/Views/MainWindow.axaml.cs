@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -16,6 +19,11 @@ namespace FAMEOneWire.App.Views;
 public partial class MainWindow : Window
 {
     private MainWindowViewModel? _vm;
+    private readonly List<HoverSample> _hoverSamples = new();
+    private ScottPlot.Plottables.VerticalLine? _crosshairLine;
+    private ScottPlot.Plottables.VerticalLine? _crosshairLineRh;
+
+    private readonly record struct HoverSample(double OaDate, DateTimeOffset Timestamp, double? Temp, double? Rh, double? DewPt);
 
     public MainWindow()
     {
@@ -24,6 +32,10 @@ public partial class MainWindow : Window
         SimulatorToggle.IsVisible = false;
         EmptySimButton.IsVisible = false;
 #endif
+        TelemetryPlot.PointerMoved += OnPlotPointerMoved;
+        TelemetryPlot.PointerExited += OnPlotPointerExited;
+        HumidityStackedPlot.PointerMoved += OnPlotPointerMoved;
+        HumidityStackedPlot.PointerExited += OnPlotPointerExited;
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -47,11 +59,20 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.SelectedRom)
             or nameof(MainWindowViewModel.HasSupportedLoggerSelected)
             or nameof(MainWindowViewModel.TimeWindow)
-            or nameof(MainWindowViewModel.RealTimeReading))
+            or nameof(MainWindowViewModel.ChartLayoutMode)
+            or nameof(MainWindowViewModel.ShowDewPoint)
+            or nameof(MainWindowViewModel.IsClockDriftWarning)
+            or nameof(MainWindowViewModel.IsClockRunningPublic)
+            or nameof(MainWindowViewModel.RealTimeReading)
+            or nameof(MainWindowViewModel.SupportsHumidity)
+            or nameof(MainWindowViewModel.LimitSaturationDrift))
         {
             RefreshUiFromViewModel();
         }
     }
+
+    private static StreamGeometry? FindIcon(string key) =>
+        Application.Current?.TryFindResource(key, out object? res) == true ? res as StreamGeometry : null;
 
     private void RefreshUiFromViewModel()
     {
@@ -63,10 +84,15 @@ public partial class MainWindow : Window
         if (_vm is null) return;
 
         ConnectionDot.Fill = _vm.IsSimulatorMode
-            ? Brushes.Orange
-            : (!_vm.IsAdapterConnected ? Brushes.Red : (_vm.HasSupportedLoggerSelected ? Brushes.LimeGreen : Brushes.Gold));
+            ? Brush.Parse("#FF9F0A")
+            : (!_vm.IsAdapterConnected ? Brush.Parse("#FF453A") : (_vm.HasSupportedLoggerSelected ? Brush.Parse("#30D158") : Brush.Parse("#FFD60A")));
 
         DeviceRomHeader.Text = _vm.SelectedRom?.HexString ?? "";
+        DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#AEAEB2");
+
+        // Collapse Humidity column cleanly for temp-only sensors
+        KpiGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        ChannelCardsGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
         if (_vm.RealTimeReading is RealTimeReading rt)
         {
@@ -75,6 +101,9 @@ public partial class MainWindow : Window
             LiveRhText.Text = $"{rt.HumidityPercent:F1} %RH";
         }
 
+        UpdateChartModeButtonHighlights();
+        UpdateWindowButtonHighlights();
+
         if (_vm.MissionData is not MissionData data || _vm.MissionSummary is not MissionSummary summary)
         {
             UpdatePlot(null);
@@ -82,78 +111,269 @@ public partial class MainWindow : Window
         }
 
         var st = data.Status;
-        StopButton.IsEnabled = st.IsMissionActive;
+        string modelName = st.DeviceModel.DisplayName();
+        ClockModelPrefix.Text = $"{modelName}:";
+
         SyncClockButton.IsVisible = !st.IsMissionActive;
         SyncClockButton.IsEnabled = !st.IsMissionActive;
         HaltClockButton.IsVisible = !st.IsMissionActive;
         HaltClockButton.IsEnabled = !st.IsMissionActive && st.IsOscillatorEnabled;
-        ClockLockedLabel.IsVisible = st.IsMissionActive;
+        ClockLockedPanel.IsVisible = st.IsMissionActive;
 
-        RtcStateLabel.Text = st.IsOscillatorEnabled ? "● RTC Running" : "⏸ RTC Halted";
-        RtcStateLabel.Foreground = st.IsOscillatorEnabled ? Brushes.LimeGreen : Brushes.Orange;
+        RtcIcon.Data = FindIcon(st.IsOscillatorEnabled ? "IconClock" : "IconPauseCircle");
+        RtcIcon.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#30D158" : "#FF9F0A");
+        RtcStateLabel.Text = st.IsOscillatorEnabled ? "RTC Running" : "RTC Halted";
+        RtcStateLabel.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#F2F2F7" : "#FF9F0A");
 
         if (st.IsMissionActive)
         {
-            MissionStateBanner.Background = new SolidColorBrush(Avalonia.Media.Color.Parse("#183222"));
-            MissionStateBannerText.Text = $"● Logging Active — Recording Live · Every {st.SampleRateSeconds}s";
-            MissionStateBannerText.Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse("#30D158"));
+            MissionStateBanner.Background = Brush.Parse("#2430D158");
+            MissionStateIcon.Data = FindIcon("IconRecordCircle");
+            MissionStateIcon.Foreground = Brush.Parse("#30D158");
+            MissionStateTitle.Text = "Logging Active — Recording Live";
+            MissionStateDetail.Text = $"· Sampling every {st.SampleRateSeconds}s · Live updates enabled.";
+            ChartStoppedPill.IsVisible = false;
         }
         else
         {
-            MissionStateBanner.Background = new SolidColorBrush(Avalonia.Media.Color.Parse("#382818"));
-            MissionStateBannerText.Text = $"⏸ Mission Stopped — Viewing Stored Data · This {st.DeviceModel.DisplayName()} is not recording.";
-            MissionStateBannerText.Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse("#FF9F0A"));
+            MissionStateBanner.Background = Brush.Parse("#24FF9F0A");
+            MissionStateIcon.Data = FindIcon("IconPauseCircle");
+            MissionStateIcon.Foreground = Brush.Parse("#FF9F0A");
+            MissionStateTitle.Text = st.SampleCount > 0 ? "Mission Stopped — Viewing Stored Data" : "No Active Mission — Sensor Idle";
+            MissionStateDetail.Text = $"· This {modelName} is not currently recording new measurements.";
+            ChartStoppedPill.IsVisible = st.SampleCount > 0;
         }
 
+        // KPI Row
         TempKpiText.Text = summary.TempMean is double tm ? $"{tm:F2}{_vm.TemperatureUnit.Label()}" : "—";
+        TempSdText.Text = summary.TempSD is double tsd ? $"± {tsd:F2}" : "";
         TempRangeText.Text = (summary.TempMin, summary.TempMax) is (double tmin, double tmax)
             ? $"Min {tmin:F2} · Max {tmax:F2}" : "No samples";
+        TempAlarmPill.IsVisible = summary.TempAlarmBreachCount > 0;
+        TempAlarmPillText.Text = $"{summary.TempAlarmBreachCount} alarm";
 
         RhKpiText.Text = summary.RhMean is double rm ? $"{rm:F1}%" : "—";
-        RhRangeText.Text = (summary.RhMin, summary.RhMax) is (double rmin, double rmax)
-            ? $"Min {rmin:F1} · Max {rmax:F1}" : "No samples";
+        RhSdText.Text = summary.RhSD is double rsd ? $"± {rsd:F1}" : "";
+        if ((summary.RhMin, summary.RhMax) is (double rmin, double rmax))
+        {
+            string rhSub = $"Min {rmin:F1} · Max {rmax:F1}";
+            if (summary.DewPointMeanC is double dpMean)
+                rhSub += $" · Dew {_vm.TemperatureUnit.ConvertFromCelsius(dpMean):F1}{_vm.TemperatureUnit.Label()}";
+            RhRangeText.Text = rhSub;
+        }
+        else
+        {
+            RhRangeText.Text = "No samples";
+        }
+        RhAlarmPill.IsVisible = summary.RhAlarmBreachCount > 0;
+        RhAlarmPillText.Text = $"{summary.RhAlarmBreachCount} alarm";
 
         SamplesKpiText.Text = $"{summary.SampleCount}";
-        SamplesSpanText.Text = $"Rate {st.SampleRateSeconds}s";
+        string spanStr = summary.Span is TimeSpan span ? FormatSpan(span) : "0h 0m";
+        SamplesSpanText.Text = $"Rate {st.SampleRateSeconds}s · {spanStr}";
 
+        // QC Notice Banner
+        var qcNotes = new List<string>();
+        if (summary.NegativeRhCount > 0)
+            qcNotes.Add($"{summary.NegativeRhCount} sample(s) < 0 %RH (sensor error / condensation)");
+        if (summary.Over100RhCount > 0 && !_vm.LimitSaturationDrift)
+            qcNotes.Add($"{summary.Over100RhCount} sample(s) > 100 %RH");
+        if (st.RolloverOccurred)
+            qcNotes.Add("Memory rollover occurred");
+        int totalBreaches = summary.TempAlarmBreachCount + summary.RhAlarmBreachCount;
+        if (totalBreaches > 0)
+            qcNotes.Add($"{totalBreaches} alarm threshold breach(es)");
+
+        QcNoticeBanner.IsVisible = qcNotes.Count > 0;
+        QcNoticeText.Text = qcNotes.Count > 0 ? "QC Notice: " + string.Join(" · ", qcNotes) : "";
+
+        // Battery Estimate Card + Popover
         if (_vm.BatteryEstimate is BatteryEstimate bat)
         {
-            double rem = Math.Max(0, 100.0 - bat.EstimatedUsedPercent);
+            double rem = Math.Max(0, Math.Min(100.0, 100.0 - bat.EstimatedUsedPercent));
+            string hex = bat.Tier switch
+            {
+                BatteryHealthTier.Good => "#30D158",
+                BatteryHealthTier.Moderate => "#0A84FF",
+                BatteryHealthTier.ReplaceSoon => "#FF453A",
+                _ => "#30D158"
+            };
+            string iconKey = bat.Tier switch
+            {
+                BatteryHealthTier.Good => "IconBattery100",
+                BatteryHealthTier.Moderate => "IconBattery50",
+                BatteryHealthTier.ReplaceSoon => "IconBattery25",
+                _ => "IconBattery100"
+            };
+            BatteryIcon.Data = FindIcon(iconKey);
+            BatteryIcon.Foreground = Brush.Parse(hex);
             BatteryLabel.Text = $"{bat.TierLabel} ({rem:F0}%)";
+            BatteryLabel.Foreground = Brush.Parse(hex);
+            BatteryCardButton.Background = Brush.Parse("#1A" + hex[1..]);
+            BatteryCardButton.BorderBrush = Brush.Parse("#40" + hex[1..]);
             BatteryBar.Value = rem;
-            BatterySamplesText.Text = $"{bat.TotalDeviceSamples} lifetime samples";
+            BatterySamplesText.Text = bat.IdleClockWarning
+                ? "Clock running while idle (Halt to save)"
+                : $"{bat.TotalDeviceSamples} lifetime samples";
+            BatterySamplesText.Foreground = Brush.Parse(bat.IdleClockWarning ? "#FF9F0A" : "#98989D");
+            BatteryPopoverBudget.Text = $"Lifetime samples: {bat.TotalDeviceSamples} / ~{bat.ReferenceBudgetSamples:N0}";
+            BatteryPopoverWear.Text = $"Estimated wear: {bat.EstimatedUsedPercent:F1}%";
         }
 
+        // Memory Usage Card
         int cap = new DataLogLayout(st.TempLoggingEnabled, st.HumidityLoggingEnabled, st.TempHighResolution, st.HumidityHighResolution, st.DeviceModel.DataLogCapacityBytes()).CapacitySamples;
-        MemoryText.Text = $"{st.SampleCount} / {cap}";
-        MemoryBar.Value = cap > 0 ? Math.Min(100, (double)st.SampleCount / cap * 100.0) : 0;
+        double fillFrac = cap > 0 ? Math.Min(1.0, (double)st.SampleCount / cap) : 0.0;
+        int fillPct = (int)Math.Round(fillFrac * 100.0);
+        MemoryText.Text = $"{st.SampleCount} / {cap} ({fillPct}%)";
+        MemoryBar.Value = fillPct;
+        int remaining = Math.Max(0, cap - st.SampleCount);
+        if (st.IsMissionActive && remaining > 0)
+        {
+            var remSpan = TimeSpan.FromSeconds(remaining * Math.Max(1, st.SampleRateSeconds));
+            MemoryCountdownText.IsVisible = true;
+            MemoryCountdownText.Text = $"~{FormatRemaining(remSpan)} {(st.RolloverEnabled ? "until rollover" : "until full")}";
+        }
+        else
+        {
+            MemoryCountdownText.IsVisible = false;
+        }
 
-        InspectorRate.Text = $"Sample Rate: Every {st.SampleRateSeconds}s";
-        InspectorStart.Text = $"Mission Start: {(st.MissionStartDate?.LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "—")}";
-        InspectorRollover.Text = $"Rollover: {(st.RolloverEnabled ? "On" : "Off")}";
-        InspectorTrigger.Text = $"Trigger: {(st.SutaEnabled ? "SUTA" : "Immediate")}";
+        // Timing & Mode Card
+        InspectorRate.Text = $"Every {st.SampleRateSeconds}s";
+        InspectorStart.Text = st.MissionStartDate?.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—";
+        InspectorFirstSample.Text = st.FirstSampleTimestamp?.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—";
+        if (st.RolloverOccurred)
+        {
+            InspectorRolloverText.Text = "Occurred";
+            InspectorRolloverText.Foreground = Brush.Parse("#FF453A");
+            InspectorRolloverIcon.Data = FindIcon("IconDownloadRestart");
+            InspectorRolloverIcon.Foreground = Brush.Parse("#FF453A");
+            InspectorRolloverPill.Background = Brush.Parse("#28FF453A");
+        }
+        else if (st.RolloverEnabled)
+        {
+            InspectorRolloverText.Text = "On";
+            InspectorRolloverText.Foreground = Brush.Parse("#FF9F0A");
+            InspectorRolloverIcon.Data = FindIcon("IconDownloadRestart");
+            InspectorRolloverIcon.Foreground = Brush.Parse("#FF9F0A");
+            InspectorRolloverPill.Background = Brush.Parse("#28FF9F0A");
+        }
+        else
+        {
+            InspectorRolloverText.Text = "Off";
+            InspectorRolloverText.Foreground = Brush.Parse("#30D158");
+            InspectorRolloverIcon.Data = FindIcon("IconLockShield");
+            InspectorRolloverIcon.Foreground = Brush.Parse("#30D158");
+            InspectorRolloverPill.Background = Brush.Parse("#2430D158");
+        }
+        InspectorTrigger.Text = st.SutaEnabled ? (st.IsWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate";
+
+        // Channel Mini-Cards
         InspectorTempRes.Text = st.DeviceModel.IsDS1921()
-            ? (st.DeviceModel == ThermochronModel.Ds1921G ? "Temp Res: 0.5 °C · 8-bit" : "Temp Res: 0.125 °C · 8-bit")
-            : (st.TempHighResolution ? "Temp Res: 0.0625 °C" : "Temp Res: 0.5 °C");
-        InspectorRhRes.Text = st.HumidityHighResolution ? "Humidity Res: 0.04 %RH" : "Humidity Res: 0.6 %RH";
+            ? (st.DeviceModel == ThermochronModel.Ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit")
+            : (st.DeviceModel == ThermochronModel.Ds1925
+                ? (st.TempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit")
+                : (st.TempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"));
+        TempQualityText.Text = st.TempLoggingEnabled ? (st.TempHighResolution ? "High" : "Low") : "Off";
+        TempQualityText.Foreground = Brush.Parse(st.TempLoggingEnabled ? (st.TempHighResolution ? "#30D158" : "#FF9F0A") : "#8E8E93");
+        TempQualityPill.Background = Brush.Parse(st.TempLoggingEnabled ? (st.TempHighResolution ? "#2430D158" : "#24FF9F0A") : "#248E8E93");
+        InspectorTempAlarms.Text = "Alarms: " + FormatAlarms(
+            st.TempAlarmLow is double tl ? $"{_vm.TemperatureUnit.ConvertFromCelsius(tl):F0}{_vm.TemperatureUnit.Label()}" : null,
+            st.TempAlarmHigh is double th ? $"{_vm.TemperatureUnit.ConvertFromCelsius(th):F0}{_vm.TemperatureUnit.Label()}" : null);
+        InspectorTempBreaches.IsVisible = summary.TempAlarmBreachCount > 0;
+        InspectorTempBreaches.Text = $"{summary.TempAlarmBreachCount} breach(es)";
 
+        InspectorRhRes.Text = st.HumidityLoggingEnabled
+            ? (st.HumidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
+            : "Disabled";
+        RhQualityText.Text = st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "High" : "Low") : "Off";
+        RhQualityText.Foreground = Brush.Parse(st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "#30D158" : "#FF9F0A") : "#8E8E93");
+        RhQualityPill.Background = Brush.Parse(st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "#2430D158" : "#24FF9F0A") : "#248E8E93");
+        InspectorRhAlarms.Text = "Alarms: " + FormatAlarms(
+            st.HumidityAlarmLow is double hl ? $"{hl:F0}%" : null,
+            st.HumidityAlarmHigh is double hh ? $"{hh:F0}%" : null);
+        InspectorRhBreaches.IsVisible = summary.RhAlarmBreachCount > 0;
+        InspectorRhBreaches.Text = $"{summary.RhAlarmBreachCount} breach(es)";
+
+        // Quality Control Card
+        QcOver100Text.Text = $"{summary.Over100RhCount} ({(_vm.LimitSaturationDrift ? "clamped" : "raw")})";
+        QcNegText.Text = $"{summary.NegativeRhCount}";
+        QcNegText.Foreground = Brush.Parse(summary.NegativeRhCount > 0 ? "#FF9F0A" : "#F2F2F7");
+        QcMaxDewText.Text = summary.DewPointMaxC is double maxDp
+            ? $"{_vm.TemperatureUnit.ConvertFromCelsius(maxDp):F1} {_vm.TemperatureUnit.Label()}"
+            : "—";
+        QcSaturationWarning.IsVisible = (summary.RhMax ?? 0) >= 95.0 || summary.NegativeRhCount > 0;
+
+        // Chart title
+        ChartTitleText.Text = _vm.SupportsHumidity ? "Temperature & Humidity" : "Temperature";
         UpdatePlot(data);
+    }
+
+    private void UpdateChartModeButtonHighlights()
+    {
+        if (_vm is null) return;
+        void StyleMode(Button btn, bool active)
+        {
+            btn.Background = Brush.Parse(active ? "#0A84FF" : "#3A3A3D");
+            btn.Foreground = Brush.Parse(active ? "#FFFFFF" : "#F2F2F7");
+        }
+        StyleMode(ModeOverlayBtn, _vm.ChartLayoutMode == "Overlay");
+        StyleMode(ModeStackedBtn, _vm.ChartLayoutMode == "Stacked");
+        StyleMode(ModeTempBtn, _vm.ChartLayoutMode == "Temp");
+        StyleMode(ModeRhBtn, _vm.ChartLayoutMode == "RH");
+    }
+
+    private void UpdateWindowButtonHighlights()
+    {
+        if (_vm is null) return;
+        void StyleWin(Button btn, bool active)
+        {
+            btn.Background = Brush.Parse(active ? "#5A5A5E" : "#3A3A3D");
+            btn.Foreground = Brush.Parse("#FFFFFF");
+        }
+        StyleWin(WinAllBtn, _vm.TimeWindow == "All");
+        StyleWin(Win7dBtn, _vm.TimeWindow == "7d");
+        StyleWin(Win24hBtn, _vm.TimeWindow == "24h");
+        StyleWin(Win6hBtn, _vm.TimeWindow == "6h");
+    }
+
+    private static void StylePlotSurface(Plot plt)
+    {
+        plt.Clear();
+        plt.FigureBackground.Color = ScottPlot.Color.FromHex("#323234");
+        plt.DataBackground.Color = ScottPlot.Color.FromHex("#28282A");
+        plt.Axes.Color(ScottPlot.Color.FromHex("#AEAEB2"));
+        plt.Grid.MajorLineColor = ScottPlot.Color.FromHex("#3A3A3D");
     }
 
     private void UpdatePlot(MissionData? data)
     {
-        var plt = TelemetryPlot.Plot;
-        plt.Clear();
-        plt.FigureBackground.Color = ScottPlot.Color.FromHex("#28282A");
-        plt.DataBackground.Color = ScottPlot.Color.FromHex("#28282A");
-        plt.Axes.Color(ScottPlot.Color.FromHex("#AEAEB2"));
-        plt.Grid.MajorLineColor = ScottPlot.Color.FromHex("#3A3A3D");
+        _hoverSamples.Clear();
+        _crosshairLine = null;
+        _crosshairLineRh = null;
 
-        if (data is null || data.Samples.Count == 0 || _vm is null)
+        var plt = TelemetryPlot.Plot;
+        var pltRh = HumidityStackedPlot.Plot;
+        StylePlotSurface(plt);
+        StylePlotSurface(pltRh);
+
+        if (_vm is null || data is null || data.Samples.Count == 0)
         {
+            HumidityStackedPlot.IsVisible = false;
+            TelemetryPlot.Height = 360;
             TelemetryPlot.Refresh();
             return;
         }
+
+        string mode = _vm.SupportsHumidity ? _vm.ChartLayoutMode : "Temp";
+        bool isStacked = mode == "Stacked";
+        bool showTempOnPrimary = mode is "Overlay" or "Stacked" or "Temp";
+        bool showRhOnPrimary = mode is "Overlay" or "RH";
+
+        TelemetryPlot.Height = isStacked ? 210 : 360;
+        HumidityStackedPlot.IsVisible = isStacked;
+        LegendTemp.IsVisible = showTempOnPrimary;
+        LegendRh.IsVisible = _vm.SupportsHumidity && mode != "Temp";
 
         DateTimeOffset cutoff = _vm.TimeWindow switch
         {
@@ -163,60 +383,261 @@ public partial class MainWindow : Window
             _ => DateTimeOffset.MinValue
         };
 
-        var filtered = data.Samples.Where(s => s.Timestamp >= cutoff).ToList();
-        var xs = new List<double>();
+        var evals = _vm.SupportsHumidity
+            ? data.EvaluatedHumidityValues(_vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift)
+            : Array.Empty<HumidityEvaluation?>();
+
+        var xsT = new List<double>();
         var ysT = new List<double>();
-        foreach (var s in filtered)
+        var xsH = new List<double>();
+        var ysH = new List<double>();
+        var xsD = new List<double>();
+        var ysD = new List<double>();
+
+        for (int i = 0; i < data.Samples.Count; i++)
         {
-            if (s.CalibratedTemperatureC is double tc)
-            {
-                xs.Add(s.Timestamp.LocalDateTime.ToOADate());
-                ysT.Add(_vm.TemperatureUnit.ConvertFromCelsius(tc));
-            }
+            var s = data.Samples[i];
+            if (s.Timestamp < cutoff) continue;
+            double oa = s.Timestamp.LocalDateTime.ToOADate();
+            double? tConv = s.CalibratedTemperatureC is double tc ? _vm.TemperatureUnit.ConvertFromCelsius(tc) : null;
+            double? rhVal = (i < evals.Length) ? evals[i]?.Value : null;
+            double? dpConv = (s.CalibratedTemperatureC is double tc2 && rhVal is double rv && MissionSummary.DewPointCelsius(tc2, rv) is double dpC)
+                ? _vm.TemperatureUnit.ConvertFromCelsius(dpC)
+                : null;
+
+            _hoverSamples.Add(new HoverSample(oa, s.Timestamp, tConv, rhVal, dpConv));
+            if (tConv is double tv) { xsT.Add(oa); ysT.Add(tv); }
+            if (rhVal is double hv) { xsH.Add(oa); ysH.Add(hv); }
+            if (dpConv is double dv) { xsD.Add(oa); ysD.Add(dv); }
         }
 
-        if (xs.Count > 0)
+        if (showTempOnPrimary && xsT.Count > 0)
         {
-            var sigT = plt.Add.Scatter(xs.ToArray(), ysT.ToArray());
+            var sigT = plt.Add.Scatter(xsT.ToArray(), ysT.ToArray());
             sigT.Color = ScottPlot.Color.FromHex("#FF453A");
             sigT.LineWidth = 2;
             sigT.MarkerSize = 0;
-            sigT.LegendText = $"Temperature ({_vm.TemperatureUnit.Label()})";
+            plt.Axes.Left.Label.Text = $"Temp ({_vm.TemperatureUnit.Label()})";
+            plt.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#FF453A");
+            plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#FF453A");
+
+            if (data.Status.TempAlarmLow is double tLow)
+            {
+                var h = plt.Add.HorizontalLine(_vm.TemperatureUnit.ConvertFromCelsius(tLow));
+                h.Color = ScottPlot.Color.FromHex("#88FF453A");
+                h.LinePattern = LinePattern.Dashed;
+                h.LineWidth = 1;
+            }
+            if (data.Status.TempAlarmHigh is double tHigh)
+            {
+                var h = plt.Add.HorizontalLine(_vm.TemperatureUnit.ConvertFromCelsius(tHigh));
+                h.Color = ScottPlot.Color.FromHex("#88FF453A");
+                h.LinePattern = LinePattern.Dashed;
+                h.LineWidth = 1;
+            }
         }
 
-        if (data.Status.DeviceModel.SupportsHumidity())
+        if (showTempOnPrimary && _vm.ShowDewPoint && _vm.SupportsHumidity && xsD.Count > 0)
         {
-            var evals = data.EvaluatedHumidityValues(_vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift);
-            var xsH = new List<double>();
-            var ysH = new List<double>();
-            for (int i = 0; i < data.Samples.Count; i++)
+            var sigD = plt.Add.Scatter(xsD.ToArray(), ysD.ToArray());
+            sigD.Color = ScottPlot.Color.FromHex("#30D158");
+            sigD.LineWidth = 1.5f;
+            sigD.LinePattern = LinePattern.Dashed;
+            sigD.MarkerSize = 0;
+        }
+
+        if (showRhOnPrimary && xsH.Count > 0)
+        {
+            var sigH = plt.Add.Scatter(xsH.ToArray(), ysH.ToArray());
+            sigH.Color = ScottPlot.Color.FromHex("#0A84FF");
+            sigH.LineWidth = 2;
+            sigH.MarkerSize = 0;
+            if (mode == "Overlay")
             {
-                if (data.Samples[i].Timestamp >= cutoff && evals[i]?.Value is double rh)
-                {
-                    xsH.Add(data.Samples[i].Timestamp.LocalDateTime.ToOADate());
-                    ysH.Add(rh);
-                }
-            }
-            if (xsH.Count > 0)
-            {
-                var sigH = plt.Add.Scatter(xsH.ToArray(), ysH.ToArray());
-                sigH.Color = ScottPlot.Color.FromHex("#0A84FF");
-                sigH.LineWidth = 2;
-                sigH.MarkerSize = 0;
                 sigH.Axes.YAxis = plt.Axes.Right;
-                sigH.LegendText = "Humidity (%RH)";
+                plt.Axes.Right.Label.Text = "Humidity (%RH)";
+                plt.Axes.Right.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+                plt.Axes.Right.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+            }
+            else
+            {
+                plt.Axes.Left.Label.Text = "Humidity (%RH)";
+                plt.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+                plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+            }
+
+            if (data.Status.HumidityAlarmLow is double hLow)
+            {
+                var h = plt.Add.HorizontalLine(hLow);
+                h.Color = ScottPlot.Color.FromHex("#880A84FF");
+                h.LinePattern = LinePattern.Dashed;
+                h.LineWidth = 1;
+                if (mode == "Overlay") h.Axes.YAxis = plt.Axes.Right;
+            }
+            if (data.Status.HumidityAlarmHigh is double hHigh)
+            {
+                var h = plt.Add.HorizontalLine(hHigh);
+                h.Color = ScottPlot.Color.FromHex("#880A84FF");
+                h.LinePattern = LinePattern.Dashed;
+                h.LineWidth = 1;
+                if (mode == "Overlay") h.Axes.YAxis = plt.Axes.Right;
             }
         }
 
-        plt.Axes.DateTimeTicksBottom();
-        plt.Axes.AutoScale();
+        if (xsT.Count > 0 || xsH.Count > 0)
+        {
+            plt.Axes.DateTimeTicksBottom();
+            plt.Axes.AutoScale();
+        }
+        _crosshairLine = plt.Add.VerticalLine(0);
+        _crosshairLine.IsVisible = false;
+        _crosshairLine.Color = ScottPlot.Color.FromHex("#88FFFFFF");
+        _crosshairLine.LinePattern = LinePattern.Dashed;
+        _crosshairLine.LineWidth = 1;
         TelemetryPlot.Refresh();
+
+        if (isStacked && xsH.Count > 0)
+        {
+            var sigH2 = pltRh.Add.Scatter(xsH.ToArray(), ysH.ToArray());
+            sigH2.Color = ScottPlot.Color.FromHex("#0A84FF");
+            sigH2.LineWidth = 2;
+            sigH2.MarkerSize = 0;
+            pltRh.Axes.Left.Label.Text = "Humidity (%RH)";
+            pltRh.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+            pltRh.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+            pltRh.Axes.DateTimeTicksBottom();
+            pltRh.Axes.AutoScale();
+            _crosshairLineRh = pltRh.Add.VerticalLine(0);
+            _crosshairLineRh.IsVisible = false;
+            _crosshairLineRh.Color = ScottPlot.Color.FromHex("#88FFFFFF");
+            _crosshairLineRh.LinePattern = LinePattern.Dashed;
+            _crosshairLineRh.LineWidth = 1;
+            HumidityStackedPlot.Refresh();
+        }
+    }
+
+    private void OnPlotPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_vm is null || _hoverSamples.Count == 0 || sender is not ScottPlot.Avalonia.AvaPlot plotCtrl) return;
+        var pos = e.GetPosition(plotCtrl);
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        var pixel = new Pixel((float)(pos.X * scale), (float)(pos.Y * scale));
+        var coords = plotCtrl.Plot.GetCoordinates(pixel);
+
+        // Binary search nearest sample
+        int lo = 0, hi = _hoverSamples.Count - 1;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) / 2;
+            if (_hoverSamples[mid].OaDate < coords.X) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0 && Math.Abs(_hoverSamples[lo - 1].OaDate - coords.X) <= Math.Abs(_hoverSamples[lo].OaDate - coords.X))
+            lo--;
+
+        var hs = _hoverSamples[lo];
+        var parts = new List<string> { hs.Timestamp.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
+        if (hs.Temp is double t) parts.Add($"{t:F2}{_vm.TemperatureUnit.Label()}");
+        if (hs.Rh is double rh) parts.Add($"{rh:F1}%RH");
+        if (_vm.ShowDewPoint && hs.DewPt is double dp) parts.Add($"Dew {dp:F1}{_vm.TemperatureUnit.Label()}");
+        ChartHoverText.Text = string.Join(" · ", parts);
+
+        if (_crosshairLine is not null)
+        {
+            _crosshairLine.X = hs.OaDate;
+            _crosshairLine.IsVisible = true;
+            TelemetryPlot.Refresh();
+        }
+        if (_crosshairLineRh is not null && HumidityStackedPlot.IsVisible)
+        {
+            _crosshairLineRh.X = hs.OaDate;
+            _crosshairLineRh.IsVisible = true;
+            HumidityStackedPlot.Refresh();
+        }
+    }
+
+    private void OnPlotPointerExited(object? sender, PointerEventArgs e)
+    {
+        ChartHoverText.Text = "Hover chart to inspect values";
+        if (_crosshairLine is not null) { _crosshairLine.IsVisible = false; TelemetryPlot.Refresh(); }
+        if (_crosshairLineRh is not null && HumidityStackedPlot.IsVisible) { _crosshairLineRh.IsVisible = false; HumidityStackedPlot.Refresh(); }
     }
 
     private void OnSelectDeviceClick(object? sender, RoutedEventArgs e)
     {
         if (_vm is not null && sender is Button { Tag: RomAddress rom })
             _vm.SelectedRom = rom;
+    }
+
+    private async void OnRenameSensorClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.SelectedRom is not RomAddress rom) return;
+        var box = new TextBox { Text = _vm.GetAlias(rom) ?? "", Watermark = "e.g. Lab Fridge A", Width = 280 };
+        var dlg = new Window
+        {
+            Title = "Rename Sensor",
+            Width = 340,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false,
+            Background = Brush.Parse("#28282A")
+        };
+        var saveBtn = new Button { Content = "Save", Background = Brush.Parse("#0A84FF"), Foreground = Brushes.White, Padding = new Thickness(12, 5) };
+        var cancelBtn = new Button { Content = "Cancel", Padding = new Thickness(12, 5) };
+        saveBtn.Click += (_, _) => { _vm.SetAlias(box.Text, rom); dlg.Close(); };
+        cancelBtn.Click += (_, _) => dlg.Close();
+        dlg.Content = new StackPanel
+        {
+            Margin = new Thickness(18),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = $"Set a custom label for {rom.HexString}.", FontSize = 12, Foreground = Brush.Parse("#AEAEB2"), TextWrapping = TextWrapping.Wrap },
+                box,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelBtn, saveBtn } }
+            }
+        };
+        await dlg.ShowDialog(this);
+    }
+
+    private async void OnCopyRomClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.SelectedRom is not RomAddress rom) return;
+        try
+        {
+            var clip = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clip is not null) await clip.SetTextAsync(rom.HexString);
+            _vm.ShowStatus($"Copied ROM {rom.HexString}");
+        }
+        catch { }
+    }
+
+    private void OnClearAliasClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.SelectedRom is not RomAddress rom) return;
+        _vm.SetAlias(null, rom);
+        _vm.ShowStatus("Cleared sensor alias.");
+    }
+
+    private async void OnCopyChartClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null) return;
+        try
+        {
+            byte[] png = TelemetryPlot.Plot.GetImageBytes(1200, 600, ScottPlot.ImageFormat.Png);
+            var clip = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clip is not null)
+            {
+                var data = new DataObject();
+                data.Set("PNG", png);
+                await clip.SetDataObjectAsync(data);
+            }
+            _vm.ShowStatus("Copied chart image to clipboard.");
+        }
+        catch (Exception ex)
+        {
+            _vm.ErrorMessage = $"Could not copy chart: {ex.Message}";
+        }
     }
 
     private void OnEnableSimulatorClick(object? sender, RoutedEventArgs e)
@@ -229,6 +650,17 @@ public partial class MainWindow : Window
     private void OnToggleInspectorClick(object? sender, RoutedEventArgs e)
     {
         if (_vm is not null) _vm.ShowInspector = !_vm.ShowInspector;
+    }
+
+    private void OnChartModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is not null && sender is Button { Tag: string mode })
+            _vm.ChartLayoutMode = mode;
+    }
+
+    private void OnDewPointToggleClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is not null) UpdatePlot(_vm.MissionData);
     }
 
     private void OnWindowFilterClick(object? sender, RoutedEventArgs e)
@@ -246,6 +678,39 @@ public partial class MainWindow : Window
     private async void OnOpenNewMissionClick(object? sender, RoutedEventArgs e)
     {
         if (_vm is null) return;
+        if (_vm.MissionData?.Status.SampleCount > 0)
+        {
+            bool confirmed = false;
+            var dlg = new Window
+            {
+                Title = "Overwrite Active / Existing Mission?",
+                Width = 420,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                CanResize = false,
+                Background = Brush.Parse("#28282A")
+            };
+            var cancelBtn = new Button { Content = "Cancel", Padding = new Thickness(12, 5) };
+            var continueBtn = new Button { Content = "Continue", Background = Brush.Parse("#FF453A"), Foreground = Brushes.White, Padding = new Thickness(12, 5) };
+            cancelBtn.Click += (_, _) => dlg.Close();
+            continueBtn.Click += (_, _) => { confirmed = true; dlg.Close(); };
+            dlg.Content = new StackPanel
+            {
+                Margin = new Thickness(18),
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = $"Starting a new mission will stop any active mission and clear all stored readings in the {_vm.SelectedDeviceModel.DisplayName()}. Make sure you have exported your data first.",
+                        FontSize = 12, Foreground = Brush.Parse("#AEAEB2"), TextWrapping = TextWrapping.Wrap
+                    },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelBtn, continueBtn } }
+                }
+            };
+            await dlg.ShowDialog(this);
+            if (!confirmed) return;
+        }
         var win = new NewMissionWindow(_vm);
         await win.ShowDialog(this);
     }
@@ -291,4 +756,27 @@ public partial class MainWindow : Window
         }
         _vm.ShowStatus($"Exported {file.Name}");
     }
+
+    private static string FormatSpan(TimeSpan span)
+    {
+        int totalHours = (int)span.TotalHours;
+        int days = totalHours / 24;
+        int hours = totalHours % 24;
+        return days > 0 ? $"{days}d {hours}h" : $"{hours}h {span.Minutes}m";
+    }
+
+    private static string FormatRemaining(TimeSpan span)
+    {
+        if (span.Days > 0) return $"{span.Days}d {span.Hours}h";
+        if (span.Hours > 0) return $"{span.Hours}h {span.Minutes}m";
+        return $"{span.Minutes}m";
+    }
+
+    private static string FormatAlarms(string? low, string? high) => (low, high) switch
+    {
+        (null, null) => "Disabled",
+        (string l, string h) => $"{l} .. {h}",
+        (string l, null) => $"Low {l}",
+        (null, string h) => $"High {h}"
+    };
 }

@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     private DateTimeOffset? _clockSyncedAt;
     private DateTimeOffset? _deviceClock;
     private bool _isClockRunning;
+    private int _lastDriftSeconds;
     private bool _isPolling;
     private int _busyDepth;
 
@@ -44,6 +45,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _showInspector = true;
     [ObservableProperty] private TemperatureUnit _temperatureUnit = TemperatureUnit.Celsius;
     [ObservableProperty] private string _timeWindow = "All";
+    [ObservableProperty] private string _chartLayoutMode = "Overlay";
     [ObservableProperty] private bool _showDewPoint;
 
     [ObservableProperty] private bool _factoryHumidityCalibration;
@@ -53,6 +55,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty] private string _displayedClockText = "--:--:--";
     [ObservableProperty] private string _clockDriftText = "";
+    [ObservableProperty] private bool _isClockDriftWarning;
+    [ObservableProperty] private bool _isClockRunningPublic;
 
     [ObservableProperty] private ThermochronModel _simulatedModel = ThermochronModel.Ds1923;
 #if DEBUG
@@ -71,6 +75,13 @@ public partial class MainWindowViewModel : ObservableObject
         _limitSaturationDrift = _settings.LimitSaturationDrift;
 
         _transport = new TmexUsbTransport();
+
+        Devices.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShowDeviceCountBadge));
+            OnPropertyChanged(nameof(DeviceCountText));
+            OnPropertyChanged(nameof(DetectedDevicesHeader));
+        };
 
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _pollTimer.Tick += async (_, _) => await PollDevicesAsync();
@@ -111,6 +122,48 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsWaitingForSensor =>
         SelectedRom is RomAddress r && r.FamilyCode is 0x01 or 0x81;
+
+    public bool ShowDeviceCountBadge => Devices.Count > 1;
+    public string DeviceCountText => Devices.Count.ToString(CultureInfo.InvariantCulture);
+    public string DetectedDevicesHeader => $"Detected Devices ({Devices.Count})";
+
+    public bool HasSelectedAlias =>
+        SelectedRom is RomAddress r && GetAlias(r) is not null;
+
+    public string LiveCheckTimestampText =>
+        RealTimeReading is RealTimeReading rt
+            ? $"Measured at {rt.Timestamp.LocalDateTime:HH:mm:ss}"
+            : "";
+
+    public bool CanDownloadAndRestart =>
+        HasSupportedLoggerSelected &&
+        (MissionData?.Status.SampleCount > 0 || MissionData?.Status.IsMissionActive == true);
+
+    public bool CanStartNewMission =>
+        HasSupportedLoggerSelected &&
+        MissionData?.Status.IsMissionActive != true;
+
+    public bool CanStopMission =>
+        HasSupportedLoggerSelected &&
+        MissionData?.Status.IsMissionActive == true;
+
+    public string? GetAlias(RomAddress rom) =>
+        _settings.SensorAliases.TryGetValue(rom.HexString, out string? alias) && !string.IsNullOrWhiteSpace(alias)
+            ? alias.Trim()
+            : null;
+
+    public void SetAlias(string? alias, RomAddress rom)
+    {
+        if (string.IsNullOrWhiteSpace(alias))
+            _settings.SensorAliases.Remove(rom.HexString);
+        else
+            _settings.SensorAliases[rom.HexString] = alias.Trim();
+
+        SettingsStore.Save(_settings);
+        OnPropertyChanged(nameof(ToolbarDeviceLabel));
+        OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(HasSelectedAlias));
+    }
 
     public string ToolbarDeviceLabel
     {
@@ -156,9 +209,13 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ToolbarDeviceLabel));
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(HasSupportedLoggerSelected));
+        OnPropertyChanged(nameof(HasSelectedAlias));
         OnPropertyChanged(nameof(IsWaitingForSensor));
         OnPropertyChanged(nameof(SelectedDeviceModel));
         OnPropertyChanged(nameof(SupportsHumidity));
+        OnPropertyChanged(nameof(CanDownloadAndRestart));
+        OnPropertyChanged(nameof(CanStartNewMission));
+        OnPropertyChanged(nameof(CanStopMission));
         OnPropertyChanged(nameof(IsDS1921));
         OnPropertyChanged(nameof(IsDS1925));
         _ = LoadSelectedDeviceDataAsync();
@@ -167,11 +224,19 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnMissionDataChanged(MissionData? value)
     {
         RecomputeAnalytics();
+        if (!SupportsHumidity && ChartLayoutMode is "Stacked" or "RH")
+            ChartLayoutMode = "Temp";
         OnPropertyChanged(nameof(ToolbarDeviceLabel));
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(SelectedDeviceModel));
         OnPropertyChanged(nameof(SupportsHumidity));
+        OnPropertyChanged(nameof(CanDownloadAndRestart));
+        OnPropertyChanged(nameof(CanStartNewMission));
+        OnPropertyChanged(nameof(CanStopMission));
     }
+
+    partial void OnRealTimeReadingChanged(RealTimeReading? value) =>
+        OnPropertyChanged(nameof(LiveCheckTimestampText));
 
     partial void OnTemperatureUnitChanged(TemperatureUnit value) => RecomputeAnalytics();
     partial void OnFactoryHumidityCalibrationChanged(bool value) { _settings.FactoryHumidityCalibration = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
@@ -363,16 +428,21 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void UpdateDisplayedClock()
     {
+        IsClockRunningPublic = _isClockRunning;
         if (_deviceClock is not DateTimeOffset c)
         {
             DisplayedClockText = "--:--:--";
             ClockDriftText = "";
+            _lastDriftSeconds = 0;
+            IsClockDriftWarning = false;
             return;
         }
         if (!_isClockRunning)
         {
             DisplayedClockText = "Low-Power Mode (oscillator off to save battery)";
             ClockDriftText = "";
+            _lastDriftSeconds = 0;
+            IsClockDriftWarning = false;
             return;
         }
         DateTimeOffset now = DateTimeOffset.Now;
@@ -381,6 +451,8 @@ public partial class MainWindowViewModel : ObservableObject
             : c;
         DisplayedClockText = effective.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         int drift = (int)Math.Round((effective - now).TotalSeconds);
+        _lastDriftSeconds = drift;
+        IsClockDriftWarning = Math.Abs(drift) > 5;
         ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
     }
 

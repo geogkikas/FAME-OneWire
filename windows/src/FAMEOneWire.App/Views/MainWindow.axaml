@@ -6,7 +6,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding WindowTitle}"
         Icon="/Assets/AppIcon.ico"
-        Width="1240" Height="780"
+        Width="1280" Height="820"
         MinWidth="1020" MinHeight="650"
         Background="#28282A">
 
@@ -16,53 +16,75 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <!-- Left: Device Switcher Button + Flyout -->
         <Button Grid.Column="0" Background="#323234" BorderBrush="#48484C" BorderThickness="1" Padding="10,6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse Width="8" Height="8" Fill="#8E8E93" Name="ConnectionDot" />
-            <TextBlock Text="{Binding ToolbarDeviceLabel}" FontWeight="SemiBold" Foreground="#F2F2F7" />
-            <TextBlock Text="▾" Foreground="#98989D" />
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Ellipse Width="8" Height="8" Fill="#8E8E93" Name="ConnectionDot" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ToolbarDeviceLabel}" FontWeight="SemiBold" Foreground="#F2F2F7" VerticalAlignment="Center" />
+            <Border IsVisible="{Binding ShowDeviceCountBadge}" Background="#3E3E42" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding DeviceCountText}" FontSize="10" FontWeight="SemiBold" Foreground="#AEAEB2" />
+            </Border>
+            <PathIcon Data="{StaticResource IconChevronDown}" Width="11" Height="11" Foreground="#98989D" VerticalAlignment="Center" />
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedLeft">
-              <StackPanel Width="290" Spacing="10">
+              <StackPanel Width="310" Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel>
                     <TextBlock Text="{Binding AdapterStatusText}" FontWeight="SemiBold" FontSize="13" />
                     <TextBlock Text="Maxim TMEX (IBFS64.dll)" FontSize="11" Foreground="#98989D" IsVisible="{Binding !IsSimulatorMode}" />
+                    <TextBlock Text="Simulated 1-Wire bus" FontSize="11" Foreground="#FF9F0A" IsVisible="{Binding IsSimulatorMode}" />
                   </StackPanel>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsSimulatorMode}" Name="SimulatorToggle" Content="Sim" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSimulatorMode}">
                   <TextBlock Text="Simulated Sensor" VerticalAlignment="Center" FontSize="12" Foreground="#98989D" />
-                  <ComboBox Grid.Column="1" ItemsSource="{Binding AllModels}" SelectedItem="{Binding SimulatedModel}" Width="125" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding AllModels}" SelectedItem="{Binding SimulatedModel}" Width="130" />
                 </Grid>
                 <Separator Background="#3E3E42" />
-                <TextBlock Text="Detected Devices" FontSize="11" FontWeight="SemiBold" Foreground="#98989D" />
+                <TextBlock Text="{Binding DetectedDevicesHeader}" FontSize="11" FontWeight="SemiBold" Foreground="#98989D" />
                 <ItemsControl ItemsSource="{Binding Devices}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Padding="6,4"
+                      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Padding="8,6"
                               Click="OnSelectDeviceClick" Tag="{Binding}">
-                        <StackPanel>
-                          <TextBlock Text="{Binding PartName}" FontWeight="Medium" FontSize="12" />
-                          <TextBlock Text="{Binding HexString}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#98989D" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <PathIcon Grid.Column="0" Data="{StaticResource IconThermometer}" Width="14" Height="14" Foreground="#0A84FF" Margin="0,0,8,0" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding PartName}" FontWeight="Medium" FontSize="12" />
+                            <TextBlock Text="{Binding HexString}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#98989D" />
+                          </StackPanel>
+                        </Grid>
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <Separator Background="#3E3E42" IsVisible="{Binding SelectedRom, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding SelectedRom, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Button Content="Rename Sensor…" Click="OnRenameSensorClick" Padding="8,4" FontSize="11" />
+                  <Button Content="Copy ROM" Click="OnCopyRomClick" Padding="8,4" FontSize="11" />
+                  <Button Content="Clear Alias" Click="OnClearAliasClick" IsVisible="{Binding HasSelectedAlias}" Foreground="#FF453A" Padding="8,4" FontSize="11" />
+                </StackPanel>
               </StackPanel>
             </Flyout>
           </Button.Flyout>
         </Button>
 
-        <!-- Right: Refresh, Calibration, Live Check, Inspector -->
+        <!-- Right: Refresh, Calibration, Live Check, Separator, Inspector -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-          <Button Content="↻ Refresh" Command="{Binding RefreshAllCommand}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" />
+          <Button Command="{Binding RefreshAllCommand}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" />
+              <TextBlock Text="Refresh" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-          <Button Content="⚙ Calibration" IsVisible="{Binding SupportsHumidity}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+          <Button IsVisible="{Binding SupportsHumidity}" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconSliders}" Width="13" Height="13" />
+              <TextBlock Text="Calibration" VerticalAlignment="Center" />
+            </StackPanel>
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel Width="250" Spacing="8">
+                <StackPanel Width="265" Spacing="8">
                   <TextBlock Text="Humidity Calibration" FontWeight="SemiBold" FontSize="13" />
                   <CheckBox Content="Factory Calibration (Page 18)" IsChecked="{Binding FactoryHumidityCalibration}" />
                   <CheckBox Content="%RH Temp Compensation" IsChecked="{Binding TempCompensatedHumidity}" />
@@ -73,30 +95,52 @@
             </Button.Flyout>
           </Button>
 
-          <Button Content="🌡 Live Check" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" Click="OnOpenLiveCheckClick">
+          <Button IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" Click="OnOpenLiveCheckClick">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconThermometerCheck}" Width="14" Height="14" />
+              <TextBlock Text="Live Check" VerticalAlignment="Center" />
+            </StackPanel>
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel Width="250" Spacing="10">
+                <StackPanel Width="270" Spacing="10">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Live Spot Check" FontWeight="SemiBold" FontSize="13" />
-                    <Button Grid.Column="1" Content="↻" Command="{Binding PerformForcedConversionCommand}" Padding="6,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <PathIcon Data="{StaticResource IconThermometerCheck}" Width="14" Height="14" />
+                      <TextBlock Text="Live Spot Check" FontWeight="SemiBold" FontSize="13" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Command="{Binding PerformForcedConversionCommand}" Padding="6,4">
+                      <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" />
+                    </Button>
                   </Grid>
-                  <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding RealTimeReading, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <StackPanel>
-                      <TextBlock Text="Temperature" FontSize="11" Foreground="#98989D" />
-                      <TextBlock Name="LiveTempText" FontSize="18" FontWeight="SemiBold" />
+                  <StackPanel Spacing="6" IsVisible="{Binding RealTimeReading, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <StackPanel Orientation="Horizontal" Spacing="18">
+                      <StackPanel>
+                        <TextBlock Text="Temperature" FontSize="11" Foreground="#98989D" />
+                        <TextBlock Name="LiveTempText" FontSize="18" FontWeight="SemiBold" />
+                      </StackPanel>
+                      <StackPanel IsVisible="{Binding SupportsHumidity}">
+                        <TextBlock Text="Humidity" FontSize="11" Foreground="#98989D" />
+                        <TextBlock Name="LiveRhText" FontSize="18" FontWeight="SemiBold" />
+                      </StackPanel>
                     </StackPanel>
-                    <StackPanel IsVisible="{Binding SupportsHumidity}">
-                      <TextBlock Text="Humidity" FontSize="11" Foreground="#98989D" />
-                      <TextBlock Name="LiveRhText" FontSize="18" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <TextBlock Text="{Binding LiveCheckTimestampText}" FontSize="11" Foreground="#8E8E93" />
                   </StackPanel>
+                  <TextBlock Text="Click refresh to take an instantaneous reading without starting a mission."
+                             FontSize="11" Foreground="#98989D" TextWrapping="Wrap"
+                             IsVisible="{Binding RealTimeReading, Converter={x:Static ObjectConverters.IsNull}}" />
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
 
-          <Button Content="◫ Inspector" Click="OnToggleInspectorClick" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6" />
+          <Border Width="1" Height="18" Background="#464649" Margin="2,0" VerticalAlignment="Center" />
+
+          <Button Click="OnToggleInspectorClick" IsEnabled="{Binding HasSupportedLoggerSelected}" Padding="10,6">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconSidebarRight}" Width="13" Height="13" />
+              <TextBlock Text="Inspector" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
       </Grid>
     </Border>
@@ -104,25 +148,47 @@
     <!-- Main Content Area -->
     <Grid>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" Height="3" ZIndex="10" />
+
       <!-- Empty State 1: No USB Adapter -->
       <Border IsVisible="{Binding !IsAdapterConnected}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Classes="card" Padding="28" Width="460">
-        <StackPanel Spacing="14" HorizontalAlignment="Center">
-          <Image Source="/Assets/AppIcon.png" Width="56" Height="56" HorizontalAlignment="Center" />
-          <TextBlock Text="No USB Adapter Connected" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-          <TextBlock Text="Connect your DS9490R# 1-Wire USB adapter (via Maxim 1-Wire Drivers / IBFS64.dll) to read and configure iButton data loggers."
-                     TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+        <StackPanel Spacing="16" HorizontalAlignment="Center">
+          <Image Source="/Assets/AppIcon.png" Width="60" Height="60" HorizontalAlignment="Center" />
+          <StackPanel Spacing="4">
+            <TextBlock Text="No USB Adapter Connected" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Connect your DS9490R# 1-Wire USB adapter (via Maxim 1-Wire Drivers / IBFS64.dll) to read and configure iButton data loggers."
+                       TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          </StackPanel>
           <TextBlock Text="{Binding ErrorMessage}"
                      IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Foreground="#FF9F0A" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" />
-          <Border Classes="elevated" Padding="12">
-            <StackPanel Spacing="6">
-              <TextBlock Text="1. Plug the DS9490R# adapter into a USB port" FontSize="12" />
-              <TextBlock Text="2. Seat a DS1923, DS1922L/T/E, DS1921G/H/Z, or DS1925 iButton on the probe" FontSize="12" />
+          <Border Classes="elevated" Padding="12" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="20" Height="20" CornerRadius="10" Background="#4A4A4E">
+                  <TextBlock Text="1" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="Plug the DS9490R# adapter into a USB port" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="20" Height="20" CornerRadius="10" Background="#4A4A4E">
+                  <TextBlock Text="2" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="Seat a DS1923, DS1922L/T/E, DS1921G/H/Z, or DS1925 iButton on the probe" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </StackPanel>
             </StackPanel>
           </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <ProgressBar IsIndeterminate="True" Width="18" Height="4" VerticalAlignment="Center" />
+            <TextBlock Text="Listening for USB adapter automatically…" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-            <Button Content="Retry Connection" Command="{Binding ReconnectTransportCommand}" Padding="12,6" />
+            <Button Command="{Binding ReconnectTransportCommand}" Padding="12,6">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" />
+                <TextBlock Text="Retry Connection" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Content="Enable Simulator Mode" Click="OnEnableSimulatorClick" Name="EmptySimButton"
                     Background="#0A84FF" Foreground="White" Padding="12,6" />
           </StackPanel>
@@ -131,10 +197,13 @@
 
       <!-- Empty State 2: Adapter Connected, Waiting for iButton -->
       <Border IsVisible="{Binding IsWaitingForSensor}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="28" Width="450">
+              Classes="card" Padding="28" Width="460">
         <StackPanel Spacing="14" HorizontalAlignment="Center">
           <Border Background="#1B3B2B" CornerRadius="12" Padding="10,4" HorizontalAlignment="Center">
-            <TextBlock Text="● DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
+              <TextBlock Text="DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
           </Border>
           <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
           <TextBlock Text="Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers."
@@ -147,148 +216,440 @@
       <Grid IsVisible="{Binding HasSupportedLoggerSelected}" ColumnDefinitions="*,Auto">
         <ScrollViewer Grid.Column="0" Padding="16">
           <StackPanel Spacing="14">
-            <!-- Unified Header + RTC Strip + Status Banner -->
-            <Border Classes="card" Padding="14">
-              <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-                  <TextBlock Grid.Column="0" Name="DeviceModelHeader" Text="{Binding ToolbarDeviceLabel}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Name="DeviceRomHeader" Margin="10,0,0,0" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
-                  <Button Grid.Column="3" Content="↻ Download &amp; Restart…" Click="OnOpenDownloadAndRestartClick"
-                          Background="#0A84FF" Foreground="White" Padding="12,6" Margin="0,0,8,0" />
-                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
-                    <Button Content="▶ New Mission…" Click="OnOpenNewMissionClick" Background="#30D158" Foreground="Black" FontWeight="SemiBold" Padding="12,6" />
-                    <Button Content="■ Stop" Command="{Binding StopMissionCommand}" Name="StopButton" Background="#FF453A" Foreground="White" Padding="12,6" />
+            <!-- Unified Sensor Header Card with Flush Mission State Footer -->
+            <Border Classes="card" CornerRadius="14" ClipToBounds="True">
+              <Grid>
+                <StackPanel>
+                  <StackPanel Margin="16,12" Spacing="10">
+                    <!-- Row 1: Identity + Contextual Actions -->
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                      <TextBlock Grid.Column="0" Name="DeviceModelHeader" Text="{Binding ToolbarDeviceLabel}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Click="OnCopyRomClick" Margin="10,0,0,0"
+                              Background="#3A3A3D" BorderBrush="#4A4A4E" BorderThickness="1" CornerRadius="12" Padding="8,3" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <TextBlock Name="DeviceRomHeader" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                          <PathIcon Data="{StaticResource IconCopy}" Width="11" Height="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+                        <Button IsVisible="{Binding CanDownloadAndRestart}" Click="OnOpenDownloadAndRestartClick"
+                                Background="#0A84FF" Foreground="White" Padding="12,6">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconDownloadRestart}" Width="13" Height="13" Foreground="White" />
+                            <TextBlock Text="Download &amp; Restart…" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button IsVisible="{Binding CanStartNewMission}" Click="OnOpenNewMissionClick"
+                                Background="#30D158" Foreground="Black" FontWeight="SemiBold" Padding="12,6">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPlayCircle}" Width="13" Height="13" Foreground="Black" />
+                            <TextBlock Text="New Mission…" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button IsVisible="{Binding CanStopMission}" Command="{Binding StopMissionCommand}" Name="StopButton"
+                                Background="#FF453A" Foreground="White" FontWeight="SemiBold" Padding="12,6">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconStop}" Width="11" Height="11" Foreground="White" />
+                            <TextBlock Text="Stop" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+
+                    <Separator Background="#3E3E42" />
+
+                    <!-- Row 2: Clock Control Bar -->
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <PathIcon Name="RtcIcon" Data="{StaticResource IconClock}" Width="13" Height="13" Foreground="#30D158" VerticalAlignment="Center" />
+                          <TextBlock Name="RtcStateLabel" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <Border Width="1" Height="14" Background="#464649" VerticalAlignment="Center" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsClockRunningPublic}">
+                          <TextBlock Name="ClockModelPrefix" Text="DS1923:" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding DisplayedClockText}" FontFamily="Consolas,Menlo,monospace" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                          <Border Width="1" Height="14" Background="#464649" Margin="4,0" VerticalAlignment="Center" />
+                          <TextBlock Text="Drift:" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+                          <TextBlock Name="DriftText" Text="{Binding ClockDriftText}" FontFamily="Consolas,Menlo,monospace" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <TextBlock Text="Low-Power Mode (oscillator off to save battery)"
+                                   IsVisible="{Binding !IsClockRunningPublic}"
+                                   FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <StackPanel Name="ClockLockedPanel" Orientation="Horizontal" Spacing="5" IsVisible="False">
+                          <PathIcon Data="{StaticResource IconLock}" Width="11" Height="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+                          <TextBlock Text="Clock locked while logging" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Name="SyncClockButton" Command="{Binding SyncClockCommand}" Padding="9,4" FontSize="11">
+                          <StackPanel Orientation="Horizontal" Spacing="5">
+                            <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" />
+                            <TextBlock Text="Sync to PC" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Name="HaltClockButton" Command="{Binding HaltClockCommand}" Padding="9,4" FontSize="11">
+                          <StackPanel Orientation="Horizontal" Spacing="5">
+                            <PathIcon Data="{StaticResource IconPauseCircle}" Width="11" Height="11" />
+                            <TextBlock Text="Halt" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
                   </StackPanel>
-                </Grid>
 
-                <Separator Background="#3E3E42" />
+                  <Separator Background="#3E3E42" Margin="0" />
 
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-                  <TextBlock Grid.Column="0" Name="RtcStateLabel" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding DisplayedClockText}" Margin="10,0,0,0" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="3" Name="ClockLockedLabel" Text="🔒 Clock locked while logging" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" IsVisible="False" />
-                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
-                    <Button Name="SyncClockButton" Content="Sync to PC" Command="{Binding SyncClockCommand}" Padding="8,4" FontSize="11" />
-                    <Button Name="HaltClockButton" Content="Halt" Command="{Binding HaltClockCommand}" Padding="8,4" FontSize="11" />
-                  </StackPanel>
-                </Grid>
+                  <!-- Flush Mission State Footer -->
+                  <Border Name="MissionStateBanner" Padding="16,8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Name="MissionStateIcon" Data="{StaticResource IconPauseCircle}" Width="13" Height="13" VerticalAlignment="Center" />
+                      <TextBlock Name="MissionStateTitle" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      <TextBlock Name="MissionStateDetail" FontSize="12" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
 
-                <Border Name="MissionStateBanner" CornerRadius="8" Padding="10,6">
-                  <TextBlock Name="MissionStateBannerText" FontSize="12" FontWeight="Medium" />
-                </Border>
-              </StackPanel>
+                <!-- Determinate download progress bar overlaid along bottom edge -->
+                <ProgressBar IsVisible="{Binding IsDownloadingMission}"
+                             Value="{Binding DownloadProgress}" Minimum="0" Maximum="1"
+                             Height="3" VerticalAlignment="Bottom" />
+              </Grid>
             </Border>
 
-            <!-- KPI Row -->
-            <Grid ColumnDefinitions="*,*,*">
-              <Border Grid.Column="0" Classes="card" Padding="14" Margin="0,0,6,0">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="Temperature (°C)" FontSize="12" Foreground="#AEAEB2" />
-                  <TextBlock Name="TempKpiText" Text="—" FontSize="26" FontWeight="Bold" />
-                  <TextBlock Name="TempRangeText" Text="No samples" FontSize="11" Foreground="#8E8E93" />
+            <!-- KPI Row (3 gradient cards; collapses col 1 for temp-only sensors) -->
+            <Grid Name="KpiGrid" ColumnDefinitions="*,*,*">
+              <Border Grid.Column="0" CornerRadius="14" BorderBrush="#464649" BorderThickness="1" Padding="16,14" Margin="0,0,7,0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#1FFF453A" Offset="0" />
+                    <GradientStop Color="#323234" Offset="1" />
+                  </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8" Background="#28FF453A">
+                      <PathIcon Data="{StaticResource IconThermometer}" Width="14" Height="14" Foreground="#FF453A" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="Temperature (°C)" FontSize="13" Foreground="#AEAEB2" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Name="TempAlarmPill" IsVisible="False" Background="#28FF9F0A" CornerRadius="10" Padding="7,2" VerticalAlignment="Center">
+                      <TextBlock Name="TempAlarmPillText" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" />
+                    </Border>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <TextBlock Name="TempKpiText" Text="—" FontSize="29" FontWeight="Bold" />
+                    <TextBlock Name="TempSdText" Text="" FontSize="13" Foreground="#AEAEB2" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                  </StackPanel>
+                  <TextBlock Name="TempRangeText" Text="No samples" FontSize="11" Foreground="#98989D" />
                 </StackPanel>
               </Border>
 
-              <Border Grid.Column="1" Classes="card" Padding="14" Margin="6,0" IsVisible="{Binding SupportsHumidity}">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="Humidity (%RH)" FontSize="12" Foreground="#AEAEB2" />
-                  <TextBlock Name="RhKpiText" Text="—" FontSize="26" FontWeight="Bold" />
-                  <TextBlock Name="RhRangeText" Text="No samples" FontSize="11" Foreground="#8E8E93" />
+              <Border Grid.Column="1" Name="HumidityKpiCard" IsVisible="{Binding SupportsHumidity}"
+                      CornerRadius="14" BorderBrush="#464649" BorderThickness="1" Padding="16,14" Margin="7,0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#1F0A84FF" Offset="0" />
+                    <GradientStop Color="#323234" Offset="1" />
+                  </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8" Background="#280A84FF">
+                      <PathIcon Data="{StaticResource IconHumidity}" Width="14" Height="14" Foreground="#0A84FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="Humidity (%RH)" FontSize="13" Foreground="#AEAEB2" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Name="RhAlarmPill" IsVisible="False" Background="#28FF9F0A" CornerRadius="10" Padding="7,2" VerticalAlignment="Center">
+                      <TextBlock Name="RhAlarmPillText" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" />
+                    </Border>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <TextBlock Name="RhKpiText" Text="—" FontSize="29" FontWeight="Bold" />
+                    <TextBlock Name="RhSdText" Text="" FontSize="13" Foreground="#AEAEB2" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                  </StackPanel>
+                  <TextBlock Name="RhRangeText" Text="No samples" FontSize="11" Foreground="#98989D" />
                 </StackPanel>
               </Border>
 
-              <Border Grid.Column="2" Classes="card" Padding="14" Margin="6,0,0,0">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="Samples &amp; Span" FontSize="12" Foreground="#AEAEB2" />
-                  <TextBlock Name="SamplesKpiText" Text="0" FontSize="26" FontWeight="Bold" />
-                  <TextBlock Name="SamplesSpanText" Text="—" FontSize="11" Foreground="#8E8E93" />
+              <Border Grid.Column="2" CornerRadius="14" BorderBrush="#464649" BorderThickness="1" Padding="16,14" Margin="7,0,0,0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#1F5E5CE6" Offset="0" />
+                    <GradientStop Color="#323234" Offset="1" />
+                  </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border Width="28" Height="28" CornerRadius="8" Background="#285E5CE6">
+                      <PathIcon Data="{StaticResource IconWaveform}" Width="14" Height="14" Foreground="#8E8CFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="Samples &amp; Span" FontSize="13" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Name="SamplesKpiText" Text="0" FontSize="29" FontWeight="Bold" />
+                  <TextBlock Name="SamplesSpanText" Text="—" FontSize="11" Foreground="#98989D" />
                 </StackPanel>
               </Border>
             </Grid>
 
-            <!-- Chart Card -->
-            <Border Classes="card" Padding="14">
-              <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Text="Mission Telemetry" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
-                    <Button Content="All" Tag="All" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
-                    <Button Content="7d" Tag="7d" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
-                    <Button Content="24h" Tag="24h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
-                    <Button Content="6h" Tag="6h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
-                  </StackPanel>
-                  <Button Grid.Column="2" Content="↥ Export ▾" Padding="10,4" FontSize="11">
-                    <Button.Flyout>
-                      <MenuFlyout>
-                        <MenuItem Header="Export Temperature CSV…" Click="OnExportTempCsvClick" />
-                        <MenuItem Header="Export Humidity CSV…" Click="OnExportHumCsvClick" IsVisible="{Binding SupportsHumidity}" />
-                        <MenuItem Header="Export Combined CSV…" Click="OnExportCombinedCsvClick" IsVisible="{Binding SupportsHumidity}" />
-                        <Separator />
-                        <MenuItem Header="Export Template Workbook (.xlsx)…" Click="OnExportXlsxClick" />
-                      </MenuFlyout>
-                    </Button.Flyout>
-                  </Button>
+            <!-- Conditional QC Notice Warning Banner -->
+            <Border Name="QcNoticeBanner" IsVisible="False" Background="#26FF9F0A" CornerRadius="8" Padding="10,6">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconWarningTriangle}" Width="13" Height="13" Foreground="#FF9F0A" VerticalAlignment="Center" />
+                <TextBlock Name="QcNoticeText" FontSize="12" Foreground="#FFD08A" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <!-- Two-Row Mission Telemetry Chart Card -->
+            <Border Classes="card" CornerRadius="14" Padding="14">
+              <StackPanel Spacing="8">
+                <!-- Row 1: Title + Stopped Pill + Hover Readout -->
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <TextBlock Grid.Column="0" Name="ChartTitleText" Text="Temperature &amp; Humidity" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Name="ChartStoppedPill" IsVisible="False" Margin="10,0,0,0"
+                          Background="#382818" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                    <TextBlock Text="STORED DATA (STOPPED)" FontSize="10" FontWeight="Bold" Foreground="#FF9F0A" />
+                  </Border>
+                  <TextBlock Grid.Column="3" Name="ChartHoverText" Text="Hover chart to inspect values"
+                             FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
                 </Grid>
+
+                <!-- Row 2: View Modes (left) + Window / Copy / Export (right) -->
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                    <Button Name="ModeOverlayBtn" Content="Overlay" Tag="Overlay" Click="OnChartModeClick" Padding="9,4" FontSize="11" />
+                    <Button Name="ModeStackedBtn" Content="Stacked" Tag="Stacked" Click="OnChartModeClick" Padding="9,4" FontSize="11" IsVisible="{Binding SupportsHumidity}" />
+                    <Button Name="ModeTempBtn" Content="Temp" Tag="Temp" Click="OnChartModeClick" Padding="9,4" FontSize="11" />
+                    <Button Name="ModeRhBtn" Content="RH" Tag="RH" Click="OnChartModeClick" Padding="9,4" FontSize="11" IsVisible="{Binding SupportsHumidity}" />
+                    <ToggleButton Name="DewPtToggle" Content="Dew Pt" IsChecked="{Binding ShowDewPoint}" Click="OnDewPointToggleClick"
+                                  Margin="6,0,0,0" Padding="9,4" FontSize="11" IsVisible="{Binding SupportsHumidity}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Name="WinAllBtn" Content="All" Tag="All" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Name="Win7dBtn" Content="7d" Tag="7d" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Name="Win24hBtn" Content="24h" Tag="24h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Name="Win6hBtn" Content="6h" Tag="6h" Click="OnWindowFilterClick" Padding="8,4" FontSize="11" />
+                    <Button Click="OnCopyChartClick" Margin="8,0,0,0" Padding="9,4" FontSize="11">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Data="{StaticResource IconCopy}" Width="11" Height="11" />
+                        <TextBlock Text="Copy" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Padding="9,4" FontSize="11">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Data="{StaticResource IconExport}" Width="11" Height="11" />
+                        <TextBlock Text="Export" VerticalAlignment="Center" />
+                        <PathIcon Data="{StaticResource IconChevronDown}" Width="9" Height="9" />
+                      </StackPanel>
+                      <Button.Flyout>
+                        <MenuFlyout>
+                          <MenuItem Header="Export Temperature CSV…" Click="OnExportTempCsvClick" />
+                          <MenuItem Header="Export Humidity CSV…" Click="OnExportHumCsvClick" IsVisible="{Binding SupportsHumidity}" />
+                          <MenuItem Header="Export Combined CSV…" Click="OnExportCombinedCsvClick" IsVisible="{Binding SupportsHumidity}" />
+                          <Separator />
+                          <MenuItem Header="Export Template Workbook (.xlsx)…" Click="OnExportXlsxClick" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+
+                <!-- Color Legend Strip -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" Name="LegendTemp">
+                    <Ellipse Width="7" Height="7" Fill="#FF453A" VerticalAlignment="Center" />
+                    <TextBlock Text="Temperature (°C)" FontSize="11" FontWeight="Medium" Foreground="#FF453A" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Name="LegendRh" IsVisible="{Binding SupportsHumidity}">
+                    <Ellipse Width="7" Height="7" Fill="#0A84FF" VerticalAlignment="Center" />
+                    <TextBlock Text="Humidity (%RH)" FontSize="11" FontWeight="Medium" Foreground="#0A84FF" />
+                  </StackPanel>
+                </Grid>
+
                 <sp:AvaPlot Name="TelemetryPlot" Height="360" />
+                <sp:AvaPlot Name="HumidityStackedPlot" Height="210" IsVisible="False" />
               </StackPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>
 
         <!-- Right Mission Inspector -->
-        <Border Grid.Column="1" Width="300" IsVisible="{Binding ShowInspector}"
-                Background="#222224" BorderBrush="#38383C" BorderThickness="1,0,0,0" Padding="14">
-          <ScrollViewer>
-            <StackPanel Spacing="12">
-              <Border Classes="card" Padding="12">
+        <Border Grid.Column="1" Width="305" IsVisible="{Binding ShowInspector}"
+                Background="#222224" BorderBrush="#38383C" BorderThickness="1,0,0,0">
+          <DockPanel>
+            <!-- Top Battery Estimate Card (clickable popover) -->
+            <Border DockPanel.Dock="Top" Padding="14,10" BorderBrush="#38383C" BorderThickness="0,0,0,1">
+              <Button Name="BatteryCardButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Padding="10" CornerRadius="8" BorderThickness="1" Background="#1A30D158" BorderBrush="#4030D158">
                 <StackPanel Spacing="6">
-                  <TextBlock Text="Battery Estimate" FontWeight="SemiBold" FontSize="13" />
-                  <TextBlock Name="BatteryLabel" Text="Good" FontSize="14" FontWeight="Bold" Foreground="#30D158" />
-                  <ProgressBar Name="BatteryBar" Minimum="0" Maximum="100" Value="95" Height="6" />
-                  <TextBlock Name="BatterySamplesText" Text="0 lifetime samples" FontSize="11" Foreground="#8E8E93" />
-                </StackPanel>
-              </Border>
-
-              <TextBlock Text="Mission Status" FontWeight="SemiBold" FontSize="14" />
-
-              <Border Classes="elevated" Padding="10">
-                <StackPanel Spacing="6">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Memory Usage" FontSize="12" Foreground="#AEAEB2" />
-                    <TextBlock Grid.Column="1" Name="MemoryText" Text="0 / 2048" FontSize="12" FontWeight="SemiBold" />
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Grid.Column="0" Name="BatteryIcon" Data="{StaticResource IconBattery100}" Width="16" Height="16" Foreground="#30D158" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="Battery Estimate" FontWeight="SemiBold" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Name="BatteryLabel" Text="Good (96%)" FontSize="12" FontWeight="Bold" Foreground="#30D158" VerticalAlignment="Center" />
                   </Grid>
-                  <ProgressBar Name="MemoryBar" Minimum="0" Maximum="100" Value="0" Height="6" />
+                  <ProgressBar Name="BatteryBar" Minimum="0" Maximum="100" Value="96" Height="5" />
+                  <TextBlock Name="BatterySamplesText" Text="0 lifetime samples" FontSize="11" Foreground="#98989D" />
                 </StackPanel>
-              </Border>
+                <Button.Flyout>
+                  <Flyout Placement="LeftEdgeAlignedTop">
+                    <StackPanel Width="280" Spacing="8">
+                      <TextBlock Text="Battery Health Estimate" FontWeight="SemiBold" FontSize="14" />
+                      <TextBlock Name="BatteryPopoverBudget" Text="Lifetime samples: 0 / ~500,000" FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                      <TextBlock Name="BatteryPopoverWear" Text="Estimated wear: 0.0%" FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                      <Separator Background="#3E3E42" />
+                      <TextBlock Text="Note: The DS1923 has no hardware voltage sensor. This estimate uses the permanent Total Device Samples counter against datasheet budgets; calendar age (5–10 yrs) and high temperatures also reduce cell life."
+                                 FontSize="11" Foreground="#98989D" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </Border>
 
-              <Border Classes="elevated" Padding="10">
-                <StackPanel Spacing="6">
-                  <TextBlock Name="InspectorRate" Text="Sample Rate: —" FontSize="12" />
-                  <TextBlock Name="InspectorStart" Text="Mission Start: —" FontSize="12" />
-                  <TextBlock Name="InspectorRollover" Text="Rollover: —" FontSize="12" />
-                  <TextBlock Name="InspectorTrigger" Text="Trigger: Immediate" FontSize="12" />
-                  <TextBlock Name="InspectorTempRes" Text="Temp Res: —" FontSize="12" />
-                  <TextBlock Name="InspectorRhRes" Text="Humidity Res: —" FontSize="12" IsVisible="{Binding SupportsHumidity}" />
-                </StackPanel>
-              </Border>
-            </StackPanel>
-          </ScrollViewer>
+            <!-- Mission Status Header -->
+            <Border DockPanel.Dock="Top" Padding="14,10" BorderBrush="#38383C" BorderThickness="0,0,0,1">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconInfoCircle}" Width="14" Height="14" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                <TextBlock Text="Mission Status" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+
+            <ScrollViewer Padding="14">
+              <StackPanel Spacing="12">
+                <!-- Memory Usage Card -->
+                <Border Classes="elevated" Padding="10">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <PathIcon Grid.Column="0" Data="{StaticResource IconDrive}" Width="13" Height="13" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="Memory Usage" FontSize="12" Foreground="#AEAEB2" Margin="6,0,0,0" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Name="MemoryText" Text="0 / 2048 (0%)" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" />
+                    </Grid>
+                    <ProgressBar Name="MemoryBar" Minimum="0" Maximum="100" Value="0" Height="6" />
+                    <TextBlock Name="MemoryCountdownText" IsVisible="False" FontSize="11" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Timing & Mode Key-Value Card -->
+                <Border Classes="elevated" Padding="10,4">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+                      <TextBlock Text="Sample Rate" FontSize="12" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorRate" Text="—" FontSize="12" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+                      <TextBlock Text="Mission Start" FontSize="12" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorStart" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+                      <TextBlock Text="First Sample" FontSize="12" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorFirstSample" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,5">
+                      <TextBlock Text="Rollover" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Name="InspectorRolloverPill" Background="#2430D158" CornerRadius="10" Padding="7,2">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <PathIcon Name="InspectorRolloverIcon" Data="{StaticResource IconLockShield}" Width="10" Height="10" Foreground="#30D158" />
+                          <TextBlock Name="InspectorRolloverText" Text="Off" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+                      <TextBlock Text="Trigger" FontSize="12" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorTrigger" Text="Immediate" FontSize="12" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+
+                <!-- Side-by-Side Channel Mini-Cards -->
+                <Grid Name="ChannelCardsGrid" ColumnDefinitions="*,*">
+                  <Border Grid.Column="0" Classes="elevated" Padding="9" Margin="0,0,4,0">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Grid.Column="0" Data="{StaticResource IconThermometer}" Width="12" Height="12" Foreground="#FF453A" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Temp" FontSize="12" FontWeight="SemiBold" Foreground="#FF453A" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        <Border Grid.Column="2" Name="TempQualityPill" Background="#2430D158" CornerRadius="8" Padding="5,1">
+                          <TextBlock Name="TempQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                        </Border>
+                      </Grid>
+                      <TextBlock Name="InspectorTempRes" Text="0.0625 °C" FontSize="11" FontWeight="Medium" FontFamily="Consolas,Menlo,monospace" />
+                      <TextBlock Name="InspectorTempAlarms" Text="Alarms: Disabled" FontSize="10" Foreground="#98989D" />
+                      <TextBlock Name="InspectorTempBreaches" IsVisible="False" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="1" Name="RhMiniCard" IsVisible="{Binding SupportsHumidity}" Classes="elevated" Padding="9" Margin="4,0,0,0">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Grid.Column="0" Data="{StaticResource IconHumidity}" Width="12" Height="12" Foreground="#0A84FF" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Humidity" FontSize="12" FontWeight="SemiBold" Foreground="#0A84FF" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        <Border Grid.Column="2" Name="RhQualityPill" Background="#2430D158" CornerRadius="8" Padding="5,1">
+                          <TextBlock Name="RhQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                        </Border>
+                      </Grid>
+                      <TextBlock Name="InspectorRhRes" Text="0.04 %RH" FontSize="11" FontWeight="Medium" FontFamily="Consolas,Menlo,monospace" />
+                      <TextBlock Name="InspectorRhAlarms" Text="Alarms: Disabled" FontSize="10" Foreground="#98989D" />
+                      <TextBlock Name="InspectorRhBreaches" IsVisible="False" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <!-- Quality Control Card (Humidity-capable loggers) -->
+                <Border Classes="elevated" Padding="10" IsVisible="{Binding SupportsHumidity}">
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                      <TextBlock Text="Quality Control" FontSize="12" FontWeight="Medium" Foreground="#AEAEB2" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Over 100 %RH" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="QcOver100Text" Text="0 (clamped)" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Invalid &lt; 0 %RH" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="QcNegText" Text="0" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <Separator Background="#464649" />
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Max Dew Point" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="QcMaxDewText" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
+                    <StackPanel Name="QcSaturationWarning" Orientation="Horizontal" Spacing="5" IsVisible="False" Margin="0,2,0,0">
+                      <PathIcon Data="{StaticResource IconDropTriangle}" Width="12" Height="12" Foreground="#FF9F0A" VerticalAlignment="Center" />
+                      <TextBlock Text="Near-saturation or condensation detected." FontSize="10" Foreground="#FF9F0A" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
         </Border>
       </Grid>
 
-      <!-- Transient Status / Error Pill -->
+      <!-- Transient Success Toast -->
       <Border IsVisible="{Binding StatusBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
               VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18"
               Background="#1F2E24" BorderBrush="#30D158" BorderThickness="1" CornerRadius="16" Padding="14,7">
-        <TextBlock Text="{Binding StatusBanner}" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconCheckmark}" Width="12" Height="12" Foreground="#30D158" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StatusBanner}" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
       </Border>
 
+      <!-- Error Banner (visible when connected or in workspace) -->
       <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,58"
               Background="#3A1D1D" BorderBrush="#FF453A" BorderThickness="1" CornerRadius="12" Padding="14,8"
               MaxWidth="680">
         <StackPanel Orientation="Horizontal" Spacing="10">
-          <TextBlock Text="{Binding ErrorMessage}" Foreground="#FF6961" FontSize="12" FontWeight="Medium" TextWrapping="Wrap" MaxWidth="560" VerticalAlignment="Center" />
+          <PathIcon Data="{StaticResource IconWarningTriangle}" Width="14" Height="14" Foreground="#FF6961" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="#FF6961" FontSize="12" FontWeight="Medium" TextWrapping="Wrap" MaxWidth="540" VerticalAlignment="Center" />
           <Button Content="Dismiss" Command="{Binding DismissErrorCommand}" Padding="8,3" FontSize="11" />
         </StackPanel>
       </Border>
