@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -66,7 +67,7 @@ public partial class DownloadAndRestartWindow : Window
     private void ApplyConfigToUi()
     {
         _suppress = true;
-        SampleRateBox.Text = _config.SampleRateSeconds.ToString();
+        SampleRateBox.Text = _config.SampleRateSeconds.ToString(CultureInfo.InvariantCulture);
         RolloverToggle.IsChecked = _config.EnableRollover;
         TempResCombo.SelectedIndex = _config.TemperatureResolution == SensorResolution.High11Or12Bit ? 1 : 0;
         HumResCombo.SelectedIndex = _config.HumidityResolution == SensorResolution.High11Or12Bit ? 1 : 0;
@@ -98,9 +99,9 @@ public partial class DownloadAndRestartWindow : Window
 
     private void OnQuickRateClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string raw } && int.TryParse(raw, out int sec))
+        if (sender is Button { Tag: string raw } && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sec))
         {
-            SampleRateBox.Text = sec.ToString();
+            SampleRateBox.Text = sec.ToString(CultureInfo.InvariantCulture);
             HandleConfigChanged();
         }
     }
@@ -112,7 +113,7 @@ public partial class DownloadAndRestartWindow : Window
     private void HandleConfigChanged()
     {
         if (_suppress) return;
-        if (int.TryParse(SampleRateBox.Text, out int r)) _config.SampleRateSeconds = Math.Max(1, r);
+        if (int.TryParse(SampleRateBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r)) _config.SampleRateSeconds = Math.Max(1, r);
         _config.EnableRollover = RolloverToggle.IsChecked ?? false;
         _config.TemperatureResolution = TempResCombo.SelectedIndex == 1 ? SensorResolution.High11Or12Bit : SensorResolution.Low8Bit;
         _config.HumidityResolution = HumResCombo.SelectedIndex == 1 ? SensorResolution.High11Or12Bit : SensorResolution.Low8Bit;
@@ -152,7 +153,8 @@ public partial class DownloadAndRestartWindow : Window
         int cap = _config.MaxSamples(model);
         TimeSpan dur = _config.MaxDuration(model);
         string rollover = _config.EnableRollover ? "Rollover On" : "Stop Full";
-        CapacitySummaryText.Text = $"{cap} samples  |  {MissionConfig.FormatDuration(dur)}  |  {rollover}  |  Ends ~ {DateTimeOffset.Now.Add(dur).LocalDateTime:dd MMM yyyy HH:mm}";
+        string endsAt = DateTimeOffset.Now.Add(dur).LocalDateTime.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+        CapacitySummaryText.Text = $"{cap} samples  |  {MissionConfig.FormatDuration(dur)}  |  {rollover}  |  Ends ~ {endsAt}";
     }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Close();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using FAMEOneWire.Core.Bus;
@@ -132,5 +133,52 @@ public sealed class CoreTests
         var started = await driver.ReadStatusAsync();
         Assert.True(started.IsMissionActive);
         Assert.Equal(60, started.SampleRateSeconds);
+    }
+
+    [Fact]
+    public async Task ExportersUseDotDecimalUnderGreekCulture()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            var greek = new CultureInfo("el-GR");
+            CultureInfo.CurrentCulture = greek;
+            CultureInfo.CurrentUICulture = greek;
+
+            var sim = new SimulatedThermochronTransport(ThermochronModel.Ds1923);
+            await sim.OpenAsync();
+            var driver = new DS1923Driver(sim, sim.DeviceRom);
+            var mission = await driver.ReadMissionDataAsync();
+
+            string tempCsv = CsvExporter.ExportTemperatureCsv(mission, TemperatureUnit.Celsius);
+            string humCsv = CsvExporter.ExportHumidityCsv(mission);
+            string combinedCsv = CsvExporter.ExportCombinedCsv(mission, TemperatureUnit.Celsius);
+
+            // Check data rows after header contain dot decimals and no comma decimal values
+            var tempDataLines = tempCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .SkipWhile(l => !l.StartsWith("Date/Time,")).Skip(1).ToList();
+            Assert.NotEmpty(tempDataLines);
+            Assert.Contains(tempDataLines, l => l.Split(',')[2].Contains('.'));
+            Assert.All(tempDataLines, l => Assert.Equal(3, l.Split(',').Length));
+
+            var humDataLines = humCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .SkipWhile(l => !l.StartsWith("Date/Time,")).Skip(1).ToList();
+            Assert.NotEmpty(humDataLines);
+            Assert.Contains(humDataLines, l => l.Split(',')[2].Contains('.'));
+            Assert.All(humDataLines, l => Assert.Equal(4, l.Split(',').Length));
+
+            var combinedDataLines = combinedCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .SkipWhile(l => !l.StartsWith("ISO8601_Timestamp,")).Skip(1).ToList();
+            Assert.NotEmpty(combinedDataLines);
+            Assert.Contains(combinedDataLines, l => l.Split(',')[1].Contains('.'));
+            Assert.Contains(combinedDataLines, l => l.Split(',')[2].Contains('.'));
+            Assert.All(combinedDataLines, l => Assert.Equal(5, l.Split(',').Length));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
     }
 }

@@ -23,6 +23,9 @@ public partial class MainWindow : Window
     private readonly List<HoverSample> _hoverSamples = new();
     private ScottPlot.Plottables.VerticalLine? _crosshairLine;
     private ScottPlot.Plottables.VerticalLine? _crosshairLineRh;
+    private ScottPlot.Plottables.Marker? _hoverTempDot;
+    private ScottPlot.Plottables.Marker? _hoverRhDot;
+    private ScottPlot.Plottables.Marker? _hoverRhStackedDot;
 
     private readonly record struct HoverSample(double OaDate, DateTimeOffset Timestamp, double? Temp, double? Rh, double? DewPt);
 
@@ -34,6 +37,8 @@ public partial class MainWindow : Window
         SimulatorToggle.IsVisible = false;
         EmptySimButton.IsVisible = false;
 #endif
+        TelemetryPlot.UserInputProcessor.Disable();
+        HumidityStackedPlot.UserInputProcessor.Disable();
         TelemetryPlot.PointerMoved += OnPlotPointerMoved;
         TelemetryPlot.PointerExited += OnPlotPointerExited;
         HumidityStackedPlot.PointerMoved += OnPlotPointerMoved;
@@ -63,6 +68,9 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.TimeWindow)
             or nameof(MainWindowViewModel.ChartLayoutMode)
             or nameof(MainWindowViewModel.ShowDewPoint)
+            or nameof(MainWindowViewModel.ShowAlarms)
+            or nameof(MainWindowViewModel.TemperatureUnit)
+            or nameof(MainWindowViewModel.IsDownloadingMission)
             or nameof(MainWindowViewModel.IsClockDriftWarning)
             or nameof(MainWindowViewModel.IsClockRunningPublic)
             or nameof(MainWindowViewModel.RealTimeReading)
@@ -105,6 +113,11 @@ public partial class MainWindow : Window
 
         UpdateChartModeButtonHighlights();
         UpdateWindowButtonHighlights();
+        UpdateUnitButtonHighlights();
+
+        string unitLabel = _vm.TemperatureUnit.Label();
+        TempKpiTitle.Text = $"Temperature ({unitLabel})";
+        LegendTempText.Text = $"Temperature ({unitLabel})";
 
         if (_vm.MissionData is not MissionData data || _vm.MissionSummary is not MissionSummary summary)
         {
@@ -134,7 +147,6 @@ public partial class MainWindow : Window
             MissionStateIcon.Foreground = Brush.Parse("#30D158");
             MissionStateTitle.Text = "Logging Active — Recording Live";
             MissionStateDetail.Text = $"· Sampling every {st.SampleRateSeconds}s · Live updates enabled.";
-            ChartStoppedPill.IsVisible = false;
         }
         else
         {
@@ -143,7 +155,6 @@ public partial class MainWindow : Window
             MissionStateIcon.Foreground = Brush.Parse("#FF9F0A");
             MissionStateTitle.Text = st.SampleCount > 0 ? "Mission Stopped — Viewing Stored Data" : "No Active Mission — Sensor Idle";
             MissionStateDetail.Text = $"· This {modelName} is not currently recording new measurements.";
-            ChartStoppedPill.IsVisible = st.SampleCount > 0;
         }
 
         // KPI Row
@@ -318,8 +329,8 @@ public partial class MainWindow : Window
         if (_vm is null) return;
         void StyleMode(Button btn, bool active)
         {
-            btn.Background = Brush.Parse(active ? "#0A84FF" : "#3A3A3D");
-            btn.Foreground = Brush.Parse(active ? "#FFFFFF" : "#F2F2F7");
+            btn.Background = Brush.Parse(active ? "#0A84FF" : "#00000000");
+            btn.Foreground = Brush.Parse(active ? "#FFFFFF" : "#AEAEB2");
         }
         StyleMode(ModeOverlayBtn, _vm.ChartLayoutMode == "Overlay");
         StyleMode(ModeStackedBtn, _vm.ChartLayoutMode == "Stacked");
@@ -332,13 +343,22 @@ public partial class MainWindow : Window
         if (_vm is null) return;
         void StyleWin(Button btn, bool active)
         {
-            btn.Background = Brush.Parse(active ? "#5A5A5E" : "#3A3A3D");
-            btn.Foreground = Brush.Parse("#FFFFFF");
+            btn.Background = Brush.Parse(active ? "#48484C" : "#00000000");
+            btn.Foreground = Brush.Parse(active ? "#FFFFFF" : "#AEAEB2");
         }
         StyleWin(WinAllBtn, _vm.TimeWindow == "All");
         StyleWin(Win7dBtn, _vm.TimeWindow == "7d");
         StyleWin(Win24hBtn, _vm.TimeWindow == "24h");
         StyleWin(Win6hBtn, _vm.TimeWindow == "6h");
+    }
+
+    private void UpdateUnitButtonHighlights()
+    {
+        if (_vm is null) return;
+        UnitCelsiusBtn.Background = Brush.Parse(_vm.IsCelsius ? "#0A84FF" : "#00000000");
+        UnitCelsiusBtn.Foreground = Brush.Parse(_vm.IsCelsius ? "#FFFFFF" : "#AEAEB2");
+        UnitFahrenheitBtn.Background = Brush.Parse(_vm.IsFahrenheit ? "#0A84FF" : "#00000000");
+        UnitFahrenheitBtn.Foreground = Brush.Parse(_vm.IsFahrenheit ? "#FFFFFF" : "#AEAEB2");
     }
 
     private static void StylePlotSurface(Plot plt)
@@ -347,7 +367,8 @@ public partial class MainWindow : Window
         plt.FigureBackground.Color = ScottPlot.Color.FromHex("#323234");
         plt.DataBackground.Color = ScottPlot.Color.FromHex("#28282A");
         plt.Axes.Color(ScottPlot.Color.FromHex("#AEAEB2"));
-        plt.Grid.MajorLineColor = ScottPlot.Color.FromHex("#3A3A3D");
+        plt.Grid.MajorLineColor = ScottPlot.Color.FromHex("#2F2F33");
+        plt.Axes.Top.FrameLineStyle.Width = 0;
     }
 
     private void UpdatePlot(MissionData? data)
@@ -355,6 +376,10 @@ public partial class MainWindow : Window
         _hoverSamples.Clear();
         _crosshairLine = null;
         _crosshairLineRh = null;
+        _hoverTempDot = null;
+        _hoverRhDot = null;
+        _hoverRhStackedDot = null;
+        ResetHoverPill();
 
         var plt = TelemetryPlot.Plot;
         var pltRh = HumidityStackedPlot.Plot;
@@ -365,9 +390,21 @@ public partial class MainWindow : Window
         {
             HumidityStackedPlot.IsVisible = false;
             TelemetryPlot.Height = 360;
+            ChartEmptyOverlay.IsVisible = true;
+            if (_vm?.IsDownloadingMission == true)
+            {
+                ChartEmptyTitle.Text = "Downloading mission data…";
+                ChartEmptySubtitle.Text = "Reading stored samples from the connected iButton.";
+            }
+            else
+            {
+                ChartEmptyTitle.Text = "No Data Points";
+                ChartEmptySubtitle.Text = "Start a mission or refresh to inspect logged measurements.";
+            }
             TelemetryPlot.Refresh();
             return;
         }
+        ChartEmptyOverlay.IsVisible = false;
 
         string mode = _vm.SupportsHumidity ? _vm.ChartLayoutMode : "Temp";
         bool isStacked = mode == "Stacked";
@@ -424,14 +461,14 @@ public partial class MainWindow : Window
             plt.Axes.Left.Label.Text = "";
             plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#FF453A");
 
-            if (data.Status.TempAlarmLow is double tLow)
+            if (_vm.ShowAlarms && data.Status.TempAlarmLow is double tLow)
             {
                 var h = plt.Add.HorizontalLine(_vm.TemperatureUnit.ConvertFromCelsius(tLow));
                 h.Color = ScottPlot.Color.FromHex("#88FF453A");
                 h.LinePattern = LinePattern.Dashed;
                 h.LineWidth = 1;
             }
-            if (data.Status.TempAlarmHigh is double tHigh)
+            if (_vm.ShowAlarms && data.Status.TempAlarmHigh is double tHigh)
             {
                 var h = plt.Add.HorizontalLine(_vm.TemperatureUnit.ConvertFromCelsius(tHigh));
                 h.Color = ScottPlot.Color.FromHex("#88FF453A");
@@ -443,7 +480,7 @@ public partial class MainWindow : Window
         if (showTempOnPrimary && _vm.ShowDewPoint && _vm.SupportsHumidity && xsD.Count > 0)
         {
             var sigD = plt.Add.Scatter(xsD.ToArray(), ysD.ToArray());
-            sigD.Color = ScottPlot.Color.FromHex("#30D158");
+            sigD.Color = ScottPlot.Color.FromHex("#64D2FF");
             sigD.LineWidth = 1.5f;
             sigD.LinePattern = LinePattern.Dashed;
             sigD.MarkerSize = 0;
@@ -467,7 +504,7 @@ public partial class MainWindow : Window
                 plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
             }
 
-            if (data.Status.HumidityAlarmLow is double hLow)
+            if (_vm.ShowAlarms && data.Status.HumidityAlarmLow is double hLow)
             {
                 var h = plt.Add.HorizontalLine(hLow);
                 h.Color = ScottPlot.Color.FromHex("#880A84FF");
@@ -475,7 +512,7 @@ public partial class MainWindow : Window
                 h.LineWidth = 1;
                 if (mode == "Overlay") h.Axes.YAxis = plt.Axes.Right;
             }
-            if (data.Status.HumidityAlarmHigh is double hHigh)
+            if (_vm.ShowAlarms && data.Status.HumidityAlarmHigh is double hHigh)
             {
                 var h = plt.Add.HorizontalLine(hHigh);
                 h.Color = ScottPlot.Color.FromHex("#880A84FF");
@@ -492,9 +529,27 @@ public partial class MainWindow : Window
         }
         _crosshairLine = plt.Add.VerticalLine(0);
         _crosshairLine.IsVisible = false;
-        _crosshairLine.Color = ScottPlot.Color.FromHex("#88FFFFFF");
+        _crosshairLine.Color = ScottPlot.Color.FromHex("#66FFFFFF");
         _crosshairLine.LinePattern = LinePattern.Dashed;
         _crosshairLine.LineWidth = 1;
+
+        if (showTempOnPrimary && xsT.Count > 0)
+        {
+            _hoverTempDot = plt.Add.Marker(0, 0);
+            _hoverTempDot.Shape = MarkerShape.FilledCircle;
+            _hoverTempDot.Size = 8;
+            _hoverTempDot.Color = ScottPlot.Color.FromHex("#FF453A");
+            _hoverTempDot.IsVisible = false;
+        }
+        if (showRhOnPrimary && xsH.Count > 0)
+        {
+            _hoverRhDot = plt.Add.Marker(0, 0);
+            _hoverRhDot.Shape = MarkerShape.FilledCircle;
+            _hoverRhDot.Size = 8;
+            _hoverRhDot.Color = ScottPlot.Color.FromHex("#0A84FF");
+            _hoverRhDot.IsVisible = false;
+            if (mode == "Overlay") _hoverRhDot.Axes.YAxis = plt.Axes.Right;
+        }
         TelemetryPlot.Refresh();
 
         if (isStacked && xsH.Count > 0)
@@ -503,18 +558,28 @@ public partial class MainWindow : Window
             sigH2.Color = ScottPlot.Color.FromHex("#0A84FF");
             sigH2.LineWidth = 2;
             sigH2.MarkerSize = 0;
-            pltRh.Axes.Left.Label.Text = "Humidity (%RH)";
-            pltRh.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+            pltRh.Axes.Left.Label.Text = "";
             pltRh.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
             pltRh.Axes.DateTimeTicksBottom();
             pltRh.Axes.AutoScale();
             _crosshairLineRh = pltRh.Add.VerticalLine(0);
             _crosshairLineRh.IsVisible = false;
-            _crosshairLineRh.Color = ScottPlot.Color.FromHex("#88FFFFFF");
+            _crosshairLineRh.Color = ScottPlot.Color.FromHex("#66FFFFFF");
             _crosshairLineRh.LinePattern = LinePattern.Dashed;
             _crosshairLineRh.LineWidth = 1;
+            _hoverRhStackedDot = pltRh.Add.Marker(0, 0);
+            _hoverRhStackedDot.Shape = MarkerShape.FilledCircle;
+            _hoverRhStackedDot.Size = 8;
+            _hoverRhStackedDot.Color = ScottPlot.Color.FromHex("#0A84FF");
+            _hoverRhStackedDot.IsVisible = false;
             HumidityStackedPlot.Refresh();
         }
+    }
+
+    private void ResetHoverPill()
+    {
+        HoverPillBorder.IsVisible = false;
+        HoverHintText.IsVisible = true;
     }
 
     private void OnPlotPointerMoved(object? sender, PointerEventArgs e)
@@ -537,37 +602,76 @@ public partial class MainWindow : Window
             lo--;
 
         var hs = _hoverSamples[lo];
-        var parts = new List<string> { hs.Timestamp.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
-        if (hs.Temp is double t) parts.Add($"{t:F2}{_vm.TemperatureUnit.Label()}");
-        if (hs.Rh is double rh) parts.Add($"{rh:F1}%RH");
-        if (_vm.ShowDewPoint && hs.DewPt is double dp) parts.Add($"Dew {dp:F1}{_vm.TemperatureUnit.Label()}");
-        ChartHoverText.Text = string.Join(" · ", parts);
+        string unit = _vm.TemperatureUnit.Label();
+        HoverTimestampText.Text = hs.Timestamp.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+        bool hasTemp = hs.Temp is not null;
+        HoverTempSep.IsVisible = hasTemp;
+        HoverTempText.IsVisible = hasTemp;
+        if (hs.Temp is double tv) HoverTempText.Text = $"{tv.ToString("F2", CultureInfo.InvariantCulture)}{unit}";
+
+        bool hasDew = _vm.ShowDewPoint && _vm.SupportsHumidity && hs.DewPt is not null;
+        HoverDewSep.IsVisible = hasDew;
+        HoverDewText.IsVisible = hasDew;
+        if (hasDew && hs.DewPt is double dpv) HoverDewText.Text = $"Dew {dpv.ToString("F1", CultureInfo.InvariantCulture)}{unit}";
+
+        bool hasRh = _vm.SupportsHumidity && hs.Rh is not null;
+        HoverRhSep.IsVisible = hasRh;
+        HoverRhText.IsVisible = hasRh;
+        if (hasRh && hs.Rh is double rhv) HoverRhText.Text = $"{rhv.ToString("F1", CultureInfo.InvariantCulture)}%RH";
+
+        HoverHintText.IsVisible = false;
+        HoverPillBorder.IsVisible = true;
 
         if (_crosshairLine is not null)
         {
             _crosshairLine.X = hs.OaDate;
             _crosshairLine.IsVisible = true;
-            TelemetryPlot.Refresh();
         }
-        if (_crosshairLineRh is not null && HumidityStackedPlot.IsVisible)
+        if (_hoverTempDot is not null)
         {
-            _crosshairLineRh.X = hs.OaDate;
-            _crosshairLineRh.IsVisible = true;
+            if (hs.Temp is double td) { _hoverTempDot.X = hs.OaDate; _hoverTempDot.Y = td; _hoverTempDot.IsVisible = true; }
+            else _hoverTempDot.IsVisible = false;
+        }
+        if (_hoverRhDot is not null)
+        {
+            if (hs.Rh is double rd) { _hoverRhDot.X = hs.OaDate; _hoverRhDot.Y = rd; _hoverRhDot.IsVisible = true; }
+            else _hoverRhDot.IsVisible = false;
+        }
+        TelemetryPlot.Refresh();
+
+        if (HumidityStackedPlot.IsVisible)
+        {
+            if (_crosshairLineRh is not null) { _crosshairLineRh.X = hs.OaDate; _crosshairLineRh.IsVisible = true; }
+            if (_hoverRhStackedDot is not null)
+            {
+                if (hs.Rh is double rsd) { _hoverRhStackedDot.X = hs.OaDate; _hoverRhStackedDot.Y = rsd; _hoverRhStackedDot.IsVisible = true; }
+                else _hoverRhStackedDot.IsVisible = false;
+            }
             HumidityStackedPlot.Refresh();
         }
     }
 
     private void OnPlotPointerExited(object? sender, PointerEventArgs e)
     {
-        ChartHoverText.Text = "Hover chart to inspect values";
-        if (_crosshairLine is not null) { _crosshairLine.IsVisible = false; TelemetryPlot.Refresh(); }
-        if (_crosshairLineRh is not null && HumidityStackedPlot.IsVisible) { _crosshairLineRh.IsVisible = false; HumidityStackedPlot.Refresh(); }
+        ResetHoverPill();
+        if (_crosshairLine is not null) _crosshairLine.IsVisible = false;
+        if (_hoverTempDot is not null) _hoverTempDot.IsVisible = false;
+        if (_hoverRhDot is not null) _hoverRhDot.IsVisible = false;
+        TelemetryPlot.Refresh();
+        if (HumidityStackedPlot.IsVisible)
+        {
+            if (_crosshairLineRh is not null) _crosshairLineRh.IsVisible = false;
+            if (_hoverRhStackedDot is not null) _hoverRhStackedDot.IsVisible = false;
+            HumidityStackedPlot.Refresh();
+        }
     }
 
     private void OnSelectDeviceClick(object? sender, RoutedEventArgs e)
     {
-        if (_vm is not null && sender is Button { Tag: RomAddress rom })
-            _vm.SelectedRom = rom;
+        if (_vm is null || sender is not Button btn) return;
+        if (btn.Tag is DeviceListItem item) _vm.SelectedRom = item.Rom;
+        else if (btn.Tag is RomAddress rom) _vm.SelectedRom = rom;
     }
 
     private async void OnRenameSensorClick(object? sender, RoutedEventArgs e)
@@ -660,6 +764,11 @@ public partial class MainWindow : Window
     }
 
     private void OnDewPointToggleClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is not null) UpdatePlot(_vm.MissionData);
+    }
+
+    private void OnAlarmsToggleClick(object? sender, RoutedEventArgs e)
     {
         if (_vm is not null) UpdatePlot(_vm.MissionData);
     }

@@ -13,6 +13,13 @@ using FAMEOneWire.Core.Transport;
 
 namespace FAMEOneWire.App.ViewModels;
 
+public sealed record DeviceListItem(
+    RomAddress Rom,
+    string DisplayName,
+    string HexString,
+    bool IsLogger,
+    bool IsSelected);
+
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
@@ -28,6 +35,7 @@ public partial class MainWindowViewModel : ObservableObject
     private int _busyDepth;
 
     public ObservableCollection<RomAddress> Devices { get; } = new();
+    public ObservableCollection<DeviceListItem> DeviceItems { get; } = new();
     public ObservableCollection<StudyPreset> StudyPresets { get; } = new();
 
     public IReadOnlyList<ThermochronModel> AllModels { get; } = Enum.GetValues<ThermochronModel>();
@@ -49,6 +57,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _timeWindow = "All";
     [ObservableProperty] private string _chartLayoutMode = "Overlay";
     [ObservableProperty] private bool _showDewPoint;
+    [ObservableProperty] private bool _showAlarms = true;
 
     [ObservableProperty] private bool _factoryHumidityCalibration;
     [ObservableProperty] private bool _tempCompensatedHumidity;
@@ -93,6 +102,7 @@ public partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowDeviceCountBadge));
             OnPropertyChanged(nameof(DeviceCountText));
             OnPropertyChanged(nameof(DetectedDevicesHeader));
+            RebuildDeviceItems();
         };
 
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -129,6 +139,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool SupportsHumidity =>
         MissionData?.Status.DeviceModel.SupportsHumidity() ?? SelectedDeviceModel.SupportsHumidity();
+
+    public bool HasAnyAlarms =>
+        MissionData?.Status is MissionStatus s &&
+        (s.TempAlarmLow is not null || s.TempAlarmHigh is not null ||
+         s.HumidityAlarmLow is not null || s.HumidityAlarmHigh is not null);
+
+    public bool IsCelsius => TemperatureUnit == TemperatureUnit.Celsius;
+    public bool IsFahrenheit => TemperatureUnit == TemperatureUnit.Fahrenheit;
+
+    [RelayCommand]
+    public void SetCelsius() => TemperatureUnit = TemperatureUnit.Celsius;
+
+    [RelayCommand]
+    public void SetFahrenheit() => TemperatureUnit = TemperatureUnit.Fahrenheit;
 
     public bool IsDS1921 => SelectedRom?.FamilyCode == 0x21;
     public bool IsDS1925 => SelectedRom?.FamilyCode == 0x53;
@@ -185,6 +209,18 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ToolbarDeviceLabel));
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(HasSelectedAlias));
+        RebuildDeviceItems();
+    }
+
+    public void RebuildDeviceItems()
+    {
+        DeviceItems.Clear();
+        foreach (var rom in Devices)
+        {
+            bool isLogger = rom.FamilyCode is 0x41 or 0x21 or 0x53;
+            bool isSelected = SelectedRom is not null && SelectedRom.Equals(rom);
+            DeviceItems.Add(new DeviceListItem(rom, DisplayName(rom), rom.HexString, isLogger, isSelected));
+        }
     }
 
     public string ToolbarDeviceLabel
@@ -242,6 +278,8 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanStopMission));
         OnPropertyChanged(nameof(IsDS1921));
         OnPropertyChanged(nameof(IsDS1925));
+        OnPropertyChanged(nameof(HasAnyAlarms));
+        RebuildDeviceItems();
         _ = LoadSelectedDeviceDataAsync();
     }
 
@@ -254,15 +292,22 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(SelectedDeviceModel));
         OnPropertyChanged(nameof(SupportsHumidity));
+        OnPropertyChanged(nameof(HasAnyAlarms));
         OnPropertyChanged(nameof(CanDownloadAndRestart));
         OnPropertyChanged(nameof(CanStartNewMission));
         OnPropertyChanged(nameof(CanStopMission));
+        RebuildDeviceItems();
     }
 
     partial void OnRealTimeReadingChanged(RealTimeReading? value) =>
         OnPropertyChanged(nameof(LiveCheckTimestampText));
 
-    partial void OnTemperatureUnitChanged(TemperatureUnit value) => RecomputeAnalytics();
+    partial void OnTemperatureUnitChanged(TemperatureUnit value)
+    {
+        OnPropertyChanged(nameof(IsCelsius));
+        OnPropertyChanged(nameof(IsFahrenheit));
+        RecomputeAnalytics();
+    }
     partial void OnFactoryHumidityCalibrationChanged(bool value) { _settings.FactoryHumidityCalibration = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
     partial void OnTempCompensatedHumidityChanged(bool value) { _settings.TempCompensatedHumidity = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }
     partial void OnSaturationDriftCompensatedChanged(bool value) { _settings.SaturationDriftCompensated = value; SettingsStore.Save(_settings); RecomputeAnalytics(); }

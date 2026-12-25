@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -71,8 +72,8 @@ public partial class NewMissionWindow : Window
     private void ApplyConfigToUi()
     {
         _suppressEvents = true;
-        SampleRateBox.Text = _config.SampleRateSeconds.ToString();
-        StartDelayBox.Text = _config.StartDelayMinutes.ToString();
+        SampleRateBox.Text = _config.SampleRateSeconds.ToString(CultureInfo.InvariantCulture);
+        StartDelayBox.Text = _config.StartDelayMinutes.ToString(CultureInfo.InvariantCulture);
         RolloverToggle.IsChecked = _config.EnableRollover;
         OneSecondCheck.IsChecked = _config.UseOneSecondTest;
         EnableTempCheck.IsChecked = _config.EnableTemperature;
@@ -80,12 +81,12 @@ public partial class NewMissionWindow : Window
         TempResCombo.SelectedIndex = _config.TemperatureResolution == SensorResolution.High11Or12Bit ? 1 : 0;
         HumResCombo.SelectedIndex = _config.HumidityResolution == SensorResolution.High11Or12Bit ? 1 : 0;
         TempAlarmsToggle.IsChecked = _config.EnableTempAlarms;
-        TempLowBox.Text = _config.TempLowAlarmC.ToString("0.#");
-        TempHighBox.Text = _config.TempHighAlarmC.ToString("0.#");
+        TempLowBox.Text = _config.TempLowAlarmC.ToString("0.#", CultureInfo.InvariantCulture);
+        TempHighBox.Text = _config.TempHighAlarmC.ToString("0.#", CultureInfo.InvariantCulture);
         SutaToggle.IsChecked = _config.EnableSuta;
         HumAlarmsToggle.IsChecked = _config.EnableHumidityAlarms;
-        HumLowBox.Text = _config.HumidityLowAlarmRh.ToString("0.#");
-        HumHighBox.Text = _config.HumidityHighAlarmRh.ToString("0.#");
+        HumLowBox.Text = _config.HumidityLowAlarmRh.ToString("0.#", CultureInfo.InvariantCulture);
+        HumHighBox.Text = _config.HumidityHighAlarmRh.ToString("0.#", CultureInfo.InvariantCulture);
         _suppressEvents = false;
         UpdateAlarmInputEnabled();
         UpdateSummaryAndValidation();
@@ -124,18 +125,18 @@ public partial class NewMissionWindow : Window
 
     private void OnQuickRateClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string raw } && int.TryParse(raw, out int sec))
+        if (sender is Button { Tag: string raw } && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sec))
         {
             OneSecondCheck.IsChecked = false;
-            SampleRateBox.Text = sec.ToString();
+            SampleRateBox.Text = sec.ToString(CultureInfo.InvariantCulture);
             HandleConfigChanged();
         }
     }
 
     private void ReadUiIntoConfig()
     {
-        if (int.TryParse(SampleRateBox.Text, out int rate)) _config.SampleRateSeconds = rate;
-        if (int.TryParse(StartDelayBox.Text, out int delay)) _config.StartDelayMinutes = delay;
+        if (int.TryParse(SampleRateBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rate)) _config.SampleRateSeconds = rate;
+        if (int.TryParse(StartDelayBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay)) _config.StartDelayMinutes = delay;
         _config.EnableRollover = RolloverToggle.IsChecked ?? false;
         _config.UseOneSecondTest = OneSecondCheck.IsChecked ?? false;
         _config.EnableTemperature = EnableTempCheck.IsChecked ?? true;
@@ -143,12 +144,12 @@ public partial class NewMissionWindow : Window
         _config.TemperatureResolution = TempResCombo.SelectedIndex == 1 ? SensorResolution.High11Or12Bit : SensorResolution.Low8Bit;
         _config.HumidityResolution = HumResCombo.SelectedIndex == 1 ? SensorResolution.High11Or12Bit : SensorResolution.Low8Bit;
         _config.EnableTempAlarms = TempAlarmsToggle.IsChecked ?? false;
-        if (double.TryParse(TempLowBox.Text, out double tl)) _config.TempLowAlarmC = tl;
-        if (double.TryParse(TempHighBox.Text, out double th)) _config.TempHighAlarmC = th;
+        if (double.TryParse(TempLowBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double tl)) _config.TempLowAlarmC = tl;
+        if (double.TryParse(TempHighBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double th)) _config.TempHighAlarmC = th;
         _config.EnableSuta = SutaToggle.IsChecked ?? false;
         _config.EnableHumidityAlarms = HumAlarmsToggle.IsChecked ?? false;
-        if (double.TryParse(HumLowBox.Text, out double hl)) _config.HumidityLowAlarmRh = hl;
-        if (double.TryParse(HumHighBox.Text, out double hh)) _config.HumidityHighAlarmRh = hh;
+        if (double.TryParse(HumLowBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double hl)) _config.HumidityLowAlarmRh = hl;
+        if (double.TryParse(HumHighBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double hh)) _config.HumidityHighAlarmRh = hh;
     }
 
     private void UpdateSummaryAndValidation()
@@ -159,7 +160,7 @@ public partial class NewMissionWindow : Window
         string durText = MissionConfig.FormatDuration(dur);
         CapacityText.Text = $"{cap} readings";
         DurationText.Text = durText;
-        EndDateText.Text = DateTimeOffset.Now.Add(dur).LocalDateTime.ToString("dd MMM yyyy HH:mm");
+        EndDateText.Text = DateTimeOffset.Now.Add(dur).LocalDateTime.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
 
         var hintKey = _config.EnableRollover ? "IconDownloadRestart" : "IconLockShield";
         RolloverHintIcon.Data = Application.Current?.TryFindResource(hintKey, out object? res) == true ? res as StreamGeometry : null;
