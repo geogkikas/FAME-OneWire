@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = "Stop"
+# FAME OneWire Windows Installer
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 $RepoApi = "https://api.github.com/repos/geogkikas/FAME-OneWire/releases"
 $DriverPage = "https://www.analog.com/en/resources/evaluation-hardware-and-software/1-wire-sdks/download-1wire-ibutton-drivers.html"
@@ -75,12 +77,12 @@ try {
         $lnk.Save()
     }
 
-    Write-Host "✔ Installed FAME OneWire ($($release.tag_name)) to $InstallDir" -ForegroundColor Green
+    Write-Host "[OK] Installed FAME OneWire ($($release.tag_name)) to $InstallDir" -ForegroundColor Green
 
     # Check for Maxim / Analog Devices 64-bit 1-Wire Drivers (IBFS64.dll)
     $ibfsPath = Join-Path $env:SystemRoot "System32\IBFS64.dll"
     if (Test-Path $ibfsPath) {
-        Write-Host "✔ Maxim 1-Wire Drivers (IBFS64.dll) detected." -ForegroundColor Green
+        Write-Host "[OK] Maxim 1-Wire Drivers (IBFS64.dll) detected." -ForegroundColor Green
     } else {
         Write-Host ""
         Write-Host "! Maxim 1-Wire Drivers (IBFS64.dll) not found." -ForegroundColor Yellow
