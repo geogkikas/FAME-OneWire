@@ -15,11 +15,13 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
     private IOneWireTransport _transport;
+    private readonly SemaphoreSlim _busGate = new(1, 1);
     private readonly DispatcherTimer _pollTimer;
     private readonly DispatcherTimer _clockTickTimer;
     private DateTimeOffset? _clockSyncedAt;
     private DateTimeOffset? _deviceClock;
     private bool _isClockRunning;
+    private bool _isPolling;
     private int _busyDepth;
 
     public ObservableCollection<RomAddress> Devices { get; } = new();
@@ -232,64 +234,75 @@ public partial class MainWindowViewModel : ObservableObject
 
     public async Task PollDevicesAsync()
     {
-        if (IsBusy) return;
-        if (!_transport.IsConnected)
+        if (IsBusy || _isPolling) return;
+        if (!await _busGate.WaitAsync(0)) return;
+        _isPolling = true;
+        try
         {
+            if (!_transport.IsConnected)
+            {
+                try
+                {
+                    await _transport.OpenAsync();
+                    IsAdapterConnected = true;
+                    AdapterStatusText = _transport.AdapterLabel;
+                    ErrorMessage = null;
+                }
+                catch (Exception ex)
+                {
+                    IsAdapterConnected = false;
+                    Devices.Clear();
+                    SelectedRom = null;
+                    AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+                    ErrorMessage = ex.Message;
+                    OnPropertyChanged(nameof(WindowTitle));
+                    return;
+                }
+            }
+
             try
             {
-                await _transport.OpenAsync();
+                var found = await _transport.SearchDevicesAsync();
                 IsAdapterConnected = true;
-                AdapterStatusText = _transport.AdapterLabel;
                 ErrorMessage = null;
+                Devices.Clear();
+                foreach (var d in found) Devices.Add(d);
+
+                if (SelectedRom is null || !found.Contains(SelectedRom))
+                {
+                    SelectedRom = found.FirstOrDefault(d => d.FamilyCode is 0x41 or 0x21 or 0x53) ?? found.FirstOrDefault();
+                }
+                else if (SelectedDriver is IThermochronDriver driver && MissionData is MissionData md && md.Status.IsMissionActive)
+                {
+                    var latest = await driver.ReadStatusAsync();
+                    if (latest.SampleCount != md.Status.SampleCount || latest.IsMissionActive != md.Status.IsMissionActive)
+                    {
+                        await RefreshMissionInternalAsync(driver, silent: true);
+                        await RefreshClockInternalAsync(driver);
+                        ShowStatus($"Updated: {latest.SampleCount} samples logged");
+                    }
+                }
             }
             catch (Exception ex)
             {
+                await _transport.CloseAsync();
                 IsAdapterConnected = false;
                 Devices.Clear();
                 SelectedRom = null;
+                MissionData = null;
+                RealTimeReading = null;
+                _deviceClock = null;
+                _clockSyncedAt = null;
                 AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
                 ErrorMessage = ex.Message;
-                OnPropertyChanged(nameof(WindowTitle));
-                return;
             }
+            OnPropertyChanged(nameof(WindowTitle));
         }
-
-        try
+        finally
         {
-            var found = await _transport.SearchDevicesAsync();
-            IsAdapterConnected = true;
-            ErrorMessage = null;
-            Devices.Clear();
-            foreach (var d in found) Devices.Add(d);
-
-            if (SelectedRom is null || !found.Contains(SelectedRom))
-            {
-                SelectedRom = found.FirstOrDefault(d => d.FamilyCode is 0x41 or 0x21 or 0x53) ?? found.FirstOrDefault();
-            }
-            else if (SelectedDriver is IThermochronDriver driver && MissionData is MissionData md && md.Status.IsMissionActive)
-            {
-                var latest = await driver.ReadStatusAsync();
-                if (latest.SampleCount != md.Status.SampleCount || latest.IsMissionActive != md.Status.IsMissionActive)
-                {
-                    await RefreshMissionInternalAsync(driver, silent: true);
-                    ShowStatus($"Updated: {latest.SampleCount} samples logged");
-                }
-            }
+            _isPolling = false;
+            _busGate.Release();
         }
-        catch (Exception ex)
-        {
-            await _transport.CloseAsync();
-            IsAdapterConnected = false;
-            Devices.Clear();
-            SelectedRom = null;
-            MissionData = null;
-            RealTimeReading = null;
-            _deviceClock = null;
-            _clockSyncedAt = null;
-            AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
-            ErrorMessage = ex.Message;
-        }
-        OnPropertyChanged(nameof(WindowTitle));
     }
 
     [RelayCommand]
@@ -548,16 +561,30 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _busyDepth++;
         IsBusy = true;
+        bool acquired = _busyDepth == 1;
+        if (acquired) await _busGate.WaitAsync();
         try { return await body(); }
-        finally { _busyDepth--; IsBusy = _busyDepth > 0; }
+        finally
+        {
+            if (acquired) _busGate.Release();
+            _busyDepth--;
+            IsBusy = _busyDepth > 0;
+        }
     }
 
     private async Task WithBusyAsync(Func<Task> body)
     {
         _busyDepth++;
         IsBusy = true;
+        bool acquired = _busyDepth == 1;
+        if (acquired) await _busGate.WaitAsync();
         try { await body(); }
-        finally { _busyDepth--; IsBusy = _busyDepth > 0; }
+        finally
+        {
+            if (acquired) _busGate.Release();
+            _busyDepth--;
+            IsBusy = _busyDepth > 0;
+        }
     }
 
     public void ShowStatus(string message)

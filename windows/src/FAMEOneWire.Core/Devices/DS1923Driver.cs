@@ -56,6 +56,7 @@ public sealed class DS1923Driver : IThermochronDriver
             }
             catch (Exception) when (attempt < MaxPageRetries)
             {
+                await Task.Delay(50, ct);
             }
         }
         throw OneWireException.ContactLost(page);
