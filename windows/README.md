@@ -18,18 +18,23 @@
 > [!IMPORTANT]
 > **Plug-and-Play Alongside OneWireViewer:** Unlike `libusb` / WinUSB tools that require replacing the Windows driver with Zadig, **FAME OneWire** calls Analog Devices / Maxim's official 64-bit 1-Wire Drivers (`IBFS64.dll`) directly. Both **OneWireViewer** and **FAME OneWire** work on the same machine with zero driver conflicts.
 
-1. Install the official **1-Wire Drivers (x64)** from Analog Devices / Maxim (included with OneWireViewer or available separately).
+1. Install the official **[Analog Devices / Maxim 1-Wire Drivers (x64)](https://www.analog.com/en/resources/evaluation-hardware-and-software/1-wire-sdks/download-1wire-ibutton-drivers.html)** (included with OneWireViewer or downloadable standalone).
 2. Plug in your **DS9490R#** USB adapter and seat one supported iButton on the probe.
 
 ## Installation
 
-### Option 1: Prebuilt Executable via GitHub Releases (Recommended)
+### Option 1: 1-Command Prebuilt Installer (Recommended)
 
 > [!NOTE]
-> Every `vX.Y.Z` or `windows-vX.Y.Z` tag is automatically built, tested, and published as a self-contained single-file executable by [GitHub Actions](../.github/workflows/release.yml). No `.NET` runtime installation is required.
+> Downloads the latest verified release from **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)** — **no Git, no .NET 10 SDK, and no Administrator rights required**. If `IBFS64.dll` is not installed yet, it automatically opens the official Analog Devices driver download page.
 
-1. Download `FAME-OneWire-v...-Windows-x64.zip` from **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)**.
-2. Extract the archive and run `FAMEOneWire.exe`. Future updates install automatically with 1 click via the in-app **Update & Restart** banner (SHA-256 verified) or **Device Menu → Check for Updates…**.
+Run in **PowerShell**:
+
+```powershell
+irm https://raw.githubusercontent.com/geogkikas/FAME-OneWire/main/windows/scripts/install.ps1 | iex
+```
+
+Future updates install automatically with 1 click via the in-app **Update & Restart** banner (SHA-256 verified) or **Device Menu → Check for Updates…**.
 
 ### Option 2: Build from Source
 
@@ -93,5 +98,5 @@ dotnet run --project src/FAMEOneWire.App/FAMEOneWire.App.csproj
 
 ## Troubleshooting
 
-- **`IBFS64.dll` not found:** Install the 64-bit Analog Devices / Maxim 1-Wire Drivers package (available alongside OneWireViewer).
+- **`IBFS64.dll` not found:** Download and install the 64-bit **[Analog Devices / Maxim 1-Wire Drivers](https://www.analog.com/en/resources/evaluation-hardware-and-software/1-wire-sdks/download-1wire-ibutton-drivers.html)** package.
 - **Port in use / Adapter not detected:** Do not poll the same DS9490R# port simultaneously in both OneWireViewer and FAME OneWire — close one app before connecting in the other.
