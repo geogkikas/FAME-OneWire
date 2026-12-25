@@ -63,7 +63,7 @@
         </StackPanel>
         <Grid ColumnDefinitions="130,80,*,Auto">
           <TextBlock Text="Sampling Rate (s)" VerticalAlignment="Center" />
-          <TextBox Grid.Column="1" Name="SampleRateBox" Text="600" TextChanged="OnConfigInputChanged" />
+          <TextBox Grid.Column="1" Name="SampleRateBox" Text="600" TextChanged="OnConfigInputChanged" VerticalAlignment="Center" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0">
             <Button Content="30s" Tag="30" Click="OnQuickRateClick" Name="Quick30sBtn" Padding="6,4" FontSize="11" />
             <Button Content="1m" Tag="60" Click="OnQuickRateClick" Padding="6,4" FontSize="11" />
@@ -76,7 +76,7 @@
         </Grid>
         <Grid ColumnDefinitions="130,80,*" Margin="0,2,0,0">
           <TextBlock Text="Start Delay (min)" VerticalAlignment="Center" />
-          <TextBox Grid.Column="1" Name="StartDelayBox" Text="0" TextChanged="OnConfigInputChanged" />
+          <TextBox Grid.Column="1" Name="StartDelayBox" Text="0" TextChanged="OnConfigInputChanged" VerticalAlignment="Center" />
           <CheckBox Grid.Column="2" Name="OneSecondCheck" Content="1-Second Test" Margin="14,0,0,0" IsCheckedChanged="OnConfigInputChanged" />
         </Grid>
       </StackPanel>

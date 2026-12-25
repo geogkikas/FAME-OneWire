@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using FAMEOneWire.App.Services;
 using FAMEOneWire.App.ViewModels;
 using FAMEOneWire.Core.Bus;
 using FAMEOneWire.Core.Devices;
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowsTitleBarHelper.ApplyDarkTitleBar(this);
 #if !DEBUG
         SimulatorToggle.IsVisible = false;
         EmptySimButton.IsVisible = false;
@@ -212,6 +214,7 @@ public partial class MainWindow : Window
             BatteryCardButton.Background = Brush.Parse("#1A" + hex[1..]);
             BatteryCardButton.BorderBrush = Brush.Parse("#40" + hex[1..]);
             BatteryBar.Value = rem;
+            BatteryBar.Foreground = Brush.Parse(hex);
             BatterySamplesText.Text = bat.IdleClockWarning
                 ? "Clock running while idle (Halt to save)"
                 : $"{bat.TotalDeviceSamples} lifetime samples";
@@ -226,6 +229,7 @@ public partial class MainWindow : Window
         int fillPct = (int)Math.Round(fillFrac * 100.0);
         MemoryText.Text = $"{st.SampleCount} / {cap} ({fillPct}%)";
         MemoryBar.Value = fillPct;
+        MemoryBar.Foreground = Brush.Parse(st.RolloverOccurred ? "#FF453A" : (fillFrac > 0.85 ? "#FF9F0A" : "#0A84FF"));
         int remaining = Math.Max(0, cap - st.SampleCount);
         if (st.IsMissionActive && remaining > 0)
         {
@@ -417,8 +421,7 @@ public partial class MainWindow : Window
             sigT.Color = ScottPlot.Color.FromHex("#FF453A");
             sigT.LineWidth = 2;
             sigT.MarkerSize = 0;
-            plt.Axes.Left.Label.Text = $"Temp ({_vm.TemperatureUnit.Label()})";
-            plt.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#FF453A");
+            plt.Axes.Left.Label.Text = "";
             plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#FF453A");
 
             if (data.Status.TempAlarmLow is double tLow)
@@ -455,14 +458,12 @@ public partial class MainWindow : Window
             if (mode == "Overlay")
             {
                 sigH.Axes.YAxis = plt.Axes.Right;
-                plt.Axes.Right.Label.Text = "Humidity (%RH)";
-                plt.Axes.Right.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+                plt.Axes.Right.Label.Text = "";
                 plt.Axes.Right.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
             }
             else
             {
-                plt.Axes.Left.Label.Text = "Humidity (%RH)";
-                plt.Axes.Left.Label.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
+                plt.Axes.Left.Label.Text = "";
                 plt.Axes.Left.TickLabelStyle.ForeColor = ScottPlot.Color.FromHex("#0A84FF");
             }
 

@@ -163,6 +163,13 @@ public sealed class TmexUsbTransport : IOneWireTransport
                     throw new OneWireException($"TMEX bus search failed (code {hasNext}).");
                 }
 
+                if (found.Count == 0)
+                {
+                    CloseSessionCore();
+                    _isConnected = false;
+                    throw new OneWireException("No DS9490R# USB adapter detected.");
+                }
+
                 return found;
             }, ct);
         }

@@ -172,7 +172,7 @@
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" Height="3" ZIndex="10" />
 
       <!-- Empty State 1: No USB Adapter -->
-      <Border IsVisible="{Binding !IsAdapterConnected}" HorizontalAlignment="Center" VerticalAlignment="Center"
+      <Border IsVisible="{Binding ShowNoAdapterScreen}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Classes="card" Padding="28" Width="460">
         <StackPanel Spacing="16" HorizontalAlignment="Center">
           <Image Source="/Assets/AppIcon.png" Width="60" Height="60" HorizontalAlignment="Center" />
@@ -220,17 +220,27 @@
       <!-- Empty State 2: Adapter Connected, Waiting for iButton -->
       <Border IsVisible="{Binding IsWaitingForSensor}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Classes="card" Padding="28" Width="460">
-        <StackPanel Spacing="14" HorizontalAlignment="Center">
+        <StackPanel Spacing="16" HorizontalAlignment="Center">
           <Border Background="#1B3B2B" CornerRadius="12" Padding="10,4" HorizontalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
               <TextBlock Text="DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
-          <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-          <TextBlock Text="Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers."
-                     TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
-          <TextBlock Text="Scanning 1-Wire bus automatically…" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center" />
+          <Border Width="52" Height="52" CornerRadius="26" Background="#1E3A5F" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconRecordCircle}" Width="24" Height="24" Foreground="#0A84FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers."
+                       TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <ProgressBar IsIndeterminate="True" Width="18" Height="4" VerticalAlignment="Center" />
+            <TextBlock Text="Scanning 1-Wire bus automatically…" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+          </StackPanel>
+          <Separator Background="#3E3E42" HorizontalAlignment="Stretch" />
+          <TextBlock Text="{Binding AdapterIdText}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center" />
         </StackPanel>
       </Border>
 

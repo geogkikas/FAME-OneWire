@@ -133,11 +133,17 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsDS1921 => SelectedRom?.FamilyCode == 0x21;
     public bool IsDS1925 => SelectedRom?.FamilyCode == 0x53;
 
+    public bool ShowNoAdapterScreen =>
+        SelectedRom is null;
+
     public bool HasSupportedLoggerSelected =>
         SelectedRom is RomAddress r && r.FamilyCode is 0x41 or 0x21 or 0x53;
 
     public bool IsWaitingForSensor =>
-        SelectedRom is RomAddress r && r.FamilyCode is 0x01 or 0x81;
+        SelectedRom is RomAddress r && r.FamilyCode is not (0x41 or 0x21 or 0x53);
+
+    public string AdapterIdText =>
+        SelectedRom is RomAddress r ? $"Adapter ID: {r.HexString}" : "";
 
     public bool ShowDeviceCountBadge => Devices.Count > 1;
     public string DeviceCountText => Devices.Count.ToString(CultureInfo.InvariantCulture);
@@ -224,9 +230,11 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ToolbarDeviceLabel));
         OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(ShowNoAdapterScreen));
         OnPropertyChanged(nameof(HasSupportedLoggerSelected));
         OnPropertyChanged(nameof(HasSelectedAlias));
         OnPropertyChanged(nameof(IsWaitingForSensor));
+        OnPropertyChanged(nameof(AdapterIdText));
         OnPropertyChanged(nameof(SelectedDeviceModel));
         OnPropertyChanged(nameof(SupportsHumidity));
         OnPropertyChanged(nameof(CanDownloadAndRestart));
@@ -349,9 +357,11 @@ public partial class MainWindowViewModel : ObservableObject
                 Devices.Clear();
                 foreach (var d in found) Devices.Add(d);
 
-                if (SelectedRom is null || !found.Contains(SelectedRom))
+                bool currentIsSupported = SelectedRom is RomAddress cur && cur.FamilyCode is 0x41 or 0x21 or 0x53;
+                var preferredLogger = found.FirstOrDefault(d => d.FamilyCode is 0x41 or 0x21 or 0x53);
+                if (SelectedRom is null || !found.Contains(SelectedRom) || (!currentIsSupported && preferredLogger is not null))
                 {
-                    SelectedRom = found.FirstOrDefault(d => d.FamilyCode is 0x41 or 0x21 or 0x53) ?? found.FirstOrDefault();
+                    SelectedRom = preferredLogger ?? found.FirstOrDefault();
                 }
                 else if (SelectedDriver is IThermochronDriver driver && MissionData is MissionData md && md.Status.IsMissionActive)
                 {

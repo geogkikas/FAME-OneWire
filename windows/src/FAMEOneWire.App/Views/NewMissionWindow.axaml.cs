@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using FAMEOneWire.App.Services;
 using FAMEOneWire.App.ViewModels;
 using FAMEOneWire.Core.Devices;
 
@@ -22,6 +23,7 @@ public partial class NewMissionWindow : Window
         _vm = vm;
         _presets = vm.StudyPresets.ToList();
         InitializeComponent();
+        WindowsTitleBarHelper.ApplyDarkTitleBar(this);
 
         var model = vm.SelectedDeviceModel;
         SubtitleText.Text = $"Configure logging parameters for {model.DisplayName()}";

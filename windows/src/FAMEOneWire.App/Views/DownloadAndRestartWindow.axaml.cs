@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using FAMEOneWire.App.Services;
 using FAMEOneWire.App.ViewModels;
 using FAMEOneWire.Core.Devices;
 using FAMEOneWire.Core.Export;
@@ -24,6 +25,7 @@ public partial class DownloadAndRestartWindow : Window
         _vm = vm;
         _presets = vm.StudyPresets.ToList();
         InitializeComponent();
+        WindowsTitleBarHelper.ApplyDarkTitleBar(this);
 
         _folderPath = vm.Settings.LastExportFolderPath;
         FolderText.Text = string.IsNullOrEmpty(_folderPath) ? "No folder selected" : _folderPath;
