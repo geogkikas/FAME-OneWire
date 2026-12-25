@@ -29,7 +29,7 @@
 > Every `vX.Y.Z` or `windows-vX.Y.Z` tag is automatically built, tested, and published as a self-contained single-file executable by [GitHub Actions](../.github/workflows/release.yml). No `.NET` runtime installation is required.
 
 1. Download `FAME-OneWire-v...-Windows-x64.zip` from **[GitHub Releases](https://github.com/geogkikas/FAME-OneWire/releases)**.
-2. Extract the archive and run `FAMEOneWire.exe`.
+2. Extract the archive and run `FAMEOneWire.exe`. Future updates install automatically with 1 click via the in-app **Update & Restart** banner (SHA-256 verified) or **Device Menu → Check for Updates…**.
 
 ### Option 2: Build from Source
 

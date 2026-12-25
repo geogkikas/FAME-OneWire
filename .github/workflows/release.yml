@@ -111,10 +111,13 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "manual" }
+          $rawVer = $tag -replace '^(windows-v|v)', ''
+          $ver = if ($rawVer -match '^\d+\.\d+\.\d+$') { $rawVer } else { "2.0.0" }
           dotnet publish windows/src/FAMEOneWire.App/FAMEOneWire.App.csproj `
             --configuration Release `
             --runtime win-x64 `
             --self-contained true `
+            -p:Version=$ver `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             --output publish/FAMEOneWire-win-x64

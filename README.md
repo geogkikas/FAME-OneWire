@@ -37,6 +37,7 @@
 - **Full 4-Stage DS1923 Calibration:** Factory Page 18 coefficients, temperature-compensated humidity, saturation drift compensation, and `0–100 %RH` clamping with `QC_Flag` (`OK`, `CLAMPED_OVER_100`, `INVALID_BELOW_0`).
 - **Excel Template Export (`.xlsx`):** Exports clean multi-sheet (`temperature`, `humidity`) or single-sheet (`temperature`) workbooks with real Excel date/time serials and metadata headers.
 - **Hardware Clock Safety:** Automatically syncs the RTC on mission start (`CENT = 0` for 2000–2099) and halts the oscillator on stop to preserve battery life.
+- **1-Click In-App Auto-Updates:** Silently checks GitHub Releases on startup and installs new versions with **SHA-256 verification** and automatic restart on both macOS and Windows.
 - **Native Per-Platform Transport:** Uses `libusb-1.0` directly on macOS and Analog Devices / Maxim's official `IBFS64.dll` (TMEX) driver on Windows so it coexists cleanly with the original Windows OneWireViewer.
 
 ## Platforms & Installation

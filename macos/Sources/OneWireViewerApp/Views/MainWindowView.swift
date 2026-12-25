@@ -30,7 +30,12 @@ struct MainWindowView: View {
     }
 
     var body: some View {
-        detailContent
+        VStack(spacing: 0) {
+            if let update = vm.availableUpdate {
+                updateBanner(update)
+            }
+            detailContent
+        }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(AppTheme.canvas(colorScheme))
             .overlay(alignment: .bottom) {
@@ -508,6 +513,40 @@ struct MainWindowView: View {
 
     private var statusTransition: AnyTransition {
         reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    private func updateBanner(_ update: AvailableUpdate) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.white)
+            Text(vm.isUpdating ? (vm.updateStatusText ?? "Updating…") : "Update Available: FAME OneWire v\(update.version)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+            Spacer()
+            if vm.isUpdating {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(.white)
+            } else {
+                Button("Update & Restart") {
+                    Task { await vm.installAvailableUpdate() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.white)
+                .foregroundStyle(.blue)
+                .controlSize(.small)
+
+                Button("Later") {
+                    vm.availableUpdate = nil
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.white.opacity(0.9))
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.accentColor)
     }
 
     private var windowTitle: String {

@@ -258,6 +258,10 @@ final class OneWireViewModel {
         }
     }
 
+    var availableUpdate: AvailableUpdate?
+    var isUpdating: Bool = false
+    var updateStatusText: String?
+
     init() {
         self.transport = DS2490USBTransport()
         if isMinimalMode {
@@ -265,6 +269,9 @@ final class OneWireViewModel {
         }
         Task {
             await reconnectTransport()
+        }
+        Task {
+            await checkForUpdatesSilently()
         }
         restartPollingTimer()
     }
@@ -922,6 +929,28 @@ final class OneWireViewModel {
             isClassic: false,
             fallbackVersion: "2.0.0"
         )
+    }
+
+    func checkForUpdatesSilently() async {
+        guard UpdateChecker.currentBundleVersion != "dev" else { return }
+        if let update = try? await UpdateChecker.fetchLatestUpdate(isClassic: false, fallbackVersion: "2.0.0") {
+            availableUpdate = update
+        }
+    }
+
+    func installAvailableUpdate() async {
+        guard let update = availableUpdate, !isUpdating else { return }
+        isUpdating = true
+        updateStatusText = "Starting update…"
+        do {
+            try await UpdateChecker.downloadAndInstall(update) { [weak self] msg in
+                self?.updateStatusText = msg
+            }
+        } catch {
+            errorMessage = "Update failed: \(error.localizedDescription)"
+            isUpdating = false
+            updateStatusText = nil
+        }
     }
 
     private func restartPollingTimer() {

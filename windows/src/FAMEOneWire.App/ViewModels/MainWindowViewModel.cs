@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -58,6 +60,16 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isClockDriftWarning;
     [ObservableProperty] private bool _isClockRunningPublic;
 
+    [ObservableProperty] private AvailableUpdate? _availableUpdate;
+    [ObservableProperty] private bool _isUpdating;
+    [ObservableProperty] private string? _updateStatusText;
+
+    public bool HasAvailableUpdate => AvailableUpdate is not null;
+    public string UpdateBannerText =>
+        IsUpdating
+            ? (UpdateStatusText ?? "Updating…")
+            : (AvailableUpdate is AvailableUpdate u ? $"Update Available: FAME OneWire v{u.Version}" : "");
+
     [ObservableProperty] private ThermochronModel _simulatedModel = ThermochronModel.Ds1923;
 #if DEBUG
     [ObservableProperty] private bool _isSimulatorMode;
@@ -91,7 +103,11 @@ public partial class MainWindowViewModel : ObservableObject
         _clockTickTimer.Tick += (_, _) => UpdateDisplayedClock();
         _clockTickTimer.Start();
 
-        Dispatcher.UIThread.Post(() => _ = ReconnectTransportAsync());
+        Dispatcher.UIThread.Post(() =>
+        {
+            _ = ReconnectTransportAsync();
+            _ = CheckForUpdatesAsync(silent: true);
+        });
     }
 
     public AppSettings Settings => _settings;
@@ -455,6 +471,61 @@ public partial class MainWindowViewModel : ObservableObject
         IsClockDriftWarning = Math.Abs(drift) > 5;
         ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
     }
+
+    partial void OnAvailableUpdateChanged(AvailableUpdate? value)
+    {
+        OnPropertyChanged(nameof(HasAvailableUpdate));
+        OnPropertyChanged(nameof(UpdateBannerText));
+    }
+
+    partial void OnIsUpdatingChanged(bool value) => OnPropertyChanged(nameof(UpdateBannerText));
+    partial void OnUpdateStatusTextChanged(string? value) => OnPropertyChanged(nameof(UpdateBannerText));
+
+    [RelayCommand]
+    public async Task CheckForUpdatesManualAsync() => await CheckForUpdatesAsync(silent: false);
+
+    public async Task CheckForUpdatesAsync(bool silent)
+    {
+        try
+        {
+            var latest = await UpdateService.CheckForUpdateAsync();
+            AvailableUpdate = latest;
+            if (!silent)
+            {
+                if (latest is not null) ShowStatus($"Update available: v{latest.Version}");
+                else ShowStatus($"You're up to date (v{UpdateService.CurrentVersion}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent) ErrorMessage = $"Update check failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    public async Task InstallAvailableUpdateAsync()
+    {
+        if (AvailableUpdate is not AvailableUpdate update || IsUpdating) return;
+        IsUpdating = true;
+        UpdateStatusText = "Starting update…";
+        try
+        {
+            await UpdateService.DownloadAndInstallAsync(update, msg =>
+                Dispatcher.UIThread.Post(() => UpdateStatusText = msg));
+
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Update failed: {ex.Message}";
+            IsUpdating = false;
+            UpdateStatusText = null;
+        }
+    }
+
+    [RelayCommand]
+    public void DismissUpdate() => AvailableUpdate = null;
 
     [RelayCommand]
     public void DismissError() => ErrorMessage = null;

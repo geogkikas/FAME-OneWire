@@ -57,7 +57,7 @@ Requires **macOS 14+ (Apple Silicon)**, **Xcode Command Line Tools** (`xcode-sel
 1. Connect the **DS9490R#** USB adapter directly to your Mac (or a powered USB hub) and seat one supported iButton on the probe.
 2. Review live KPIs, dual-axis charts, and inspector diagnostics (memory usage, resolution, battery estimate).
 3. Use the command bar to **Download & Restart…**, configure a **New Mission…**, **Stop** logging, or **Export** CSV / `.xlsx` template files.
-4. Check for new releases anytime via **FAME OneWire → Check for Updates…**.
+4. Check for or install updates with 1 click via the top update banner or **FAME OneWire → Check for Updates…** (SHA-256 verified, clears quarantine, and restarts automatically).
 
 > [!TIP]
 > **Sync Clock** and **Halt** are disabled during an active mission on Family `0x41` / `0x21` loggers to protect hardware timing and register integrity.
