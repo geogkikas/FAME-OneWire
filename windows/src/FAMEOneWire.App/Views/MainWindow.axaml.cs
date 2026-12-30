@@ -160,6 +160,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void UpdateDistributionBar(Grid iqrGrid, Grid meanGrid, double min, double? q25, double? q75, double? mean, double max)
+    {
+        double span = max - min;
+        double f1, f3, fm;
+        if (span <= 0)
+        {
+            f1 = 0.48; f3 = 0.52; fm = 0.5;
+        }
+        else
+        {
+            f1 = q25 is double v1 ? Math.Max(0.0, Math.Min(1.0, (v1 - min) / span)) : 0.25;
+            f3 = q75 is double v3 ? Math.Max(f1, Math.Min(1.0, (v3 - min) / span)) : 0.75;
+            fm = mean is double vm ? Math.Max(0.0, Math.Min(1.0, (vm - min) / span)) : 0.5;
+        }
+        iqrGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(0.0001, f1), GridUnitType.Star);
+        iqrGrid.ColumnDefinitions[1].Width = new GridLength(Math.Max(0.0001, f3 - f1), GridUnitType.Star);
+        iqrGrid.ColumnDefinitions[2].Width = new GridLength(Math.Max(0.0001, 1.0 - f3), GridUnitType.Star);
+        iqrGrid.IsVisible = true;
+
+        meanGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(0.0001, fm), GridUnitType.Star);
+        meanGrid.ColumnDefinitions[1].Width = new GridLength(Math.Max(0.0001, 1.0 - fm), GridUnitType.Star);
+        meanGrid.IsVisible = true;
+    }
+
     private static StreamGeometry? FindIcon(string key) =>
         Application.Current?.TryFindResource(key, out object? res) == true ? res as StreamGeometry : null;
 
@@ -258,28 +282,39 @@ public partial class MainWindow : Window
         InspectorRtcText.Text = st.IsOscillatorEnabled ? "Running" : "Halted";
         InspectorRtcText.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#30D158" : "#FF9F0A");
 
-        // KPI Strip + Mini Range Bars
+        // KPI Strip + Min-Max / IQR (25-75%) / Mean Distribution Bars
         TempKpiText.Text = summary.TempMean is double tm ? $"{tm:F2}{_vm.TemperatureUnit.Label()}" : "—";
         TempSdText.Text = summary.TempSD is double tsd ? $"± {tsd:F2}" : "";
-        TempRangeText.Text = (summary.TempMin, summary.TempMax) is (double tmin, double tmax)
-            ? $"Min {tmin:F1} — Max {tmax:F1} {_vm.TemperatureUnit.Label()}" : "No samples";
         TempAlarmPill.IsVisible = summary.TempAlarmBreachCount > 0;
         TempAlarmPillText.Text = $"{summary.TempAlarmBreachCount} alarm";
-        TempRangeBar.Value = summary.TempMean is double tmBar
-            ? Math.Max(0, Math.Min(100, ((tmBar - (_vm.TemperatureUnit == TemperatureUnit.Fahrenheit ? -4.0 : -20.0)) / 105.0) * 100.0))
-            : 0;
+        if ((summary.TempMin, summary.TempMax) is (double tmin, double tmax))
+        {
+            TempMinText.Text = $"{tmin:F1}";
+            TempMaxText.Text = $"{tmax:F1} {_vm.TemperatureUnit.Label()}";
+            UpdateDistributionBar(TempIqrGrid, TempMeanGrid, tmin, summary.TempQ25, summary.TempQ75, summary.TempMean, tmax);
+        }
+        else
+        {
+            TempMinText.Text = "No samples";
+            TempMaxText.Text = "";
+            TempIqrGrid.IsVisible = false;
+            TempMeanGrid.IsVisible = false;
+        }
 
         RhKpiText.Text = summary.RhMean is double rm ? $"{rm:F1}%" : "—";
         RhSdText.Text = summary.RhSD is double rsd ? $"± {rsd:F1}" : "";
         if ((summary.RhMin, summary.RhMax) is (double rmin, double rmax))
         {
-            RhRangeText.Text = $"{rmin:F1} — {rmax:F1} %RH";
-            RhRangeBar.Value = Math.Max(0, Math.Min(100, summary.RhMean ?? 0));
+            RhMinText.Text = $"{rmin:F1}";
+            RhMaxText.Text = $"{rmax:F1} %RH";
+            UpdateDistributionBar(RhIqrGrid, RhMeanGrid, rmin, summary.RhQ25, summary.RhQ75, summary.RhMean, rmax);
         }
         else
         {
-            RhRangeText.Text = "No samples";
-            RhRangeBar.Value = 0;
+            RhMinText.Text = "No samples";
+            RhMaxText.Text = "";
+            RhIqrGrid.IsVisible = false;
+            RhMeanGrid.IsVisible = false;
         }
         RhAlarmPill.IsVisible = summary.RhAlarmBreachCount > 0;
         RhAlarmPillText.Text = $"{summary.RhAlarmBreachCount} alarm";

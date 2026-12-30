@@ -54,7 +54,11 @@ public sealed record MissionSummary(
     int TempAlarmBreachCount,
     int RhAlarmBreachCount,
     int Over100RhCount,
-    int NegativeRhCount)
+    int NegativeRhCount,
+    double? TempQ25 = null,
+    double? TempQ75 = null,
+    double? RhQ25 = null,
+    double? RhQ75 = null)
 {
     public TimeSpan? Span => (FirstTimestamp, LastTimestamp) is (DateTimeOffset a, DateTimeOffset b) ? b - a : null;
 
@@ -107,13 +111,27 @@ public sealed record MissionSummary(
             }
         }
 
-        static (double? min, double? max, double? mean, double? sd) Stats(List<double> values)
+        static double? Percentile(double p, double[] sorted)
         {
-            if (values.Count == 0) return (null, null, null, null);
-            double min = values.Min(), max = values.Max(), mean = values.Average();
-            if (values.Count < 2) return (min, max, mean, 0.0);
+            if (sorted.Length == 0) return null;
+            if (sorted.Length == 1) return sorted[0];
+            double idx = Math.Max(0.0, Math.Min(1.0, p)) * (sorted.Length - 1);
+            int lo = (int)Math.Floor(idx);
+            int hi = (int)Math.Ceiling(idx);
+            double frac = idx - lo;
+            return sorted[lo] + frac * (sorted[hi] - sorted[lo]);
+        }
+
+        static (double? min, double? max, double? mean, double? sd, double? q25, double? q75) Stats(List<double> values)
+        {
+            if (values.Count == 0) return (null, null, null, null, null, null);
+            var sorted = values.OrderBy(v => v).ToArray();
+            double min = sorted[0], max = sorted[^1], mean = values.Average();
+            double? q25 = Percentile(0.25, sorted);
+            double? q75 = Percentile(0.75, sorted);
+            if (values.Count < 2) return (min, max, mean, 0.0, q25, q75);
             double variance = values.Sum(v => (v - mean) * (v - mean)) / (values.Count - 1);
-            return (min, max, mean, Math.Sqrt(variance));
+            return (min, max, mean, Math.Sqrt(variance), q25, q75);
         }
 
         var tStats = Stats(temps);
@@ -130,7 +148,9 @@ public sealed record MissionSummary(
             TempAlarmBreachCount: tempBreaches,
             RhAlarmBreachCount: rhBreaches,
             Over100RhCount: over100,
-            NegativeRhCount: neg);
+            NegativeRhCount: neg,
+            TempQ25: tStats.q25, TempQ75: tStats.q75,
+            RhQ25: rStats.q25, RhQ75: rStats.q75);
     }
 }
 

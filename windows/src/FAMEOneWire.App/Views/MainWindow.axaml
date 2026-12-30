@@ -477,8 +477,19 @@
                     <TextBlock Name="TempKpiText" Text="—" FontSize="24" FontWeight="SemiBold" FontFamily="Consolas,Menlo,monospace" />
                     <TextBlock Name="TempSdText" Text="" FontSize="12" Foreground="#98989D" VerticalAlignment="Bottom" Margin="0,0,0,3" FontFamily="Consolas,Menlo,monospace" />
                   </StackPanel>
-                  <ProgressBar Name="TempRangeBar" Minimum="0" Maximum="100" Value="0" Height="4" Foreground="#EF4444" Background="#2E2E32" />
-                  <TextBlock Name="TempRangeText" Text="No samples" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                  <Grid Height="10">
+                    <Border Height="4" CornerRadius="2" Background="#2E2E32" VerticalAlignment="Center" />
+                    <Grid Name="TempIqrGrid" ColumnDefinitions="0.25*,0.5*,0.25*" VerticalAlignment="Center" IsVisible="False">
+                      <Border Grid.Column="1" Height="4" MinWidth="6" CornerRadius="2" Background="#EF4444" />
+                    </Grid>
+                    <Grid Name="TempMeanGrid" ColumnDefinitions="0.5*,0.5*" VerticalAlignment="Center" IsVisible="False">
+                      <Border Grid.Column="0" Width="2" Height="10" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Right" Margin="0,0,-1,0" />
+                    </Grid>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Name="TempMinText" Text="No samples" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Grid.Column="1" Name="TempMaxText" Text="" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                  </Grid>
                 </StackPanel>
               </Border>
 
@@ -495,8 +506,19 @@
                     <TextBlock Name="RhKpiText" Text="—" FontSize="24" FontWeight="SemiBold" FontFamily="Consolas,Menlo,monospace" />
                     <TextBlock Name="RhSdText" Text="" FontSize="12" Foreground="#98989D" VerticalAlignment="Bottom" Margin="0,0,0,3" FontFamily="Consolas,Menlo,monospace" />
                   </StackPanel>
-                  <ProgressBar Name="RhRangeBar" Minimum="0" Maximum="100" Value="0" Height="4" Foreground="#38BDF8" Background="#2E2E32" />
-                  <TextBlock Name="RhRangeText" Text="No samples" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                  <Grid Height="10">
+                    <Border Height="4" CornerRadius="2" Background="#2E2E32" VerticalAlignment="Center" />
+                    <Grid Name="RhIqrGrid" ColumnDefinitions="0.25*,0.5*,0.25*" VerticalAlignment="Center" IsVisible="False">
+                      <Border Grid.Column="1" Height="4" MinWidth="6" CornerRadius="2" Background="#38BDF8" />
+                    </Grid>
+                    <Grid Name="RhMeanGrid" ColumnDefinitions="0.5*,0.5*" VerticalAlignment="Center" IsVisible="False">
+                      <Border Grid.Column="0" Width="2" Height="10" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Right" Margin="0,0,-1,0" />
+                    </Grid>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Name="RhMinText" Text="No samples" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Grid.Column="1" Name="RhMaxText" Text="" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                  </Grid>
                 </StackPanel>
               </Border>
 

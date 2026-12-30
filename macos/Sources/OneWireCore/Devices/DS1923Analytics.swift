@@ -90,11 +90,15 @@ public enum DS1923AliasSanitizer {
 /// Summary statistics and quality-control counts for a downloaded DS1923 mission.
 public struct DS1923MissionSummary: Sendable, Equatable {
     public let tempMin: Double?
+    public let tempQ25: Double?
     public let tempMean: Double?
+    public let tempQ75: Double?
     public let tempMax: Double?
     public let tempSD: Double?
     public let rhMin: Double?
+    public let rhQ25: Double?
     public let rhMean: Double?
+    public let rhQ75: Double?
     public let rhMax: Double?
     public let rhSD: Double?
     public let dewPointMeanC: Double?
@@ -116,15 +120,20 @@ public struct DS1923MissionSummary: Sendable, Equatable {
         limitSaturationDrift: Bool
     ) {
         let temps = data.samples.compactMap(\.calibratedTemperatureC).map { unit.convert(fromCelsius: $0) }
-        if let tMin = temps.min(), let tMax = temps.max(), !temps.isEmpty {
+        if !temps.isEmpty {
+            let sortedTemps = temps.sorted()
             let mean = temps.reduce(0.0, +) / Double(temps.count)
-            self.tempMin = tMin
-            self.tempMax = tMax
+            self.tempMin = sortedTemps.first
+            self.tempQ25 = Self.percentile(0.25, sorted: sortedTemps)
+            self.tempMax = sortedTemps.last
+            self.tempQ75 = Self.percentile(0.75, sorted: sortedTemps)
             self.tempMean = mean
             self.tempSD = Self.sampleSD(values: temps, mean: mean)
         } else {
             self.tempMin = nil
+            self.tempQ25 = nil
             self.tempMean = nil
+            self.tempQ75 = nil
             self.tempMax = nil
             self.tempSD = nil
         }
@@ -149,15 +158,20 @@ public struct DS1923MissionSummary: Sendable, Equatable {
         self.negativeRHCount = evaluations.filter { $0.qcFlag == .invalidBelow0 }.count
 
         let validRH = evaluations.compactMap(\.value)
-        if let hMin = validRH.min(), let hMax = validRH.max(), !validRH.isEmpty {
+        if !validRH.isEmpty {
+            let sortedRH = validRH.sorted()
             let mean = validRH.reduce(0.0, +) / Double(validRH.count)
-            self.rhMin = hMin
-            self.rhMax = hMax
+            self.rhMin = sortedRH.first
+            self.rhQ25 = Self.percentile(0.25, sorted: sortedRH)
+            self.rhMax = sortedRH.last
+            self.rhQ75 = Self.percentile(0.75, sorted: sortedRH)
             self.rhMean = mean
             self.rhSD = Self.sampleSD(values: validRH, mean: mean)
         } else {
             self.rhMin = nil
+            self.rhQ25 = nil
             self.rhMean = nil
+            self.rhQ75 = nil
             self.rhMax = nil
             self.rhSD = nil
         }
@@ -213,6 +227,16 @@ public struct DS1923MissionSummary: Sendable, Equatable {
         } else {
             self.durationSeconds = 0
         }
+    }
+
+    private static func percentile(_ p: Double, sorted: [Double]) -> Double? {
+        guard !sorted.isEmpty else { return nil }
+        if sorted.count == 1 { return sorted[0] }
+        let idx = max(0.0, min(1.0, p)) * Double(sorted.count - 1)
+        let lo = Int(floor(idx))
+        let hi = Int(ceil(idx))
+        let frac = idx - Double(lo)
+        return sorted[lo] + frac * (sorted[hi] - sorted[lo])
     }
 
     private static func sampleSD(values: [Double], mean: Double) -> Double? {

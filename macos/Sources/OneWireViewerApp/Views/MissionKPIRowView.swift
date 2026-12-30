@@ -7,10 +7,6 @@ struct MissionKPIRowView: View {
     let status: DS1923Status
     let unit: TemperatureUnit
 
-    private var tempBounds: ClosedRange<Double> {
-        unit == .fahrenheit ? (-4.0...185.0) : (-20.0...85.0)
-    }
-
     private var memoryCapacity: Int {
         DS1923DataLogLayout(
             tempEnabled: status.tempLoggingEnabled,
@@ -48,7 +44,13 @@ struct MissionKPIRowView: View {
         let sd = summary.tempSD.map { String(format: "± %.2f", $0) }
         let leftMeta = summary.tempMin.map { String(format: "%.1f", $0) } ?? "No samples"
         let rightMeta = summary.tempMax.map { String(format: "%.1f %@", $0, unit.label) } ?? ""
-        let range = rangeFraction(minVal: summary.tempMin, maxVal: summary.tempMax, bounds: tempBounds)
+        let dist = distributionFractions(
+            minVal: summary.tempMin,
+            q25: summary.tempQ25,
+            q75: summary.tempQ75,
+            mean: summary.tempMean,
+            maxVal: summary.tempMax
+        )
 
         return telemetryColumn(
             title: "Temperature",
@@ -58,8 +60,9 @@ struct MissionKPIRowView: View {
             breachCount: summary.tempAlarmBreachCount,
             tint: Color(red: 239.0 / 255.0, green: 68.0 / 255.0, blue: 68.0 / 255.0),
             hasData: summary.tempMin != nil && summary.tempMax != nil,
-            barStart: range.start,
-            barEnd: range.end,
+            barStart: dist.start,
+            barEnd: dist.end,
+            meanFrac: dist.mean,
             leftMeta: leftMeta,
             rightMeta: rightMeta
         )
@@ -70,7 +73,13 @@ struct MissionKPIRowView: View {
         let sd = summary.rhSD.map { String(format: "± %.1f", $0) }
         let leftMeta = summary.rhMin.map { String(format: "%.1f", $0) } ?? "No samples"
         let rightMeta = summary.rhMax.map { String(format: "%.1f %%RH", $0) } ?? ""
-        let range = rangeFraction(minVal: summary.rhMin, maxVal: summary.rhMax, bounds: 0.0...100.0)
+        let dist = distributionFractions(
+            minVal: summary.rhMin,
+            q25: summary.rhQ25,
+            q75: summary.rhQ75,
+            mean: summary.rhMean,
+            maxVal: summary.rhMax
+        )
 
         return telemetryColumn(
             title: "Humidity",
@@ -80,8 +89,9 @@ struct MissionKPIRowView: View {
             breachCount: summary.rhAlarmBreachCount,
             tint: Color(red: 56.0 / 255.0, green: 189.0 / 255.0, blue: 248.0 / 255.0),
             hasData: summary.rhMin != nil && summary.rhMax != nil,
-            barStart: range.start,
-            barEnd: range.end,
+            barStart: dist.start,
+            barEnd: dist.end,
+            meanFrac: dist.mean,
             leftMeta: leftMeta,
             rightMeta: rightMeta
         )
@@ -104,6 +114,7 @@ struct MissionKPIRowView: View {
             hasData: status.sampleCount > 0,
             barStart: 0.0,
             barEnd: fillFraction,
+            meanFrac: nil,
             leftMeta: meta,
             rightMeta: "\(status.sampleCount) / \(capacity)"
         )
@@ -119,6 +130,7 @@ struct MissionKPIRowView: View {
         hasData: Bool,
         barStart: Double,
         barEnd: Double,
+        meanFrac: Double?,
         leftMeta: String,
         rightMeta: String
     ) -> some View {
@@ -156,19 +168,19 @@ struct MissionKPIRowView: View {
                 }
             }
 
-            // Mini horizontal range/fill bar (Option 3 signature)
+            // Distribution bar: full track = Min..Max, colored bar = Q25..Q75, white tick = Mean
             GeometryReader { geo in
                 let w = geo.size.width
                 let start = max(0.0, min(1.0, barStart))
                 let end = max(start, min(1.0, barEnd))
                 let rawWidth = w * (end - start)
-                let segWidth = hasData ? max(10.0, rawWidth) : 0.0
+                let segWidth = hasData ? max(6.0, rawWidth) : 0.0
                 let centerX = w * ((start + end) * 0.5)
                 let xOff = min(max(0.0, centerX - segWidth * 0.5), max(0.0, w - segWidth))
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.primary.opacity(0.10))
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.12) : Color.primary.opacity(0.12))
                         .frame(height: 4)
                     if segWidth > 0 {
                         Capsule()
@@ -176,10 +188,18 @@ struct MissionKPIRowView: View {
                             .frame(width: segWidth, height: 4)
                             .offset(x: xOff)
                     }
+                    if hasData, let m = meanFrac {
+                        let clampedM = max(0.0, min(1.0, m))
+                        let tickX = min(max(0.0, w * clampedM - 1.0), max(0.0, w - 2.0))
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(colorScheme == .dark ? Color.white : Color.primary)
+                            .frame(width: 2, height: 10)
+                            .offset(x: tickX)
+                    }
                 }
+                .frame(height: 10, alignment: .center)
             }
-            .frame(height: 4)
-            .padding(.top, 2)
+            .frame(height: 10)
 
             HStack {
                 Text(leftMeta)
@@ -198,13 +218,20 @@ struct MissionKPIRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func rangeFraction(minVal: Double?, maxVal: Double?, bounds: ClosedRange<Double>) -> (start: Double, end: Double) {
-        guard let lo = minVal, let hi = maxVal else { return (0.0, 0.0) }
-        let span = bounds.upperBound - bounds.lowerBound
-        guard span > 0 else { return (0.0, 0.0) }
-        let s = max(0.0, min(1.0, (lo - bounds.lowerBound) / span))
-        let e = max(s, min(1.0, (hi - bounds.lowerBound) / span))
-        return (s, e)
+    private func distributionFractions(
+        minVal: Double?,
+        q25: Double?,
+        q75: Double?,
+        mean: Double?,
+        maxVal: Double?
+    ) -> (start: Double, end: Double, mean: Double?) {
+        guard let lo = minVal, let hi = maxVal else { return (0.0, 0.0, nil) }
+        let span = hi - lo
+        guard span > 0 else { return (0.5, 0.5, 0.5) }
+        let q1 = q25.map { max(0.0, min(1.0, ($0 - lo) / span)) } ?? 0.25
+        let q3 = q75.map { max(q1, min(1.0, ($0 - lo) / span)) } ?? 0.75
+        let m = mean.map { max(0.0, min(1.0, ($0 - lo) / span)) }
+        return (q1, q3, m)
     }
 
     private static let countFormatter: NumberFormatter = {

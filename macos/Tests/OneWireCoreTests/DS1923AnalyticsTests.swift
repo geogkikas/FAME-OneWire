@@ -191,4 +191,62 @@ final class DS1923AnalyticsTests: XCTestCase {
         XCTAssertEqual(summary.rhAlarmBreachCount, 1)
         XCTAssertEqual(summary.alarmBreachDurationSeconds, 600, accuracy: 0.1)
     }
+
+    func testMissionSummaryQuartilesUseR7Interpolation() throws {
+        let rom = try ROMAddress(hexString: "8800000083A7D741")
+        let status = DS1923Status(
+            isMissionActive: false,
+            isWaitingForTemperatureAlarm: false,
+            isOscillatorEnabled: false,
+            isMemoryCleared: false,
+            rolloverEnabled: false,
+            sutaEnabled: false,
+            tempLoggingEnabled: true,
+            humidityLoggingEnabled: true,
+            tempHighResolution: true,
+            humidityHighResolution: true,
+            sampleRateSeconds: 60,
+            startDelayMinutes: 0,
+            missionStartDate: nil,
+            sampleCount: 5,
+            totalDeviceSamples: 5,
+            rolloverOccurred: false,
+            tempAlarmLow: nil,
+            tempAlarmHigh: nil,
+            humidityAlarmLow: nil,
+            humidityAlarmHigh: nil
+        )
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        let vals: [(Double, Double)] = [(10, 40), (20, 50), (30, 60), (40, 70), (50, 80)]
+        let samples = vals.enumerated().map { idx, pair in
+            DS1923Sample(
+                index: idx,
+                timestamp: base.addingTimeInterval(Double(idx * 60)),
+                rawTemperatureC: pair.0,
+                calibratedTemperatureC: pair.0,
+                rawHumidityPercent: pair.1
+            )
+        }
+        let data = DS1923MissionData(rom: rom, status: status, calibration: .identity, samples: samples)
+        let summary = DS1923MissionSummary(
+            data: data,
+            unit: .celsius,
+            factoryCalibrated: false,
+            tempCompensated: false,
+            saturationDriftCompensated: false,
+            limitSaturationDrift: false
+        )
+
+        XCTAssertEqual(summary.tempMin ?? -1, 10.0, accuracy: 0.001)
+        XCTAssertEqual(summary.tempQ25 ?? -1, 20.0, accuracy: 0.001)
+        XCTAssertEqual(summary.tempMean ?? -1, 30.0, accuracy: 0.001)
+        XCTAssertEqual(summary.tempQ75 ?? -1, 40.0, accuracy: 0.001)
+        XCTAssertEqual(summary.tempMax ?? -1, 50.0, accuracy: 0.001)
+
+        XCTAssertEqual(summary.rhMin ?? -1, 40.0, accuracy: 0.001)
+        XCTAssertEqual(summary.rhQ25 ?? -1, 50.0, accuracy: 0.001)
+        XCTAssertEqual(summary.rhMean ?? -1, 60.0, accuracy: 0.001)
+        XCTAssertEqual(summary.rhQ75 ?? -1, 70.0, accuracy: 0.001)
+        XCTAssertEqual(summary.rhMax ?? -1, 80.0, accuracy: 0.001)
+    }
 }
