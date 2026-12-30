@@ -41,9 +41,9 @@ public sealed class CoreTests
         var driver = new DS1923Driver(sim, sim.DeviceRom);
         var clock = await driver.ReadClockStateAsync();
         var now = DateTimeOffset.Now;
-        Assert.Equal(now.Year, clock.Timestamp.Year);
-        Assert.Equal(now.Month, clock.Timestamp.Month);
-        Assert.Equal(now.Day, clock.Timestamp.Day);
+        Assert.Equal(now.Year, clock.Date.Year);
+        Assert.Equal(now.Month, clock.Date.Month);
+        Assert.Equal(now.Day, clock.Date.Day);
     }
 
     [Fact]
