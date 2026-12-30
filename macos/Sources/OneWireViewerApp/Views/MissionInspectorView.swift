@@ -10,6 +10,8 @@ struct MissionInspectorView: View {
     let isDownloading: Bool
     let limitSaturationDrift: Bool
     var isClockRunning: Bool = false
+    var rtcDriftText: String? = nil
+    var isRtcDriftWarning: Bool = false
 
     @State private var showBatteryPopover = false
     @State private var showPowerSection = true
@@ -51,6 +53,11 @@ struct MissionInspectorView: View {
                                 "RTC",
                                 isClockRunning ? "Running" : "Halted",
                                 valueColor: isClockRunning ? .green : .orange
+                            )
+                            kvRow(
+                                "RTC Drift",
+                                isClockRunning ? (rtcDriftText ?? "—") : "—",
+                                valueColor: isClockRunning && isRtcDriftWarning ? .orange : (isClockRunning ? nil : .secondary)
                             )
                         }
                     }

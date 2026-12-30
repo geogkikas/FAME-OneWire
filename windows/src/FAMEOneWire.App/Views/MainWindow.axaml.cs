@@ -182,6 +182,16 @@ public partial class MainWindow : Window
         DeviceRomHeader.Text = _vm.SelectedRom?.HexString ?? "";
         DriftText.Text = string.IsNullOrEmpty(_vm.ClockDriftText) ? "—" : _vm.ClockDriftText;
         DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
+        if (_vm.IsClockRunningPublic && !string.IsNullOrEmpty(_vm.ClockDriftText))
+        {
+            InspectorRtcDriftText.Text = _vm.ClockDriftText;
+            InspectorRtcDriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
+        }
+        else
+        {
+            InspectorRtcDriftText.Text = "—";
+            InspectorRtcDriftText.Foreground = Brush.Parse("#98989D");
+        }
 
         // Collapse Humidity column cleanly for temp-only sensors
         KpiGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

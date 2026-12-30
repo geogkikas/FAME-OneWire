@@ -44,6 +44,12 @@ struct MissionTabView: View {
         }
         .background(AppTheme.workbenchCanvas(colorScheme))
         .inspector(isPresented: $vm.showInspector) {
+            let now = Date()
+            let drift: (text: String, isWarning: Bool)? = {
+                guard vm.isClockRunning, let clock = vm.displayedDeviceClock(at: now) else { return nil }
+                let diff = Int(round(now.timeIntervalSince(clock)))
+                return ("\(diff >= 0 ? "+" : "")\(diff)s", abs(diff) > 5)
+            }()
             MissionInspectorView(
                 status: vm.missionData?.status,
                 summary: vm.missionSummary,
@@ -51,7 +57,9 @@ struct MissionTabView: View {
                 unit: vm.temperatureUnit,
                 isDownloading: vm.isDownloadingMission,
                 limitSaturationDrift: vm.limitSaturationDrift,
-                isClockRunning: vm.isClockRunning
+                isClockRunning: vm.isClockRunning,
+                rtcDriftText: drift?.text,
+                isRtcDriftWarning: drift?.isWarning ?? false
             )
             .inspectorColumnWidth(min: 280, ideal: 300, max: 350)
         }
