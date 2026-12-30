@@ -185,7 +185,6 @@ public partial class MainWindow : Window
 
         // Collapse Humidity column cleanly for temp-only sensors
         KpiGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        ChannelCardsGrid.ColumnDefinitions[1].Width = _vm.SupportsHumidity ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
         if (_vm.RealTimeReading is RealTimeReading rt)
         {
@@ -228,45 +227,72 @@ public partial class MainWindow : Window
             MissionStateBanner.Background = Brush.Parse("#2430D158");
             MissionStateIcon.Data = FindIcon("IconRecordCircle");
             MissionStateIcon.Foreground = Brush.Parse("#30D158");
-            MissionStateTitle.Text = "Logging Active — Recording Live";
-            MissionStateDetail.Text = $"· Sampling every {st.SampleRateSeconds}s · Click Refresh for latest readings.";
+            MissionStateTitle.Text = $"LOGGING · {st.SampleRateSeconds}s";
+            MissionStateTitle.Foreground = Brush.Parse("#30D158");
+        }
+        else if (st.IsOscillatorEnabled)
+        {
+            MissionStateBanner.Background = Brush.Parse("#240A84FF");
+            MissionStateIcon.Data = FindIcon("IconClock");
+            MissionStateIcon.Foreground = Brush.Parse("#0A84FF");
+            MissionStateTitle.Text = "IDLE · RTC Running";
+            MissionStateTitle.Foreground = Brush.Parse("#0A84FF");
         }
         else
         {
             MissionStateBanner.Background = Brush.Parse("#24FF9F0A");
             MissionStateIcon.Data = FindIcon("IconPauseCircle");
             MissionStateIcon.Foreground = Brush.Parse("#FF9F0A");
-            MissionStateTitle.Text = st.SampleCount > 0 ? "Mission Stopped — Viewing Stored Data" : "No Active Mission — Sensor Idle";
-            MissionStateDetail.Text = $"· This {modelName} is not currently recording new measurements.";
+            MissionStateTitle.Text = "IDLE · RTC Halted";
+            MissionStateTitle.Foreground = Brush.Parse("#FF9F0A");
         }
+        InspectorRtcText.Text = st.IsOscillatorEnabled ? "Running" : "Halted";
+        InspectorRtcText.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#30D158" : "#FF9F0A");
 
-        // KPI Row
+        // KPI Strip + Mini Range Bars
         TempKpiText.Text = summary.TempMean is double tm ? $"{tm:F2}{_vm.TemperatureUnit.Label()}" : "—";
         TempSdText.Text = summary.TempSD is double tsd ? $"± {tsd:F2}" : "";
         TempRangeText.Text = (summary.TempMin, summary.TempMax) is (double tmin, double tmax)
-            ? $"Min {tmin:F2} · Max {tmax:F2}" : "No samples";
+            ? $"Min {tmin:F1} — Max {tmax:F1} {_vm.TemperatureUnit.Label()}" : "No samples";
         TempAlarmPill.IsVisible = summary.TempAlarmBreachCount > 0;
         TempAlarmPillText.Text = $"{summary.TempAlarmBreachCount} alarm";
+        TempRangeBar.Value = summary.TempMean is double tmBar
+            ? Math.Max(0, Math.Min(100, ((tmBar - (_vm.TemperatureUnit == TemperatureUnit.Fahrenheit ? -4.0 : -20.0)) / 105.0) * 100.0))
+            : 0;
 
         RhKpiText.Text = summary.RhMean is double rm ? $"{rm:F1}%" : "—";
         RhSdText.Text = summary.RhSD is double rsd ? $"± {rsd:F1}" : "";
         if ((summary.RhMin, summary.RhMax) is (double rmin, double rmax))
         {
-            string rhSub = $"Min {rmin:F1} · Max {rmax:F1}";
+            string rhSub = $"{rmin:F1} — {rmax:F1} %RH";
             if (summary.DewPointMeanC is double dpMean)
                 rhSub += $" · Dew {_vm.TemperatureUnit.ConvertFromCelsius(dpMean):F1}{_vm.TemperatureUnit.Label()}";
             RhRangeText.Text = rhSub;
+            RhRangeBar.Value = Math.Max(0, Math.Min(100, summary.RhMean ?? 0));
         }
         else
         {
             RhRangeText.Text = "No samples";
+            RhRangeBar.Value = 0;
         }
         RhAlarmPill.IsVisible = summary.RhAlarmBreachCount > 0;
         RhAlarmPillText.Text = $"{summary.RhAlarmBreachCount} alarm";
 
-        SamplesKpiText.Text = $"{summary.SampleCount}";
+        int memCap = new DataLogLayout(st.TempLoggingEnabled, st.HumidityLoggingEnabled, st.TempHighResolution, st.HumidityHighResolution, st.DeviceModel.DataLogCapacityBytes()).CapacitySamples;
+        int memPct = memCap > 0 ? (int)Math.Round(Math.Min(1.0, (double)st.SampleCount / memCap) * 100.0) : 0;
+        SamplesKpiText.Text = summary.SampleCount.ToString("N0", CultureInfo.InvariantCulture);
+        SamplesMemBar.Value = memPct;
         string spanStr = summary.Span is TimeSpan span ? FormatSpan(span) : "0h 0m";
-        SamplesSpanText.Text = $"Rate {st.SampleRateSeconds}s · {spanStr}";
+        SamplesSpanText.Text = $"{memPct}% · {st.SampleRateSeconds}s · {spanStr}";
+
+        // Docked Bottom Stats Bar
+        var bParts = new List<string>();
+        if ((summary.TempMin, summary.TempMax) is (double bTmin, double bTmax))
+            bParts.Add($"Temp Min {bTmin:F2} / Max {bTmax:F2} {_vm.TemperatureUnit.Label()}");
+        if (_vm.SupportsHumidity && (summary.RhMin, summary.RhMax) is (double bRmin, double bRmax))
+            bParts.Add($"RH Min {bRmin:F1} / Max {bRmax:F1}%");
+        BottomStatsText.Text = bParts.Count > 0 ? string.Join("  /  ", bParts) : "No samples";
+        BottomPointsCountText.Text = $"{summary.SampleCount} pts";
 
         // QC Notice Banner
         var qcNotes = new List<string>();
@@ -305,8 +331,8 @@ public partial class MainWindow : Window
             BatteryIcon.Foreground = Brush.Parse(hex);
             BatteryLabel.Text = $"{bat.TierLabel} ({rem:F0}%)";
             BatteryLabel.Foreground = Brush.Parse(hex);
-            BatteryCardButton.Background = Brush.Parse("#1A" + hex[1..]);
-            BatteryCardButton.BorderBrush = Brush.Parse("#40" + hex[1..]);
+            BatteryCardButton.Background = Brushes.Transparent;
+            BatteryCardButton.BorderBrush = Brushes.Transparent;
             BatteryBar.Value = rem;
             BatteryBar.Foreground = Brush.Parse(hex);
             BatterySamplesText.Text = bat.IdleClockWarning
@@ -448,7 +474,7 @@ public partial class MainWindow : Window
     {
         plt.Clear();
         plt.FigureBackground.Color = ScottPlot.Color.FromHex("#323234");
-        plt.DataBackground.Color = ScottPlot.Color.FromHex("#28282A");
+        plt.DataBackground.Color = ScottPlot.Color.FromHex("#1A1A1D");
         plt.Axes.Color(ScottPlot.Color.FromHex("#AEAEB2"));
         plt.Grid.MajorLineColor = ScottPlot.Color.FromHex("#2F2F33");
         plt.Axes.Top.FrameLineStyle.Width = 0;

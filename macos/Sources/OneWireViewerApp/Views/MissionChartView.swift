@@ -333,6 +333,57 @@ struct CombinedMissionChartView: View {
         return nearestPoint(in: cachedDewPoint, to: hoveredDate)
     }
 
+    private var bottomCursorStatsBar: some View {
+        let tVals = cachedTemp.map(\.value)
+        let hVals = cachedRH.map(\.value)
+        let tMin = tVals.min()
+        let tMax = tVals.max()
+        let hMin = hVals.min()
+        let hMax = hVals.max()
+
+        return HStack(spacing: 12) {
+            if let refDate = hoveredTemp?.date ?? hoveredRH?.date {
+                Text("Cursor: \(chartTooltipFormatter.string(from: refDate))")
+                    .foregroundStyle(.primary)
+                if let t = hoveredTemp {
+                    Text(String(format: "T %.2f %@", t.value, tempUnit.label))
+                        .foregroundStyle(.red)
+                }
+                if let h = hoveredRH {
+                    Text(String(format: "RH %.1f%%", h.value))
+                        .foregroundStyle(.blue)
+                }
+                if let dp = hoveredDewPoint {
+                    Text(String(format: "Dew %.1f %@", dp.value, tempUnit.label))
+                        .foregroundStyle(.teal)
+                }
+            } else {
+                if let lo = tMin, let hi = tMax {
+                    Text(String(format: "Temp Min %.2f / Max %.2f %@", lo, hi, tempUnit.label))
+                        .foregroundStyle(.secondary)
+                }
+                if let lo = hMin, let hi = hMax {
+                    Text("/")
+                        .foregroundStyle(.tertiary)
+                    Text(String(format: "RH Min %.1f / Max %.1f%%", lo, hi))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Text("\(cachedTemp.count) pts")
+                .foregroundStyle(.tertiary)
+        }
+        .font(.system(size: 11).monospacedDigit())
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.16))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.white.opacity(0.08))
+                .frame(height: 1)
+        }
+    }
+
     private func computeDomain(for points: [MissionChartPoint], extraPoints: [MissionChartPoint] = [], fallback: ClosedRange<Double>) -> ClosedRange<Double> {
         let primaryMin = points.map(\.value).min()
         let primaryMax = points.map(\.value).max()
@@ -373,7 +424,7 @@ struct CombinedMissionChartView: View {
             // Row 1: Title & Hover Readout
             HStack(spacing: 10) {
                 Text(!rhPoints.isEmpty || tempPoints.isEmpty ? "Temperature & Humidity" : "Temperature")
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
 
                 Spacer()
 
@@ -409,7 +460,8 @@ struct CombinedMissionChartView: View {
                         .foregroundStyle(.tertiary)
                 }
             }
-            .frame(minHeight: 26)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 24)
 
             // Row 2: Chart & Interval Controls
             HStack(spacing: 10) {
@@ -495,6 +547,7 @@ struct CombinedMissionChartView: View {
                 }
             }
             .controlSize(.small)
+            .padding(.horizontal, 16)
 
             if cachedTemp.isEmpty && cachedRH.isEmpty {
                 Spacer()
@@ -518,9 +571,16 @@ struct CombinedMissionChartView: View {
                 Spacer()
             } else {
                 chartsStack(interactive: true)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+
+            // Docked bottom cursor / statistics bar (Option 3 signature)
+            if !cachedTemp.isEmpty || !cachedRH.isEmpty {
+                bottomCursorStatsBar
             }
         }
-        .padding(16)
+        .padding(.top, 12)
         .onAppear {
             recomputeCache()
         }

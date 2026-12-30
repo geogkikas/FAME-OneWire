@@ -7,64 +7,42 @@ struct MissionTabView: View {
     @Bindable var vm: OneWireViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Unified Sensor Header Card: Row 1 (Identity + Actions), Row 2 (RTC Strip), Optional Stopped Footer
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 12) {
-                        sensorIdentityHeader
-                        Spacer(minLength: 12)
-                        actionButtonsBar
+        VStack(alignment: .leading, spacing: 0) {
+            // Row 1: Unified Slim Command & Status Ribbon
+            commandRibbon
+                .overlay(alignment: .bottom) {
+                    if vm.isDownloadingMission {
+                        ProgressView(value: vm.downloadProgress)
+                            .progressViewStyle(.linear)
+                            .tint(.accentColor)
+                            .frame(height: 2)
+                    } else {
+                        Rectangle()
+                            .fill(AppTheme.hairline(colorScheme))
+                            .frame(height: 1)
                     }
-
-                    Divider()
-
-                    ClockControlBar(vm: vm)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
 
-                if let status = vm.missionData?.status {
-                    Divider()
-                    missionStateFooter(status: status)
-                }
-            }
-            .background(AppTheme.card(colorScheme))
-            .overlay(alignment: .bottom) {
-                if vm.isDownloadingMission {
-                    ProgressView(value: vm.downloadProgress)
-                        .progressViewStyle(.linear)
-                        .tint(.accentColor)
-                }
-            }
-            .clipShape(.rect(cornerRadius: 14))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(AppTheme.border(colorScheme), lineWidth: 0.75)
-            )
-            .shadow(color: AppTheme.cardShadow(colorScheme), radius: 8, y: 3)
-
-            // 3 KPI Summary Cards
+            // Row 2: Flat 3-Column Inline Telemetry Strip with Mini Range Bars
             if let summary = vm.missionSummary, let status = vm.missionData?.status {
                 MissionKPIRowView(
                     summary: summary,
                     status: status,
                     unit: vm.temperatureUnit
                 )
+                Rectangle()
+                    .fill(AppTheme.hairline(colorScheme))
+                    .frame(height: 1)
+
                 qcWarningBannerIfNeeded(summary: summary, status: status)
             }
 
-            // Main Chart Canvas
+            // Row 3: Full-Bleed Hero Scientific Plot
             combinedChartView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(AppTheme.border(colorScheme), lineWidth: 0.75)
-                )
-                .shadow(color: AppTheme.cardShadow(colorScheme), radius: 8, y: 3)
+                .background(AppTheme.workbenchCanvas(colorScheme))
         }
-        .padding(16)
+        .background(AppTheme.workbenchCanvas(colorScheme))
         .inspector(isPresented: $vm.showInspector) {
             MissionInspectorView(
                 status: vm.missionData?.status,
@@ -72,9 +50,10 @@ struct MissionTabView: View {
                 battery: vm.batteryEstimate,
                 unit: vm.temperatureUnit,
                 isDownloading: vm.isDownloadingMission,
-                limitSaturationDrift: vm.limitSaturationDrift
+                limitSaturationDrift: vm.limitSaturationDrift,
+                isClockRunning: vm.isClockRunning
             )
-            .inspectorColumnWidth(min: 280, ideal: 310, max: 360)
+            .inspectorColumnWidth(min: 265, ideal: 285, max: 330)
         }
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(
@@ -100,52 +79,90 @@ struct MissionTabView: View {
         }
     }
 
-    private func missionStateFooter(status: DS1923Status) -> some View {
-        let isActive = status.isMissionActive
-        let accent: Color = isActive ? .green : .orange
-        let iconName = isActive ? "record.circle.fill" : "pause.circle.fill"
-        let titleText = isActive
-            ? "Logging Active — Recording Live"
-            : (status.sampleCount > 0 ? "Mission Stopped — Viewing Stored Data" : "No Active Mission — Sensor Idle")
-        let detailText = isActive
-            ? "· Sampling every \(status.sampleRateSeconds)s · Click Refresh for latest readings."
-            : "· This DS1923 is not currently recording new measurements."
+    private var commandRibbon: some View {
+        HStack(spacing: 10) {
+            sensorIdentityHeader
 
-        return HStack(spacing: 8) {
-            Image(systemName: iconName)
-                .font(.subheadline)
-                .foregroundStyle(accent)
+            inlineStatusPill
 
-            Text(titleText)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
+            if vm.isMissionActive {
+                Label("Clock Locked", systemImage: "lock.fill")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .help("DS1923 clock registers are hardware write-protected during an active mission (datasheet p. 28).")
+            } else if vm.selectedDS1923Driver != nil {
+                Button {
+                    Task { await vm.syncClock() }
+                } label: {
+                    Text("Sync Clock")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!vm.canSyncClock)
+                .fixedSize()
+                .help("Synchronize DS1923 RTC to Mac system time")
 
-            Text(detailText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                if vm.isClockRunning {
+                    Button {
+                        Task { await vm.haltClock() }
+                    } label: {
+                        Text("Halt")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!vm.canHaltClock)
+                    .fixedSize()
+                    .help("Halt Real-Time Clock to save battery")
+                }
+            }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
+
+            actionButtonsBar
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(
-            accent.opacity(colorScheme == .dark ? 0.14 : 0.10),
-            in: UnevenRoundedRectangle(
-                topLeadingRadius: 0,
-                bottomLeadingRadius: 14,
-                bottomTrailingRadius: 14,
-                topTrailingRadius: 0
-            )
-        )
+        .padding(.vertical, 10)
+        .background(AppTheme.workbenchBar(colorScheme))
+    }
+
+    @ViewBuilder
+    private var inlineStatusPill: some View {
+        if let status = vm.missionData?.status {
+            let isActive = status.isMissionActive
+            let tint: Color = isActive ? .green : (vm.isClockRunning ? .blue : .orange)
+            let label: String = {
+                if isActive {
+                    return "LOGGING · \(status.sampleRateSeconds)s"
+                }
+                if vm.isClockRunning {
+                    return "IDLE · RTC Running"
+                }
+                return "IDLE · RTC Halted"
+            }()
+
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 6, height: 6)
+                Text(label)
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(tint)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
+            .background(tint.opacity(colorScheme == .dark ? 0.16 : 0.12), in: RoundedRectangle(cornerRadius: 6))
+            .fixedSize()
+        }
     }
 
     @ViewBuilder
     private var sensorIdentityHeader: some View {
         if let rom = vm.selectedROM {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text(vm.displayName(for: rom))
-                    .font(.title3.weight(.bold))
+                    .font(.system(size: 17, weight: .bold))
                     .lineLimit(1)
 
                 Button {
@@ -153,17 +170,17 @@ struct MissionTabView: View {
                     NSPasteboard.general.setString(rom.hexString, forType: .string)
                     vm.showStatus("Copied ROM \(rom.hexString)")
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Text(rom.hexString)
-                            .font(.caption.monospaced())
+                            .font(.caption2.monospaced())
                             .foregroundStyle(.secondary)
                         Image(systemName: "doc.on.doc")
-                            .font(.caption2)
+                            .font(.system(size: 9))
                             .foregroundStyle(.tertiary)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(AppTheme.elevated(colorScheme), in: Capsule())
+                    .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
@@ -173,7 +190,7 @@ struct MissionTabView: View {
     }
 
     private var actionButtonsBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             if vm.canDownloadAndRestart {
                 Button {
                     vm.showTurnaroundSheet = true
@@ -182,6 +199,7 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.blue)
+                .controlSize(.small)
                 .help("Download CSVs, verify on disk, sync clock, and start next mission")
                 .fixedSize()
             }
@@ -194,6 +212,7 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
+                .controlSize(.small)
                 .help("Configure and start a new mission")
                 .fixedSize()
             }
@@ -206,11 +225,11 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
+                .controlSize(.small)
                 .help("Stop the currently active mission")
                 .fixedSize()
             }
         }
-        .controlSize(.regular)
     }
 
     private func qcNotes(summary: DS1923MissionSummary, status: DS1923Status) -> [String] {
@@ -236,14 +255,21 @@ struct MissionTabView: View {
         if !notes.isEmpty {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption)
                     .foregroundStyle(.orange)
                 Text("QC Notice: " + notes.joined(separator: " · "))
                     .font(.caption)
+                    .foregroundStyle(.orange)
                 Spacer()
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.orange.opacity(0.10))
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(AppTheme.hairline(colorScheme))
+                    .frame(height: 1)
+            }
         }
     }
 

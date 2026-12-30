@@ -33,4 +33,21 @@ enum AppTheme {
     static func cardShadow(_ scheme: ColorScheme) -> Color {
         Color.black.opacity(scheme == .dark ? 0.28 : 0.06)
     }
+
+    // Option 3: Modular Scientific Workbench tokens
+    static func workbenchCanvas(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 26.0 / 255.0, green: 26.0 / 255.0, blue: 29.0 / 255.0) // #1A1A1D
+            : Color(nsColor: .windowBackgroundColor)
+    }
+
+    static func workbenchBar(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 35.0 / 255.0, green: 35.0 / 255.0, blue: 38.0 / 255.0) // #232326
+            : Color(nsColor: .controlBackgroundColor)
+    }
+
+    static func hairline(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.09) : Color.primary.opacity(0.10)
+    }
 }

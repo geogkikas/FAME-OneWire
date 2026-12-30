@@ -9,8 +9,13 @@ struct MissionInspectorView: View {
     let unit: TemperatureUnit
     let isDownloading: Bool
     let limitSaturationDrift: Bool
+    var isClockRunning: Bool = false
 
     @State private var showBatteryPopover = false
+    @State private var showPowerSection = true
+    @State private var showMissionSection = true
+    @State private var showChannelsSection = true
+    @State private var showQCSection = true
 
     private static let statusDateFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -34,145 +39,131 @@ struct MissionInspectorView: View {
             let remainingSamples = max(0, capacity - status.sampleCount)
             let remainingSeconds = TimeInterval(remainingSamples * max(1, status.sampleRateSeconds))
 
-            VStack(alignment: .leading, spacing: 0) {
-                if let battery {
-                    batteryHeaderCard(battery)
-                    Divider()
-                }
-
-                HStack {
-                    Label("Mission Status", systemImage: "info.circle")
-                        .font(.headline)
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-
-                Divider()
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        // Memory Usage Card
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Label("Memory Usage", systemImage: "internaldrive")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
-                                    .font(.caption.monospacedDigit().weight(.semibold))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Section 1: POWER & CLOCK
+                    collapsibleSection(title: "POWER & CLOCK", isExpanded: $showPowerSection) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let battery {
+                                batteryRow(battery)
                             }
-                            ProgressView(value: fillFraction)
-                                .progressViewStyle(.linear)
-                                .tint(memoryTint)
-                            if status.isMissionActive && remainingSamples > 0 {
-                                Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                            kvRow(
+                                "RTC",
+                                isClockRunning ? "Running" : "Halted",
+                                valueColor: isClockRunning ? .green : .orange
+                            )
+                        }
+                    }
+
+                    sectionDivider
+
+                    // Section 2: MISSION STATUS
+                    collapsibleSection(title: "MISSION STATUS", isExpanded: $showMissionSection) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text("Memory")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
+                                        .font(.caption.monospacedDigit().weight(.medium))
+                                }
+                                ProgressView(value: fillFraction)
+                                    .progressViewStyle(.linear)
+                                    .tint(memoryTint)
+                                if status.isMissionActive && remainingSamples > 0 {
+                                    Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
                             }
-                        }
-                        .padding(10)
-                        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
+                            .padding(.bottom, 4)
 
-                        // Mission Timing & Mode Card
-                        VStack(alignment: .leading, spacing: 0) {
-                            statusRow("Sample Rate", "Every \(status.sampleRateSeconds)s")
-                            Divider()
-                            statusRow("Mission Start", status.missionStartDate.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
-                            Divider()
-                            statusRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
-                            Divider()
-                            rolloverStatusRow(status: status)
-                            Divider()
-                            statusRow("Trigger", status.sutaEnabled ? (status.isWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate")
+                            kvRow("Sample Rate", "\(status.sampleRateSeconds)s")
+                            kvRow("Mission Start", status.missionStartDate.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
+                            kvRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
+                            rolloverRow(status: status)
+                            kvRow("Trigger", status.sutaEnabled ? (status.isWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate")
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
+                    }
 
-                        // Channel Mini-Cards
-                        HStack(spacing: 8) {
-                            let tempResText: String = {
-                                guard status.tempLoggingEnabled else { return "Disabled" }
-                                if status.deviceModel.isDS1921 {
-                                    return status.deviceModel == .ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit"
-                                }
-                                if status.deviceModel == .ds1925 {
-                                    return status.tempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit"
-                                }
-                                return status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"
-                            }()
-                            channelMiniCard(
-                                icon: "thermometer.medium",
-                                title: "Temp",
-                                tint: .red,
-                                resolution: tempResText,
-                                qualityLabel: status.tempLoggingEnabled ? (status.tempHighResolution ? "High" : "Low") : "Off",
-                                qualityColor: status.tempLoggingEnabled ? (status.tempHighResolution ? Color.green : Color.orange) : Color.secondary,
-                                alarms: alarmRangeText(
+                    sectionDivider
+
+                    // Section 3: CHANNELS & ALARMS
+                    collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
+                        let tempResText: String = {
+                            guard status.tempLoggingEnabled else { return "Disabled" }
+                            if status.deviceModel.isDS1921 {
+                                return status.deviceModel == .ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit"
+                            }
+                            if status.deviceModel == .ds1925 {
+                                return status.tempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit"
+                            }
+                            return status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"
+                        }()
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            kvRow("Temp", tempResText)
+                            kvRow(
+                                "Temp Alarms",
+                                alarmRangeText(
                                     low: status.tempAlarmLow.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) },
                                     high: status.tempAlarmHigh.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) }
                                 ),
-                                breachCount: summary?.tempAlarmBreachCount ?? 0
+                                valueColor: (summary?.tempAlarmBreachCount ?? 0) > 0 ? .orange : nil
                             )
+
                             if status.deviceModel.supportsHumidity {
-                                channelMiniCard(
-                                    icon: "humidity.fill",
-                                    title: "Humidity",
-                                    tint: .blue,
-                                    resolution: status.humidityLoggingEnabled
-                                        ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
-                                        : "Disabled",
-                                    qualityLabel: status.humidityLoggingEnabled ? (status.humidityHighResolution ? "High" : "Low") : "Off",
-                                    qualityColor: status.humidityLoggingEnabled ? (status.humidityHighResolution ? Color.green : Color.orange) : Color.secondary,
-                                    alarms: alarmRangeText(
+                                let rhResText = status.humidityLoggingEnabled
+                                    ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
+                                    : "Disabled"
+                                kvRow("Humidity", rhResText)
+                                kvRow(
+                                    "RH Alarms",
+                                    alarmRangeText(
                                         low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
                                         high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
                                     ),
-                                    breachCount: summary?.rhAlarmBreachCount ?? 0
+                                    valueColor: (summary?.rhAlarmBreachCount ?? 0) > 0 ? .orange : nil
                                 )
                             }
                         }
+                    }
 
-                        // Quality Control Card
-                        if status.deviceModel.supportsHumidity, let summary {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Label("Quality Control", systemImage: "checkmark.shield")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
+                    // Section 4: QUALITY CONTROL
+                    if status.deviceModel.supportsHumidity, let summary {
+                        sectionDivider
 
-                                VStack(spacing: 0) {
-                                    statusRow(
-                                        "Over 100 %RH",
-                                        "\(summary.over100RHCount) (\(limitSaturationDrift ? "clamped" : "raw"))"
-                                    )
-                                    Divider()
-                                    statusRow(
-                                        "Invalid < 0 %RH",
-                                        "\(summary.negativeRHCount)",
-                                        highlight: summary.negativeRHCount > 0 ? .orange : nil
-                                    )
-                                    if let maxDpC = summary.dewPointMaxC {
-                                        Divider()
-                                        let maxDp = unit.convert(fromCelsius: maxDpC)
-                                        statusRow("Max Dew Point", String(format: "%.1f %@", maxDp, unit.label))
-                                    }
+                        collapsibleSection(title: "QUALITY CONTROL", isExpanded: $showQCSection) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                kvRow(
+                                    "Over 100 %RH",
+                                    "\(summary.over100RHCount) (\(limitSaturationDrift ? "clamped" : "raw"))"
+                                )
+                                kvRow(
+                                    "Invalid < 0 %RH",
+                                    "\(summary.negativeRHCount)",
+                                    valueColor: summary.negativeRHCount > 0 ? .orange : nil
+                                )
+                                if let maxDpC = summary.dewPointMaxC {
+                                    let maxDp = unit.convert(fromCelsius: maxDpC)
+                                    kvRow("Max Dew Point", String(format: "%.1f %@", maxDp, unit.label))
                                 }
 
                                 if (summary.rhMax ?? 0) >= 95.0 || summary.negativeRHCount > 0 {
-                                    Label("Near-saturation or condensation conditions detected.", systemImage: "drop.triangle")
+                                    Label("Near-saturation or condensation detected.", systemImage: "drop.triangle")
                                         .font(.caption2)
                                         .foregroundStyle(.orange)
+                                        .padding(.top, 4)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(10)
-                            .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
                         }
                     }
-                    .padding(14)
                 }
             }
+            .background(AppTheme.sidebar(colorScheme))
         } else {
             VStack {
                 Spacer()
@@ -185,48 +176,84 @@ struct MissionInspectorView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+            .background(AppTheme.sidebar(colorScheme))
         }
     }
 
-    private func batteryHeaderCard(_ bat: DS1923BatteryEstimate) -> some View {
+    private var sectionDivider: some View {
+        Rectangle()
+            .fill(AppTheme.hairline(colorScheme))
+            .frame(height: 1)
+    }
+
+    private func collapsibleSection<Content: View>(
+        title: String,
+        isExpanded: Binding<Bool>,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    isExpanded.wrappedValue.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 10)
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded.wrappedValue {
+                content()
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 12)
+            }
+        }
+    }
+
+    private func batteryRow(_ bat: DS1923BatteryEstimate) -> some View {
         let tint = batteryColor(bat.tier)
         let remainingFraction = max(0.0, min(1.0, (100.0 - bat.estimatedUsedPercent) / 100.0))
         return Button {
             showBatteryPopover.toggle()
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: batteryIcon(bat.tier))
-                        .foregroundStyle(tint)
-                    Text("Battery Estimate")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("Battery")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(bat.tier.label) (\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)))")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
+                    Text("\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)) \(bat.tier.label)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(tint)
                 }
-
                 ProgressView(value: remainingFraction)
                     .progressViewStyle(.linear)
                     .tint(tint)
-
-                Text(bat.idleClockWarning
-                    ? "Clock running while idle (Halt to save)"
-                    : "\(bat.totalDeviceSamples) lifetime samples")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(bat.idleClockWarning ? .orange : .secondary)
-                    .lineLimit(1)
+                HStack {
+                    Text("Samples")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(bat.idleClockWarning
+                        ? "Clock running idle"
+                        : "\(bat.totalDeviceSamples) lifetime")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(bat.idleClockWarning ? .orange : .primary)
+                }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint.opacity(colorScheme == .dark ? 0.10 : 0.06), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(tint.opacity(0.25), lineWidth: 0.5)
-            )
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Click for Battery Health Estimate details")
@@ -249,13 +276,34 @@ struct MissionInspectorView: View {
         }
     }
 
-    private func batteryIcon(_ tier: DS1923BatteryEstimate.HealthTier) -> String {
-        switch tier {
-        case .good: return "battery.100percent"
-        case .moderate: return "battery.50percent"
-        case .aging: return "battery.25percent"
-        case .replaceSoon: return "battery.0percent"
+    private func rolloverRow(status: DS1923Status) -> some View {
+        let label: String
+        let color: Color
+        if status.rolloverOccurred {
+            label = "Occurred"
+            color = .red
+        } else if status.rolloverEnabled {
+            label = "On"
+            color = .orange
+        } else {
+            label = "Off"
+            color = .green
         }
+        return kvRow("Rollover", label, valueColor: color)
+    }
+
+    private func kvRow(_ label: String, _ value: String, valueColor: Color? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(valueColor ?? .primary)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 2.5)
     }
 
     private func batteryColor(_ tier: DS1923BatteryEstimate.HealthTier) -> Color {
@@ -265,95 +313,6 @@ struct MissionInspectorView: View {
         case .aging: return .orange
         case .replaceSoon: return .red
         }
-    }
-
-    private func rolloverStatusRow(status: DS1923Status) -> some View {
-        let labelText: String
-        let iconName: String
-        let badgeColor: Color
-        if status.rolloverOccurred {
-            labelText = "Occurred"
-            iconName = "arrow.triangle.2.circlepath"
-            badgeColor = Color.red
-        } else if status.rolloverEnabled {
-            labelText = "On"
-            iconName = "arrow.triangle.2.circlepath"
-            badgeColor = Color.orange
-        } else {
-            labelText = "Off"
-            iconName = "lock.shield"
-            badgeColor = Color.green
-        }
-        return HStack(alignment: .center, spacing: 8) {
-            Text("Rollover")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Label(labelText, systemImage: iconName)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(badgeColor)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(badgeColor.opacity(status.rolloverEnabled ? 0.16 : 0.14), in: Capsule())
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func channelMiniCard(
-        icon: String,
-        title: String,
-        tint: Color,
-        resolution: String,
-        qualityLabel: String,
-        qualityColor: Color,
-        alarms: String,
-        breachCount: Int
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Label(title, systemImage: icon)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tint)
-                Spacer(minLength: 4)
-                Text(qualityLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(qualityColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(qualityColor.opacity(0.15), in: Capsule())
-                    .fixedSize()
-            }
-            Text(resolution)
-                .font(.caption.monospacedDigit().weight(.medium))
-            Text("Alarms: \(alarms)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            if breachCount > 0 {
-                Text("\(breachCount) breach(es)")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.orange)
-            }
-        }
-        .padding(9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func statusRow(_ label: String, _ value: String, highlight: Color? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(highlight ?? .primary)
-                .lineLimit(1)
-        }
-        .padding(.vertical, 5)
     }
 
     private func alarmRangeText(low: String?, high: String?) -> String {

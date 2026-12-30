@@ -7,136 +7,211 @@ struct MissionKPIRowView: View {
     let status: DS1923Status
     let unit: TemperatureUnit
 
+    private var tempBounds: ClosedRange<Double> {
+        unit == .fahrenheit ? (-4.0...185.0) : (-20.0...85.0)
+    }
+
+    private var memoryCapacity: Int {
+        DS1923DataLogLayout(
+            tempEnabled: status.tempLoggingEnabled,
+            humidityEnabled: status.humidityLoggingEnabled,
+            tempHighRes: status.tempHighResolution,
+            humidityHighRes: status.humidityHighResolution,
+            totalBytes: status.deviceModel.dataLogCapacityBytes
+        ).capacitySamples
+    }
+
     var body: some View {
-        HStack(spacing: 14) {
-            temperatureCard
+        HStack(spacing: 0) {
+            temperatureColumn
+
+            Rectangle()
+                .fill(AppTheme.hairline(colorScheme))
+                .frame(width: 1)
+
             if status.deviceModel.supportsHumidity {
-                humidityCard
+                humidityColumn
+
+                Rectangle()
+                    .fill(AppTheme.hairline(colorScheme))
+                    .frame(width: 1)
             }
-            samplesCard
+
+            samplesColumn
         }
+        .background(AppTheme.canvas(colorScheme))
     }
 
-    private var temperatureCard: some View {
-        let primary = summary.tempMean.map { String(format: "%.2f%@", $0, unit.label) } ?? "—"
-        let sdText = summary.tempSD.map { String(format: "± %.2f", $0) }
-        let secondary: String = {
-            guard let min = summary.tempMin, let max = summary.tempMax else { return "No samples" }
-            return String(format: "Min %.2f · Max %.2f", min, max)
-        }()
+    private var temperatureColumn: some View {
+        let value = summary.tempMean.map { String(format: "%.2f", $0) } ?? "—"
+        let sd = summary.tempSD.map { String(format: "± %.2f", $0) }
+        let leftMeta = summary.tempMin.map { String(format: "%.1f", $0) } ?? "No samples"
+        let rightMeta = summary.tempMax.map { String(format: "%.1f %@", $0, unit.label) } ?? ""
+        let range = rangeFraction(minVal: summary.tempMin, maxVal: summary.tempMax, bounds: tempBounds)
 
-        return kpiCard(
-            icon: "thermometer.medium",
-            title: "Temperature (\(unit.label))",
-            primary: primary,
-            sdText: sdText,
-            secondary: secondary,
+        return telemetryColumn(
+            title: "Temperature",
+            value: value,
+            unitText: summary.tempMean != nil ? unit.label : nil,
+            sdText: sd,
             breachCount: summary.tempAlarmBreachCount,
-            tint: .red
+            tint: Color(red: 239.0 / 255.0, green: 68.0 / 255.0, blue: 68.0 / 255.0),
+            barStart: range.start,
+            barEnd: range.end,
+            leftMeta: leftMeta,
+            rightMeta: rightMeta
         )
     }
 
-    private var humidityCard: some View {
-        let primary = summary.rhMean.map { String(format: "%.1f%%", $0) } ?? "—"
-        let sdText = summary.rhSD.map { String(format: "± %.1f", $0) }
-        let secondary: String = {
-            guard let min = summary.rhMin, let max = summary.rhMax else { return "No samples" }
-            var text = String(format: "Min %.1f · Max %.1f", min, max)
-            if let dpC = summary.dewPointMeanC {
-                let dp = unit.convert(fromCelsius: dpC)
-                text += String(format: " · Dew %.1f%@", dp, unit.label)
-            }
-            return text
+    private var humidityColumn: some View {
+        let value = summary.rhMean.map { String(format: "%.1f", $0) } ?? "—"
+        let sd = summary.rhSD.map { String(format: "± %.1f", $0) }
+        let leftMeta: String = {
+            guard let minV = summary.rhMin, let maxV = summary.rhMax else { return "No samples" }
+            return String(format: "%.1f — %.1f %%RH", minV, maxV)
         }()
+        let rightMeta: String = {
+            guard let dpC = summary.dewPointMeanC else { return "" }
+            return String(format: "Dew %.1f%@", unit.convert(fromCelsius: dpC), unit.label)
+        }()
+        let range = rangeFraction(minVal: summary.rhMin, maxVal: summary.rhMax, bounds: 0.0...100.0)
 
-        return kpiCard(
-            icon: "humidity.fill",
-            title: "Humidity (%RH)",
-            primary: primary,
-            sdText: sdText,
-            secondary: secondary,
+        return telemetryColumn(
+            title: "Humidity",
+            value: value,
+            unitText: summary.rhMean != nil ? "%RH" : nil,
+            sdText: sd,
             breachCount: summary.rhAlarmBreachCount,
-            tint: .blue
+            tint: Color(red: 56.0 / 255.0, green: 189.0 / 255.0, blue: 248.0 / 255.0),
+            barStart: range.start,
+            barEnd: range.end,
+            leftMeta: leftMeta,
+            rightMeta: rightMeta
         )
     }
 
-    private var samplesCard: some View {
-        kpiCard(
-            icon: "waveform.path.ecg",
-            title: "Samples & Span",
-            primary: "\(summary.sampleCount)",
+    private var samplesColumn: some View {
+        let capacity = max(1, memoryCapacity)
+        let fillFraction = min(1.0, Double(status.sampleCount) / Double(capacity))
+        let fillPct = Int(round(fillFraction * 100))
+        let formattedCount = Self.countFormatter.string(from: NSNumber(value: summary.sampleCount)) ?? "\(summary.sampleCount)"
+        let meta = "\(fillPct)% · \(status.sampleRateSeconds)s · \(formatSpan(summary.durationSeconds))"
+
+        return telemetryColumn(
+            title: "Samples",
+            value: formattedCount,
+            unitText: nil,
             sdText: nil,
-            secondary: "Rate \(status.sampleRateSeconds)s · \(formatSpan(summary.durationSeconds))",
             breachCount: 0,
-            tint: .indigo
+            tint: colorScheme == .dark ? Color.white.opacity(0.60) : Color.secondary,
+            barStart: 0.0,
+            barEnd: fillFraction,
+            leftMeta: meta,
+            rightMeta: "\(status.sampleCount) / \(capacity)"
         )
     }
 
-    private func kpiCard(
-        icon: String,
+    private func telemetryColumn(
         title: String,
-        primary: String,
+        value: String,
+        unitText: String?,
         sdText: String?,
-        secondary: String,
         breachCount: Int,
-        tint: Color
+        tint: Color,
+        barStart: Double,
+        barEnd: Double,
+        leftMeta: String,
+        rightMeta: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 28, height: 28)
-                    .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
                 Text(title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if breachCount > 0 {
                     Text("\(breachCount) alarm")
-                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.orange)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.orange.opacity(0.16), in: Capsule())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(primary)
-                    .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(value)
+                    .font(.system(size: 24, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                if let unitText {
+                    Text(unitText)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
                 if let sdText {
                     Text(sdText)
-                        .font(.subheadline.monospacedDigit())
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .padding(.leading, 4)
                 }
             }
 
-            Text(secondary)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            // Mini horizontal range/fill bar (Option 3 signature)
+            GeometryReader { geo in
+                let w = geo.size.width
+                let start = max(0.0, min(1.0, barStart))
+                let end = max(start, min(1.0, barEnd))
+                let segWidth = end > start ? max(6.0, w * (end - start)) : 0.0
+                let xOff = min(max(0.0, w * start), max(0.0, w - segWidth))
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.primary.opacity(0.10))
+                        .frame(height: 4)
+                    if segWidth > 0 {
+                        Capsule()
+                            .fill(tint)
+                            .frame(width: segWidth, height: 4)
+                            .offset(x: xOff)
+                    }
+                }
+            }
+            .frame(height: 4)
+            .padding(.top, 2)
+
+            HStack {
+                Text(leftMeta)
+                    .font(.system(size: 10.5).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(rightMeta)
+                    .font(.system(size: 10.5).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [tint.opacity(colorScheme == .dark ? 0.08 : 0.05), AppTheme.card(colorScheme)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 14)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(AppTheme.border(colorScheme), lineWidth: 0.75)
-        )
-        .shadow(color: AppTheme.cardShadow(colorScheme), radius: 8, y: 3)
     }
+
+    private func rangeFraction(minVal: Double?, maxVal: Double?, bounds: ClosedRange<Double>) -> (start: Double, end: Double) {
+        guard let lo = minVal, let hi = maxVal else { return (0.0, 0.0) }
+        let span = bounds.upperBound - bounds.lowerBound
+        guard span > 0 else { return (0.0, 0.0) }
+        let s = max(0.0, min(1.0, (lo - bounds.lowerBound) / span))
+        let e = max(s, min(1.0, (hi - bounds.lowerBound) / span))
+        return (s, e)
+    }
+
+    private static let countFormatter: NumberFormatter = {
+        let nf = NumberFormatter()
+        nf.numberStyle = .decimal
+        nf.locale = Locale(identifier: "en_US_POSIX")
+        return nf
+    }()
 
     private func formatSpan(_ seconds: TimeInterval) -> String {
         let totalHours = Int(seconds / 3600)
