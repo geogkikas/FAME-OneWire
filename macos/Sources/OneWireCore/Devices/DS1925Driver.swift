@@ -16,7 +16,7 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
     public init(
         transport: OneWireTransport,
         rom: ROMAddress,
-        maxPageRetries: Int = 3,
+        maxPageRetries: Int = 5,
         passwords: DS1923PasswordConfig = .default
     ) {
         self.transport = transport
@@ -70,6 +70,9 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
         let ta3 = UInt8((addr >> 16) & 0xFF)
         let readPw = passwords.effectiveReadOnlyBytes
 
+        let retryBackoffsMs: [UInt64] = [150, 250, 350, 500]
+        let isSim = transport is SimulatedThermochronTransport
+
         for attempt in 1...maxPageRetries {
             do {
                 try await transport.matchROM(rom)
@@ -91,6 +94,10 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
             } catch {
                 if attempt == maxPageRetries {
                     throw OneWireError.contactLost(page: page)
+                }
+                if !isSim {
+                    let delayMs = retryBackoffsMs[min(attempt - 1, retryBackoffsMs.count - 1)]
+                    try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
                 }
             }
         }
@@ -305,7 +312,17 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
     }
 
     public func stopMission() async throws {
-        try await sendXPCControl(subcommand: 0x33, pullupMs: 50)
+        let isSim = transport is SimulatedThermochronTransport
+        for attempt in 1...4 {
+            try await sendXPCControl(subcommand: 0x33, pullupMs: 50)
+            if let page16 = try? await readMemoryPage(page: 16), (page16[0x15] & 0x02) == 0 {
+                return
+            }
+            if attempt < 4 && !isSim {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+        throw OneWireError.unsupportedOperation("Failed to stop active DS1925 mission (MIP bit remained set after 4 attempts).")
     }
 
     public func clearMemory() async throws {

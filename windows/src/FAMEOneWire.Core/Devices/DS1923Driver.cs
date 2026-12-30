@@ -19,7 +19,7 @@ public sealed class DS1923Driver : IThermochronDriver
     public DS1923Driver(
         IOneWireTransport transport,
         RomAddress rom,
-        int maxPageRetries = 3,
+        int maxPageRetries = 5,
         PasswordConfig? passwords = null)
     {
         Transport = transport;
@@ -34,6 +34,9 @@ public sealed class DS1923Driver : IThermochronDriver
         byte ta1 = (byte)(addr & 0xFF);
         byte ta2 = (byte)((addr >> 8) & 0xFF);
         byte[] readPw = Passwords.EffectiveReadOnlyBytes;
+
+        int[] retryBackoffsMs = { 150, 250, 350, 500 };
+        bool isSim = Transport is SimulatedThermochronTransport;
 
         for (int attempt = 1; attempt <= MaxPageRetries; attempt++)
         {
@@ -56,7 +59,11 @@ public sealed class DS1923Driver : IThermochronDriver
             }
             catch (Exception) when (attempt < MaxPageRetries)
             {
-                await Task.Delay(50, ct);
+                if (!isSim)
+                {
+                    int delayMs = retryBackoffsMs[Math.Min(attempt - 1, retryBackoffsMs.Length - 1)];
+                    await Task.Delay(delayMs, ct);
+                }
             }
         }
         throw OneWireException.ContactLost(page);
@@ -300,8 +307,23 @@ public sealed class DS1923Driver : IThermochronDriver
 
     public async Task StopMissionAsync(CancellationToken ct = default)
     {
-        await Transport.MatchRomAsync(Rom, ct);
-        await Transport.WriteBytesAsync(new byte[] { 0x33 }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
+        bool isSim = Transport is SimulatedThermochronTransport;
+        for (int attempt = 1; attempt <= 4; attempt++)
+        {
+            await Transport.MatchRomAsync(Rom, ct);
+            await Transport.WriteBytesAsync(new byte[] { 0x33 }.Concat(Passwords.EffectiveFullAccessBytes).Concat(new byte[] { 0xFF }).ToArray(), ct);
+            try
+            {
+                byte[] page16 = await ReadMemoryPageAsync(16, ct);
+                if ((page16[0x15] & 0x02) == 0)
+                    return;
+            }
+            catch { }
+
+            if (attempt < 4 && !isSim)
+                await Task.Delay(500, ct);
+        }
+        throw new OneWireException("Failed to stop active mission (MIP bit remained set after 4 attempts). Re-seat the iButton and try again.");
     }
 
     public async Task ClearMemoryAsync(CancellationToken ct = default)
