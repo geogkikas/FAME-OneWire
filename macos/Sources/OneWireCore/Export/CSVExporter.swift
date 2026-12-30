@@ -179,7 +179,7 @@ public enum CSVExporter {
     ) -> String {
         let trimmedID = participantID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedID.isEmpty else {
-            return "\(data.rom.partName)_\(data.rom.hexString)_\(suffix.lowercased()).csv"
+            return "\(data.status.deviceModel.displayName)_\(data.rom.hexString)_\(suffix.lowercased()).csv"
         }
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")

@@ -1,5 +1,6 @@
 using FAMEOneWire.Core.Bus;
 using FAMEOneWire.Core.Devices;
+using FAMEOneWire.Core.Diagnostics;
 
 namespace FAMEOneWire.Core.Transport;
 
@@ -30,6 +31,41 @@ public sealed class SimulatedThermochronTransport : IOneWireTransport
         AdapterIdRom = new RomAddress(idRaw);
         DeviceRom = MakeRom(model);
         SeedDefaultState();
+    }
+
+    private SimulatedThermochronTransport(ThermochronModel model, RomAddress rom, Dictionary<string, string> rawPages, string label)
+    {
+        Model = model;
+        AdapterLabel = label;
+        byte[] idRaw = { 0x81, 0x88, 0xC9, 0x2C, 0x00, 0x00, 0x00, 0x00 };
+        idRaw[7] = OneWireCrc.Crc8(idRaw.AsSpan(0, 7));
+        AdapterIdRom = new RomAddress(idRaw);
+        DeviceRom = rom;
+        foreach (var (key, hex) in rawPages)
+        {
+            if (!int.TryParse(key, out int page) || page < 0) continue;
+            byte[] bytes = Convert.FromHexString(hex.Trim());
+            int baseAddr = page * 32;
+            for (int i = 0; i < bytes.Length && (baseAddr + i) < Memory.Length; i++)
+                Memory[baseAddr + i] = bytes[i];
+        }
+    }
+
+    public static SimulatedThermochronTransport FromDiagnosticReport(DiagnosticReport report)
+    {
+        RomAddress rom = !string.IsNullOrWhiteSpace(report.RomWireBytesHex)
+            ? new RomAddress(Convert.FromHexString(report.RomWireBytesHex.Trim()))
+            : RomAddress.FromHex(report.RomHex);
+        var rawPages = report.PreSnapshot?.RawPages ?? report.PostSnapshot?.RawPages ?? new Dictionary<string, string>();
+        ThermochronModel model = rom.FamilyCode switch
+        {
+            0x21 => ThermochronModelExtensions.FromDS1921Rom(rom),
+            0x53 => ThermochronModel.Ds1925,
+            _ => rawPages.TryGetValue("17", out string? p17Hex) && p17Hex.Length >= 14
+                ? ThermochronModelExtensions.FromDeviceConfigByte(Convert.ToByte(p17Hex.Substring(12, 2), 16))
+                : ThermochronModel.Ds1923
+        };
+        return new SimulatedThermochronTransport(model, rom, rawPages, $"Replay: {model.DisplayName()} ({report.Os})");
     }
 
     public Task OpenAsync(CancellationToken ct = default)

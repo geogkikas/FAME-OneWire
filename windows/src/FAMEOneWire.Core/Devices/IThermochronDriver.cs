@@ -9,6 +9,7 @@ public interface IThermochronDriver
     bool SupportsPasswords { get; }
     bool SampleRateUnitIsMinutes { get; }
 
+    Task<byte[]> ReadMemoryPageAsync(int page, CancellationToken ct = default);
     Task<MissionStatus> ReadStatusAsync(CancellationToken ct = default);
     Task<(DateTimeOffset Date, bool IsRunning)> ReadClockStateAsync(CancellationToken ct = default);
     Task<DS1923CalibrationData> ReadCalibrationAsync(ThermochronModel model, CancellationToken ct = default);

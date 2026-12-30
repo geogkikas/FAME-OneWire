@@ -157,7 +157,7 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
         return DS1923Status(
             deviceModel: .ds1925,
             isMissionActive: (statusReg & 0x02) != 0,
-            isWaitingForTemperatureAlarm: (statusReg & 0x04) != 0,
+            isWaitingForTemperatureAlarm: (statusReg & 0x10) != 0,
             isOscillatorEnabled: (ctrl1 & 0x01) != 0,
             isMemoryCleared: (statusReg & 0x08) != 0,
             rolloverEnabled: rolloverEnabled,

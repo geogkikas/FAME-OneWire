@@ -29,6 +29,67 @@ public final class SimulatedThermochronTransport: OneWireTransport, @unchecked S
         seedDefaultState()
     }
 
+    private init(model: ThermochronModel, rom: ROMAddress, rawPages: [String: String], label: String) {
+        self.model = model
+        self.adapterLabel = label
+        self.adapterIDROM = try! ROMAddress(hexString: "8F0000002CC98881")
+        self.deviceROM = rom
+        for (pageKey, hexStr) in rawPages {
+            guard let page = Int(pageKey), page >= 0 else { continue }
+            let bytes = Self.decodeHexBytes(hexStr)
+            let base = page * 32
+            for (i, b) in bytes.enumerated() where (base + i) < memory.count {
+                memory[base + i] = b
+            }
+        }
+    }
+
+    /// Reconstructs an in-memory simulator directly from a real hardware `DiagnosticReport`.
+    public static func fromDiagnosticReport(_ report: DiagnosticReport) throws -> SimulatedThermochronTransport {
+        let rom: ROMAddress
+        if !report.romWireBytesHex.isEmpty {
+            let wire = decodeHexBytes(report.romWireBytesHex)
+            rom = try ROMAddress(wireBytes: wire)
+        } else {
+            rom = try ROMAddress(hexString: report.romHex)
+        }
+        let rawPages = report.preSnapshot?.rawPages ?? report.postSnapshot?.rawPages ?? [:]
+        let model: ThermochronModel
+        switch rom.familyCode {
+        case 0x21:
+            model = ThermochronModel.fromDS1921ROM(rom)
+        case 0x53:
+            model = .ds1925
+        default:
+            if let p17Hex = rawPages["17"], decodeHexBytes(p17Hex).count > 0x06 {
+                model = ThermochronModel.fromDeviceConfigByte(decodeHexBytes(p17Hex)[0x06])
+            } else {
+                model = .ds1923
+            }
+        }
+        return SimulatedThermochronTransport(
+            model: model,
+            rom: rom,
+            rawPages: rawPages,
+            label: "Replay: \(model.displayName) (\(report.os))"
+        )
+    }
+
+    private static func decodeHexBytes(_ hex: String) -> [UInt8] {
+        let clean = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(clean.count / 2)
+        var idx = clean.startIndex
+        while idx < clean.endIndex {
+            let next = clean.index(idx, offsetBy: 2, limitedBy: clean.endIndex) ?? clean.endIndex
+            if next > idx, let b = UInt8(clean[idx..<next], radix: 16) {
+                bytes.append(b)
+            }
+            idx = next
+        }
+        return bytes
+    }
+
     public func open() async throws {
         isConnected = true
     }
@@ -294,7 +355,7 @@ public final class SimulatedThermochronTransport: OneWireTransport, @unchecked S
             memory[0x020D] = UInt8((rawTemp >> 8) & 0xFF)
         case 0x33:
             memory[0x0215] &= ~0x02
-        case 0x3C:
+        case 0x3C, 0x96:
             memory[0x0220] = 0; memory[0x0221] = 0; memory[0x0222] = 0
             memory[0x0215] |= 0x08
             memory[0x0215] &= ~0x02

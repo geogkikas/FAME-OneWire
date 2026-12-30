@@ -36,6 +36,7 @@ public partial class MainWindow : Window
 #if !DEBUG
         SimulatorToggle.IsVisible = false;
         EmptySimButton.IsVisible = false;
+        LoadDiagDumpButton.IsVisible = false;
 #endif
         TelemetryPlot.UserInputProcessor.Disable();
         HumidityStackedPlot.UserInputProcessor.Disable();
@@ -825,6 +826,27 @@ public partial class MainWindow : Window
         }
         var win = new NewMissionWindow(_vm);
         await win.ShowDialog(this);
+    }
+
+    private async void OnOpenDiagnosticsClick(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null) return;
+        var win = new HardwareDiagnosticsWindow(_vm);
+        await win.ShowDialog(this);
+    }
+
+    private async void OnLoadDiagnosticDumpClick(object? sender, RoutedEventArgs e)
+    {
+#if DEBUG
+        if (_vm is null) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("Diagnostic Report JSON") { Patterns = new[] { "*.json" } } }
+        });
+        if (files.Count > 0)
+            await _vm.LoadDiagnosticDumpAsync(files[0].Path.LocalPath);
+#endif
     }
 
     private async void OnOpenDownloadAndRestartClick(object? sender, RoutedEventArgs e)

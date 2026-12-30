@@ -1,0 +1,96 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FAMEOneWire.App.Views.HardwareDiagnosticsWindow"
+        Title="Hardware Diagnostics &amp; Capture"
+        Icon="/Assets/AppIcon.ico"
+        Width="680" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="#28282A">
+  <StackPanel Margin="20" Spacing="14">
+    <!-- Header -->
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0" Spacing="2">
+        <TextBlock Text="Hardware Diagnostics &amp; Capture" FontSize="19" FontWeight="SemiBold" />
+        <TextBlock Text="Inspect raw registers, verify datasheet checks, and export a replayable report."
+                   FontSize="12" Foreground="#98989D" />
+      </StackPanel>
+      <Border Grid.Column="1" Background="#3A3A3D" BorderBrush="#4A4A4E" BorderThickness="1"
+              CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+        <TextBlock Name="DeviceBadgeText" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#E5E5EA" />
+      </Border>
+    </Grid>
+
+    <Separator Background="#3E3E42" />
+
+    <!-- Mode Picker -->
+    <Border Background="#222224" BorderBrush="#3E3E42" BorderThickness="1" CornerRadius="9" Padding="3">
+      <Grid ColumnDefinitions="*,*">
+        <Button Grid.Column="0" Name="ModeReadOnlyBtn" Content="Safe Read-Only Snapshot"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Click="OnModeReadOnlyClick" CornerRadius="7" Padding="10,6" FontSize="12" BorderThickness="0" />
+        <Button Grid.Column="1" Name="ModeActiveBtn" Content="Full Active Self-Test"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Click="OnModeActiveClick" CornerRadius="7" Padding="10,6" FontSize="12" BorderThickness="0" />
+      </Grid>
+    </Border>
+
+    <!-- Active Mode Warning -->
+    <Border Name="ActiveWarningBanner" IsVisible="False" Background="#26FF9F0A" CornerRadius="9" Padding="12,10">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Data="{StaticResource IconWarningTriangle}" Width="14" Height="14" Foreground="#FF9F0A" VerticalAlignment="Center" />
+          <TextBlock Text="Active Self-Test takes a read-only backup first, then runs Stop → Halt → Sync → Clear → Live Check → Start Mission → Readback → Stop &amp; Halt."
+                     FontSize="11" Foreground="#FFD08A" TextWrapping="Wrap" MaxWidth="590" VerticalAlignment="Center" />
+        </StackPanel>
+        <CheckBox Name="ConfirmEraseCheck" IsVisible="False"
+                  Content="I understand Active Self-Test will erase stored readings on this sensor."
+                  FontSize="12" FontWeight="Medium" IsCheckedChanged="OnConfirmEraseChanged" />
+      </StackPanel>
+    </Border>
+
+    <!-- Action Row -->
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Name="RunBtn" Click="OnRunClick" Background="#0A84FF" Foreground="White" Padding="14,6" FontWeight="SemiBold">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="White" />
+          <TextBlock Name="RunBtnText" Text="Run Diagnostics" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Name="SkipWaitBtn" IsVisible="False" Click="OnSkipWaitClick" Padding="12,6" />
+      <ProgressBar Name="RunningBar" IsVisible="False" IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
+      <TextBlock Name="StatusMessageText" FontSize="12" Foreground="#30D158" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <!-- Live Checklist -->
+    <Border Classes="card" CornerRadius="10" Padding="10" MinHeight="220" MaxHeight="320">
+      <ScrollViewer>
+        <StackPanel Name="ChecksPanel" Spacing="6">
+          <StackPanel Name="ChecksPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,68,0,0" Spacing="6">
+            <PathIcon Data="{StaticResource IconWaveform}" Width="22" Height="22" Foreground="#6E6E73" HorizontalAlignment="Center" />
+            <TextBlock Text="Click Run Diagnostics to inspect the connected sensor." FontSize="12" Foreground="#98989D" HorizontalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Separator Background="#3E3E42" />
+
+    <!-- Footer -->
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+      <Button Grid.Column="0" Name="CopySummaryBtn" IsEnabled="False" Click="OnCopySummaryClick" Padding="12,6" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
+          <TextBlock Text="Copy Summary" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="1" Name="SaveReportBtn" IsEnabled="False" Click="OnSaveReportClick" Background="#0A84FF" Foreground="White" Padding="12,6">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconExport}" Width="12" Height="12" Foreground="White" />
+          <TextBlock Text="Save Report (.json)…" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="3" Name="CloseBtn" Content="Close" Click="OnCloseClick" Padding="14,6" />
+    </Grid>
+  </StackPanel>
+</Window>

@@ -40,7 +40,7 @@ public sealed record RomAddress : IEquatable<RomAddress>
 
     public string PartName => FamilyCode switch
     {
-        0x41 => "DS1923",
+        0x41 => "DS1922 / DS1923",
         0x21 => ThermochronModelExtensions.FromDS1921Rom(this).DisplayName(),
         0x53 => "DS1925",
         0x01 or 0x81 => "DS1990A",

@@ -931,6 +931,53 @@ final class OneWireViewModel {
         )
     }
 
+    func runDiagnostics(
+        mode: DiagnosticMode,
+        shouldSkipWait: @escaping @Sendable () -> Bool,
+        onProgress: @escaping @Sendable (DiagnosticCheck) -> Void,
+        onCountdown: @escaping @Sendable (Int) -> Void
+    ) async -> DiagnosticReport? {
+        guard let driver = selectedDS1923Driver else { return nil }
+        return await withBusy {
+            let appVer = UpdateChecker.currentBundleVersion == "dev" ? "dev" : UpdateChecker.currentBundleVersion
+            let report = await HardwareDiagnosticRunner.run(
+                driver: driver,
+                transportName: isSimulatorMode ? "Simulator" : "libusb (DS9490R#)",
+                appVersion: appVer,
+                mode: mode,
+                shouldSkipWait: shouldSkipWait,
+                onProgress: onProgress,
+                onCountdown: onCountdown
+            )
+            if mode == .activeFull {
+                await refreshMissionResults(driver: driver)
+                await refreshClock(driver: driver)
+            }
+            return report
+        }
+    }
+
+    #if DEBUG
+    func loadDiagnosticDump(from url: URL) async {
+        do {
+            let json = try String(contentsOf: url, encoding: .utf8)
+            let report = try DiagnosticReport.fromJSON(json)
+            let replay = try SimulatedThermochronTransport.fromDiagnosticReport(report)
+            await transport.close()
+            transport = replay
+            try await transport.open()
+            isAdapterConnected = true
+            adapterStatusText = replay.adapterLabel
+            devices = [replay.adapterIDROM, replay.deviceROM]
+            selectedROM = replay.deviceROM
+            showStatus("Loaded diagnostic dump: \(report.detectedModel) (\(report.os))")
+            errorMessage = nil
+        } catch {
+            errorMessage = "Failed to load diagnostic dump: \(error.localizedDescription)"
+        }
+    }
+    #endif
+
     func checkForUpdatesSilently() async {
         guard UpdateChecker.currentBundleVersion != "dev" else { return }
         if let update = try? await UpdateChecker.fetchLatestUpdate(isClassic: false, fallbackVersion: "2.0.0") {

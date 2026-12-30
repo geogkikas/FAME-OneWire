@@ -36,7 +36,7 @@ final class OneWireBusTests: XCTestCase {
         bytes.append(OneWireCRC.crc8(bytes))
         let ds1923 = try ROMAddress(wireBytes: bytes)
         XCTAssertEqual(ds1923.familyCode, 0x41)
-        XCTAssertEqual(ds1923.partName, "DS1923")
+        XCTAssertEqual(ds1923.partName, "DS1922 / DS1923")
         XCTAssertTrue(ds1923.isValidCRC)
     }
 

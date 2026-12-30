@@ -8,6 +8,7 @@ struct MainWindowView: View {
     @Bindable var vm: OneWireViewModel
 
     @State private var showDevicePopover = false
+    @State private var showDiagnosticsSheet = false
     @State private var renamingROM: ROMAddress?
     @State private var draftAlias: String = ""
 
@@ -153,6 +154,9 @@ struct MainWindowView: View {
                     .controlSize(.regular)
                 }
             }
+            .sheet(isPresented: $showDiagnosticsSheet) {
+                HardwareDiagnosticsSheet(vm: vm)
+            }
             .alert("Rename Sensor", isPresented: Binding(
                 get: { renamingROM != nil },
                 set: { if !$0 { renamingROM = nil } }
@@ -291,6 +295,35 @@ struct MainWindowView: View {
                     }
                 }
                 .controlSize(.small)
+            }
+
+            Divider()
+
+            VStack(spacing: 6) {
+                Button {
+                    showDevicePopover = false
+                    showDiagnosticsSheet = true
+                } label: {
+                    Label("Hardware Diagnostics…", systemImage: "stethoscope")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                .controlSize(.small)
+                .disabled(vm.selectedDS1923Driver == nil)
+
+                #if DEBUG
+                Button {
+                    showDevicePopover = false
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    if panel.runModal() == .OK, let url = panel.url {
+                        Task { await vm.loadDiagnosticDump(from: url) }
+                    }
+                } label: {
+                    Label("Load Diagnostic Dump…", systemImage: "doc.badge.gearshape")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                .controlSize(.small)
+                #endif
             }
         }
         .padding(14)

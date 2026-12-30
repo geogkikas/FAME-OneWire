@@ -111,7 +111,7 @@ public sealed class DS1923Driver : IThermochronDriver
         return new MissionStatus(
             DeviceModel: model,
             IsMissionActive: (statusReg & 0x02) != 0,
-            IsWaitingForTemperatureAlarm: (statusReg & 0x04) != 0,
+            IsWaitingForTemperatureAlarm: (statusReg & 0x10) != 0,
             IsOscillatorEnabled: (ctrl1 & 0x01) != 0,
             IsMemoryCleared: (statusReg & 0x08) != 0,
             RolloverEnabled: rolloverEnabled,

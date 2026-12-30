@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using FAMEOneWire.App.Services;
 using FAMEOneWire.Core.Bus;
 using FAMEOneWire.Core.Devices;
+using FAMEOneWire.Core.Diagnostics;
 using FAMEOneWire.Core.Export;
 using FAMEOneWire.Core.Transport;
 
@@ -545,6 +546,59 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     public async Task CheckForUpdatesManualAsync() => await CheckForUpdatesAsync(silent: false);
+
+    public async Task<DiagnosticReport?> RunDiagnosticsAsync(
+        DiagnosticMode mode,
+        Func<bool> shouldSkipWait,
+        Action<DiagnosticCheck> onProgress,
+        Action<int> onCountdown)
+    {
+        if (SelectedDriver is not IThermochronDriver driver) return null;
+        return await WithBusyAsync(async () =>
+        {
+            var report = await HardwareDiagnosticRunner.RunAsync(
+                driver,
+                IsSimulatorMode ? "Simulator" : "TMEX (IBFS64.dll)",
+                UpdateService.CurrentVersion,
+                mode,
+                shouldSkipWait: shouldSkipWait,
+                onProgress: onProgress,
+                onCountdown: onCountdown);
+            if (mode == DiagnosticMode.ActiveFull)
+            {
+                await RefreshMissionInternalAsync(driver, silent: true);
+                await RefreshClockInternalAsync(driver);
+            }
+            return report;
+        });
+    }
+
+#if DEBUG
+    public async Task LoadDiagnosticDumpAsync(string filePath)
+    {
+        try
+        {
+            string json = await File.ReadAllTextAsync(filePath);
+            var report = DiagnosticReport.FromJson(json);
+            var replay = SimulatedThermochronTransport.FromDiagnosticReport(report);
+            await _transport.CloseAsync();
+            _transport = replay;
+            await _transport.OpenAsync();
+            IsAdapterConnected = true;
+            AdapterStatusText = replay.AdapterLabel;
+            Devices.Clear();
+            Devices.Add(replay.AdapterIdRom);
+            Devices.Add(replay.DeviceRom);
+            SelectedRom = replay.DeviceRom;
+            ErrorMessage = null;
+            ShowStatus($"Loaded diagnostic dump: {report.DetectedModel} ({report.Os})");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to load diagnostic dump: {ex.Message}";
+        }
+    }
+#endif
 
     public async Task CheckForUpdatesAsync(bool silent)
     {

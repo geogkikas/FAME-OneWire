@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using FAMEOneWire.Core.Bus;
 using FAMEOneWire.Core.Devices;
+using FAMEOneWire.Core.Diagnostics;
 using FAMEOneWire.Core.Export;
 using FAMEOneWire.Core.MathUtils;
 using FAMEOneWire.Core.Transport;
@@ -19,7 +20,7 @@ public sealed class CoreTests
         byte crc = OneWireCrc.Crc8(rom7);
         var rom = new RomAddress(rom7.Append(crc).ToArray());
         Assert.Equal(0x41, rom.FamilyCode);
-        Assert.Equal("DS1923", rom.PartName);
+        Assert.Equal("DS1922 / DS1923", rom.PartName);
         Assert.Equal(16, rom.HexString.Length);
     }
 
@@ -180,5 +181,69 @@ public sealed class CoreTests
             CultureInfo.CurrentCulture = originalCulture;
             CultureInfo.CurrentUICulture = originalUiCulture;
         }
+    }
+
+    [Fact]
+    public async Task DiagnosticsReadOnlySnapshotWorksForAll8Models()
+    {
+        foreach (var model in Enum.GetValues<ThermochronModel>())
+        {
+            var sim = new SimulatedThermochronTransport(model);
+            await sim.OpenAsync();
+            IThermochronDriver driver = sim.DeviceRom.FamilyCode switch
+            {
+                0x21 => new DS1921Driver(sim, sim.DeviceRom),
+                0x53 => new DS1925Driver(sim, sim.DeviceRom),
+                _ => new DS1923Driver(sim, sim.DeviceRom)
+            };
+
+            var report = await HardwareDiagnosticRunner.RunAsync(driver, "Sim", "2.3.0-test", DiagnosticMode.ReadOnly);
+            Assert.Equal(1, report.SchemaVersion);
+            Assert.Equal(model.DisplayName(), report.DetectedModel);
+            Assert.NotNull(report.PreSnapshot);
+            Assert.NotEmpty(report.PreSnapshot!.RawPages);
+            Assert.DoesNotContain(report.Checks, c => c.Status == DiagnosticCheckStatus.Fail);
+        }
+    }
+
+    [Fact]
+    public async Task DiagnosticsActiveSelfTestAndReplayRoundTripForDS1922L()
+    {
+        var sim = new SimulatedThermochronTransport(ThermochronModel.Ds1922L);
+        await sim.OpenAsync();
+        var driver = new DS1923Driver(sim, sim.DeviceRom);
+
+        var report = await HardwareDiagnosticRunner.RunAsync(
+            driver, "Sim", "2.3.0-test", DiagnosticMode.ActiveFull, waitOverrideSeconds: 0);
+        Assert.Equal("DS1922L", report.DetectedModel);
+        Assert.NotNull(report.PreSnapshot);
+        Assert.NotNull(report.PostSnapshot);
+        Assert.Contains(report.Checks, c => c.Id == "active_stop_halt" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_clear_memory" && c.Status == DiagnosticCheckStatus.Pass);
+
+        string json = report.ToPrettyJson();
+        var decoded = DiagnosticReport.FromJson(json);
+        var replay = SimulatedThermochronTransport.FromDiagnosticReport(decoded);
+        await replay.OpenAsync();
+        Assert.Equal(ThermochronModel.Ds1922L, replay.Model);
+        Assert.Equal(sim.DeviceRom, replay.DeviceRom);
+        var replayStatus = await new DS1923Driver(replay, replay.DeviceRom).ReadStatusAsync();
+        Assert.Equal(ThermochronModel.Ds1922L, replayStatus.DeviceModel);
+        Assert.Equal(report.PreSnapshot!.SampleCount, replayStatus.SampleCount);
+    }
+
+    [Fact]
+    public async Task WftaFlagUsesBit4PerDatasheet()
+    {
+        var sim = new SimulatedThermochronTransport(ThermochronModel.Ds1922L);
+        await sim.OpenAsync();
+        sim.Memory[0x0215] = 0x04; // bit 2 must NOT trigger WFTA
+        var driver = new DS1923Driver(sim, sim.DeviceRom);
+        var s1 = await driver.ReadStatusAsync();
+        Assert.False(s1.IsWaitingForTemperatureAlarm);
+
+        sim.Memory[0x0215] = 0x10; // bit 4 MUST trigger WFTA
+        var s2 = await driver.ReadStatusAsync();
+        Assert.True(s2.IsWaitingForTemperatureAlarm);
     }
 }

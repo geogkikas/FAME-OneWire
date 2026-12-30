@@ -27,7 +27,7 @@ public struct ROMAddress: Hashable, Sendable, Identifiable {
 
     public var partName: String {
         switch familyCode {
-        case 0x41: return "DS1923"
+        case 0x41: return "DS1922 / DS1923"
         case 0x21: return ThermochronModel.fromDS1921ROM(self).displayName
         case 0x53: return "DS1925"
         case 0x01, 0x81: return "DS1990A"
