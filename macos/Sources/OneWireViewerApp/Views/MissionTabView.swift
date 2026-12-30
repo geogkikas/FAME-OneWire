@@ -8,7 +8,7 @@ struct MissionTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Row 1: Unified Slim Command & Status Ribbon
+            // Row 1: Full-width Unified Slim Command & Status Ribbon
             commandRibbon
                 .overlay(alignment: .bottom) {
                     if vm.isDownloadingMission {
@@ -23,46 +23,43 @@ struct MissionTabView: View {
                     }
                 }
 
-            // Row 2: Flat 3-Column Inline Telemetry Strip with Mini Range Bars
-            if let summary = vm.missionSummary, let status = vm.missionData?.status {
-                MissionKPIRowView(
-                    summary: summary,
-                    status: status,
-                    unit: vm.temperatureUnit
-                )
-                Rectangle()
-                    .fill(AppTheme.hairline(colorScheme))
-                    .frame(height: 1)
+            // Below ribbon: Main Workspace (left) + Technical Inspector (right)
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Flat 3-Column Inline Telemetry Strip with IQR/Mean Distribution Bars
+                    if let summary = vm.missionSummary, let status = vm.missionData?.status {
+                        MissionKPIRowView(
+                            summary: summary,
+                            status: status,
+                            unit: vm.temperatureUnit
+                        )
+                        Rectangle()
+                            .fill(AppTheme.hairline(colorScheme))
+                            .frame(height: 1)
 
-                qcWarningBannerIfNeeded(summary: summary, status: status)
-            }
+                        qcWarningBannerIfNeeded(summary: summary, status: status)
+                    }
 
-            // Row 3: Full-Bleed Hero Scientific Plot
-            combinedChartView
+                    // Full-Bleed Hero Scientific Plot
+                    combinedChartView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(AppTheme.workbenchCanvas(colorScheme))
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(AppTheme.workbenchCanvas(colorScheme))
+
+                if vm.showInspector {
+                    Rectangle()
+                        .fill(AppTheme.hairline(colorScheme))
+                        .frame(width: 1)
+
+                    inspectorPane
+                        .frame(width: 300)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(AppTheme.workbenchCanvas(colorScheme))
-        .inspector(isPresented: $vm.showInspector) {
-            let now = Date()
-            let drift: (text: String, isWarning: Bool)? = {
-                guard vm.isClockRunning, let clock = vm.displayedDeviceClock(at: now) else { return nil }
-                let diff = Int(round(now.timeIntervalSince(clock)))
-                return ("\(diff >= 0 ? "+" : "")\(diff)s", abs(diff) > 5)
-            }()
-            MissionInspectorView(
-                status: vm.missionData?.status,
-                summary: vm.missionSummary,
-                battery: vm.batteryEstimate,
-                unit: vm.temperatureUnit,
-                isDownloading: vm.isDownloadingMission,
-                limitSaturationDrift: vm.limitSaturationDrift,
-                isClockRunning: vm.isClockRunning,
-                rtcDriftText: drift?.text,
-                isRtcDriftWarning: drift?.isWarning ?? false
-            )
-            .inspectorColumnWidth(min: 280, ideal: 300, max: 350)
-        }
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(
                 presets: vm.studyPresets,
@@ -85,6 +82,26 @@ struct MissionTabView: View {
         } message: {
             Text("Starting a new mission will stop any active mission and clear all stored readings in the DS1923. Make sure you have exported your CSV data first.")
         }
+    }
+
+    private var inspectorPane: some View {
+        let now = Date()
+        let drift: (text: String, isWarning: Bool)? = {
+            guard vm.isClockRunning, let clock = vm.displayedDeviceClock(at: now) else { return nil }
+            let diff = Int(round(now.timeIntervalSince(clock)))
+            return ("\(diff >= 0 ? "+" : "")\(diff)s", abs(diff) > 5)
+        }()
+        return MissionInspectorView(
+            status: vm.missionData?.status,
+            summary: vm.missionSummary,
+            battery: vm.batteryEstimate,
+            unit: vm.temperatureUnit,
+            isDownloading: vm.isDownloadingMission,
+            limitSaturationDrift: vm.limitSaturationDrift,
+            isClockRunning: vm.isClockRunning,
+            rtcDriftText: drift?.text,
+            isRtcDriftWarning: drift?.isWarning ?? false
+        )
     }
 
     private var commandRibbon: some View {
