@@ -68,14 +68,8 @@ struct MissionKPIRowView: View {
     private var humidityColumn: some View {
         let value = summary.rhMean.map { String(format: "%.1f", $0) } ?? "—"
         let sd = summary.rhSD.map { String(format: "± %.1f", $0) }
-        let leftMeta: String = {
-            guard let minV = summary.rhMin, let maxV = summary.rhMax else { return "No samples" }
-            return String(format: "%.1f — %.1f %%RH", minV, maxV)
-        }()
-        let rightMeta: String = {
-            guard let dpC = summary.dewPointMeanC else { return "" }
-            return String(format: "Dew %.1f%@", unit.convert(fromCelsius: dpC), unit.label)
-        }()
+        let leftMeta = summary.rhMin.map { String(format: "%.1f", $0) } ?? "No samples"
+        let rightMeta = summary.rhMax.map { String(format: "%.1f %%RH", $0) } ?? ""
         let range = rangeFraction(minVal: summary.rhMin, maxVal: summary.rhMax, bounds: 0.0...100.0)
 
         return telemetryColumn(

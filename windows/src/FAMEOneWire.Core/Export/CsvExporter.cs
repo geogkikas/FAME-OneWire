@@ -115,7 +115,7 @@ public static class CsvExporter
         lines.Add($"Temperature Compensated Humidity:  {(tempCompensated ? "true" : "false")}");
         lines.Add($"Saturation Drift Compensated:  {(saturationDriftCompensated ? "true" : "false")}");
         lines.Add($"Limit Humidity to 0-100%:  {(limitSaturationDrift ? "true" : "false")}");
-        lines.Add($"ISO8601_Timestamp,Temperature_{unit.ShortName()},Humidity_PercentRH,DewPoint_{unit.ShortName()},QC_Flag");
+        lines.Add($"ISO8601_Timestamp,Temperature_{unit.ShortName()},Humidity_PercentRH,QC_Flag");
 
         for (int i = 0; i < data.Samples.Count; i++)
         {
@@ -126,11 +126,8 @@ public static class CsvExporter
                 : "";
             var ev = evals[i];
             string rhStr = ev?.Value is double rh ? rh.ToString("0.###", CultureInfo.InvariantCulture) : "";
-            string dpStr = (s.CalibratedTemperatureC is double t && ev?.Value is double r && MissionSummary.DewPointCelsius(t, r) is double dpC)
-                ? unit.ConvertFromCelsius(dpC).ToString("0.###", CultureInfo.InvariantCulture)
-                : "";
             string qcStr = ev?.QcFlag.WireValue() ?? "";
-            lines.Add($"{iso},{tempStr},{rhStr},{dpStr},{qcStr}");
+            lines.Add($"{iso},{tempStr},{rhStr},{qcStr}");
         }
         return string.Join("\n", lines) + "\n";
     }

@@ -57,7 +57,6 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private TemperatureUnit _temperatureUnit = TemperatureUnit.Celsius;
     [ObservableProperty] private string _timeWindow = "All";
     [ObservableProperty] private string _chartLayoutMode = "Overlay";
-    [ObservableProperty] private bool _showDewPoint;
     [ObservableProperty] private bool _showAlarms = true;
 
     [ObservableProperty] private bool _factoryHumidityCalibration;

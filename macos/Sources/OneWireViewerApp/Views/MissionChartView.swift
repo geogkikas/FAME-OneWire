@@ -51,11 +51,9 @@ private func evenAxisTicks(in domain: ClosedRange<Double>, count: Int = 5) -> [D
 
 private struct ChartCacheKey: Equatable {
     let timeWindow: ChartTimeWindow
-    let showDewPoint: Bool
     let tempUnit: TemperatureUnit
     let tempCount: Int
     let rhCount: Int
-    let dewCount: Int
     let tempChecksum: Double
     let rhChecksum: Double
 }
@@ -267,7 +265,6 @@ struct MissionChartView: View {
 struct CombinedMissionChartView: View {
     let tempPoints: [MissionChartPoint]
     let rhPoints: [MissionChartPoint]
-    let dewPointPoints: [MissionChartPoint]
     let tempUnit: TemperatureUnit
     var tempAlarmLow: Double? = nil
     var tempAlarmHigh: Double? = nil
@@ -285,13 +282,11 @@ struct CombinedMissionChartView: View {
     @State private var timeWindow: ChartTimeWindow = .all
     @State private var layoutMode: ChartLayoutMode = .overlay
     @State private var showAlarms: Bool = true
-    @State private var showDewPoint: Bool = false
     @State private var hoveredDate: Date?
 
     @State private var cachedTemp: [MissionChartPoint] = []
     @State private var cachedRH: [MissionChartPoint] = []
     @State private var cachedMappedRH: [MissionChartPoint] = []
-    @State private var cachedDewPoint: [MissionChartPoint] = []
     @State private var cachedTempDomain: ClosedRange<Double> = 0...50
     @State private var cachedRHDomain: ClosedRange<Double> = 0...100
     @State private var cachedAxisTicks: [Double] = [0, 12.5, 25, 37.5, 50]
@@ -303,11 +298,9 @@ struct CombinedMissionChartView: View {
     private var cacheKey: ChartCacheKey {
         ChartCacheKey(
             timeWindow: timeWindow,
-            showDewPoint: showDewPoint,
             tempUnit: tempUnit,
             tempCount: tempPoints.count,
             rhCount: rhPoints.count,
-            dewCount: dewPointPoints.count,
             tempChecksum: tempPoints.reduce(0.0) { $0 + $1.value },
             rhChecksum: rhPoints.reduce(0.0) { $0 + $1.value }
         )
@@ -326,11 +319,6 @@ struct CombinedMissionChartView: View {
     private var hoveredMappedRH: MissionChartPoint? {
         guard let hoveredDate else { return nil }
         return nearestPoint(in: cachedMappedRH, to: hoveredDate)
-    }
-
-    private var hoveredDewPoint: MissionChartPoint? {
-        guard showDewPoint, let hoveredDate else { return nil }
-        return nearestPoint(in: cachedDewPoint, to: hoveredDate)
     }
 
     private var bottomCursorStatsBar: some View {
@@ -352,10 +340,6 @@ struct CombinedMissionChartView: View {
                 if let h = hoveredRH {
                     Text(String(format: "RH %.1f%%", h.value))
                         .foregroundStyle(.blue)
-                }
-                if let dp = hoveredDewPoint {
-                    Text(String(format: "Dew %.1f %@", dp.value, tempUnit.label))
-                        .foregroundStyle(.teal)
                 }
             } else {
                 if let lo = tMin, let hi = tMax {
@@ -400,17 +384,11 @@ struct CombinedMissionChartView: View {
     private func recomputeCache() {
         let t = filteredPoints(tempPoints, window: timeWindow)
         let h = filteredPoints(rhPoints, window: timeWindow)
-        let d = filteredPoints(dewPointPoints, window: timeWindow)
-        let tDomain = computeDomain(
-            for: t,
-            extraPoints: showDewPoint ? d : [],
-            fallback: 0...50
-        )
+        let tDomain = computeDomain(for: t, fallback: 0...50)
         let hDomain = computeDomain(for: h, fallback: 0...100)
 
         cachedTemp = t
         cachedRH = h
-        cachedDewPoint = d
         cachedTempDomain = tDomain
         cachedRHDomain = hDomain
         cachedMappedRH = h.map {
@@ -436,12 +414,6 @@ struct CombinedMissionChartView: View {
                             Text(String(format: "%.2f %@", t.value, tempUnit.label))
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.red)
-                        }
-                        if let dp = hoveredDewPoint {
-                            Text("·")
-                            Text(String(format: "Dew %.1f %@", dp.value, tempUnit.label))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.teal)
                         }
                         if let h = hoveredRH {
                             Text("·")
@@ -482,14 +454,6 @@ struct CombinedMissionChartView: View {
                         .controlSize(.small)
                         .fixedSize()
                         .help("Show or hide configured alarm threshold lines")
-                }
-
-                if !dewPointPoints.isEmpty {
-                    Toggle("Dew Pt", isOn: $showDewPoint)
-                        .toggleStyle(.button)
-                        .controlSize(.small)
-                        .fixedSize()
-                        .help("Overlay Dew Point on Temperature chart")
                 }
 
                 Spacer()
@@ -605,9 +569,9 @@ struct CombinedMissionChartView: View {
                 if !cachedTemp.isEmpty && layoutMode != .rhOnly {
                     stackedChart(
                         points: cachedTemp,
-                        secondaryPoints: showDewPoint ? cachedDewPoint : [],
-                        secondaryLabel: "Dew Point",
-                        secondaryColor: .teal,
+                        secondaryPoints: [],
+                        secondaryLabel: "",
+                        secondaryColor: .clear,
                         hovered: interactive ? hoveredTemp : nil,
                         yLabel: "Temperature (\(tempUnit.label))",
                         color: .red,
@@ -648,15 +612,6 @@ struct CombinedMissionChartView: View {
                         .foregroundStyle(.red)
                 }
 
-                if showDewPoint && !cachedDewPoint.isEmpty {
-                    HStack(spacing: 5) {
-                        Capsule().fill(.teal).frame(width: 12, height: 2)
-                        Text("Dew Point (\(tempUnit.label))")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.teal)
-                    }
-                }
-
                 Spacer()
 
                 HStack(spacing: 5) {
@@ -688,19 +643,6 @@ struct CombinedMissionChartView: View {
                     .foregroundStyle(.blue)
                     .lineStyle(StrokeStyle(lineWidth: 2.0, lineJoin: .round))
                     .interpolationMethod(.linear)
-                }
-
-                if showDewPoint && !cachedDewPoint.isEmpty {
-                    ForEach(cachedDewPoint) { pt in
-                        LineMark(
-                            x: .value("Time", pt.date),
-                            y: .value("Value", pt.value),
-                            series: .value("Series", "Dew Point")
-                        )
-                        .foregroundStyle(.teal.opacity(0.85))
-                        .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [5, 3]))
-                        .interpolationMethod(.linear)
-                    }
                 }
 
                 if showAlarms {
@@ -742,11 +684,6 @@ struct CombinedMissionChartView: View {
                         PointMark(x: .value("Hover", h.date), y: .value("Value", h.value))
                             .foregroundStyle(.blue)
                             .symbolSize(48)
-                    }
-                    if showDewPoint, let dp = hoveredDewPoint {
-                        PointMark(x: .value("Hover", dp.date), y: .value("Value", dp.value))
-                            .foregroundStyle(.teal)
-                            .symbolSize(40)
                     }
                 }
             }

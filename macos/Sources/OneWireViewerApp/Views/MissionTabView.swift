@@ -288,7 +288,6 @@ struct MissionTabView: View {
         CombinedMissionChartView(
             tempPoints: temperaturePoints,
             rhPoints: vm.supportsHumidity ? humidityPoints : [],
-            dewPointPoints: vm.supportsHumidity ? dewPointPoints : [],
             tempUnit: vm.temperatureUnit,
             tempAlarmLow: status?.tempAlarmLow.map { vm.temperatureUnit.convert(fromCelsius: $0) },
             tempAlarmHigh: status?.tempAlarmHigh.map { vm.temperatureUnit.convert(fromCelsius: $0) },
@@ -327,28 +326,6 @@ struct MissionTabView: View {
         return data.samples.enumerated().compactMap { idx, sample in
             guard let rh = evals[idx]?.value else { return nil }
             return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
-        }
-    }
-
-    private var dewPointPoints: [MissionChartPoint] {
-        guard let data = vm.missionData else { return [] }
-        let evals = data.evaluatedHumidityValues(
-            factoryCalibrated: vm.factoryHumidityCalibration,
-            tempCompensated: vm.tempCompensatedHumidity,
-            saturationDriftCompensated: vm.saturationDriftCompensated,
-            limitSaturationDrift: vm.limitSaturationDrift
-        )
-        return data.samples.enumerated().compactMap { idx, sample in
-            guard let tC = sample.calibratedTemperatureC,
-                  let rh = evals[idx]?.value,
-                  let dpC = DS1923DewPoint.celsius(tempC: tC, rhPercent: rh) else {
-                return nil
-            }
-            return MissionChartPoint(
-                id: sample.index,
-                date: sample.timestamp,
-                value: vm.temperatureUnit.convert(fromCelsius: dpC)
-            )
         }
     }
 }

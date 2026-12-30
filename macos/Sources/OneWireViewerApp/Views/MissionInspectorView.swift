@@ -164,10 +164,6 @@ struct MissionInspectorView: View {
                                     "\(summary.negativeRHCount)",
                                     valueColor: summary.negativeRHCount > 0 ? .orange : nil
                                 )
-                                if let maxDpC = summary.dewPointMaxC {
-                                    let maxDp = unit.convert(fromCelsius: maxDpC)
-                                    kvRow("Max Dew Point", String(format: "%.1f %@", maxDp, unit.label))
-                                }
 
                                 if (summary.rhMax ?? 0) >= 95.0 || summary.negativeRHCount > 0 {
                                     Label("Near-saturation or condensation detected.", systemImage: "drop.triangle")

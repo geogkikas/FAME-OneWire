@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     private ScottPlot.Plottables.Marker? _hoverRhDot;
     private ScottPlot.Plottables.Marker? _hoverRhStackedDot;
 
-    private readonly record struct HoverSample(double OaDate, DateTimeOffset Timestamp, double? Temp, double? Rh, double? DewPt);
+    private readonly record struct HoverSample(double OaDate, DateTimeOffset Timestamp, double? Temp, double? Rh);
 
     public MainWindow()
     {
@@ -70,7 +70,6 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.HasSupportedLoggerSelected)
             or nameof(MainWindowViewModel.TimeWindow)
             or nameof(MainWindowViewModel.ChartLayoutMode)
-            or nameof(MainWindowViewModel.ShowDewPoint)
             or nameof(MainWindowViewModel.ShowAlarms)
             or nameof(MainWindowViewModel.TemperatureUnit)
             or nameof(MainWindowViewModel.IsDownloadingMission)
@@ -274,10 +273,7 @@ public partial class MainWindow : Window
         RhSdText.Text = summary.RhSD is double rsd ? $"± {rsd:F1}" : "";
         if ((summary.RhMin, summary.RhMax) is (double rmin, double rmax))
         {
-            string rhSub = $"{rmin:F1} — {rmax:F1} %RH";
-            if (summary.DewPointMeanC is double dpMean)
-                rhSub += $" · Dew {_vm.TemperatureUnit.ConvertFromCelsius(dpMean):F1}{_vm.TemperatureUnit.Label()}";
-            RhRangeText.Text = rhSub;
+            RhRangeText.Text = $"{rmin:F1} — {rmax:F1} %RH";
             RhRangeBar.Value = Math.Max(0, Math.Min(100, summary.RhMean ?? 0));
         }
         else
@@ -433,9 +429,6 @@ public partial class MainWindow : Window
         QcOver100Text.Text = $"{summary.Over100RhCount} ({(_vm.LimitSaturationDrift ? "clamped" : "raw")})";
         QcNegText.Text = $"{summary.NegativeRhCount}";
         QcNegText.Foreground = Brush.Parse(summary.NegativeRhCount > 0 ? "#FF9F0A" : "#F2F2F7");
-        QcMaxDewText.Text = summary.DewPointMaxC is double maxDp
-            ? $"{_vm.TemperatureUnit.ConvertFromCelsius(maxDp):F1} {_vm.TemperatureUnit.Label()}"
-            : "—";
         QcSaturationWarning.IsVisible = (summary.RhMax ?? 0) >= 95.0 || summary.NegativeRhCount > 0;
 
         // Chart title
@@ -551,8 +544,6 @@ public partial class MainWindow : Window
         var ysT = new List<double>();
         var xsH = new List<double>();
         var ysH = new List<double>();
-        var xsD = new List<double>();
-        var ysD = new List<double>();
 
         for (int i = 0; i < data.Samples.Count; i++)
         {
@@ -561,14 +552,10 @@ public partial class MainWindow : Window
             double oa = s.Timestamp.LocalDateTime.ToOADate();
             double? tConv = s.CalibratedTemperatureC is double tc ? _vm.TemperatureUnit.ConvertFromCelsius(tc) : null;
             double? rhVal = (i < evals.Count) ? evals[i]?.Value : null;
-            double? dpConv = (s.CalibratedTemperatureC is double tc2 && rhVal is double rv && MissionSummary.DewPointCelsius(tc2, rv) is double dpC)
-                ? _vm.TemperatureUnit.ConvertFromCelsius(dpC)
-                : null;
 
-            _hoverSamples.Add(new HoverSample(oa, s.Timestamp, tConv, rhVal, dpConv));
+            _hoverSamples.Add(new HoverSample(oa, s.Timestamp, tConv, rhVal));
             if (tConv is double tv) { xsT.Add(oa); ysT.Add(tv); }
             if (rhVal is double hv) { xsH.Add(oa); ysH.Add(hv); }
-            if (dpConv is double dv) { xsD.Add(oa); ysD.Add(dv); }
         }
 
         if (showTempOnPrimary && xsT.Count > 0)
@@ -594,15 +581,6 @@ public partial class MainWindow : Window
                 h.LinePattern = LinePattern.Dashed;
                 h.LineWidth = 1;
             }
-        }
-
-        if (showTempOnPrimary && _vm.ShowDewPoint && _vm.SupportsHumidity && xsD.Count > 0)
-        {
-            var sigD = plt.Add.Scatter(xsD.ToArray(), ysD.ToArray());
-            sigD.Color = ScottPlot.Color.FromHex("#64D2FF");
-            sigD.LineWidth = 1.5f;
-            sigD.LinePattern = LinePattern.Dashed;
-            sigD.MarkerSize = 0;
         }
 
         if (showRhOnPrimary && xsH.Count > 0)
@@ -728,11 +706,6 @@ public partial class MainWindow : Window
         HoverTempSep.IsVisible = hasTemp;
         HoverTempText.IsVisible = hasTemp;
         if (hs.Temp is double tv) HoverTempText.Text = $"{tv.ToString("F2", CultureInfo.InvariantCulture)}{unit}";
-
-        bool hasDew = _vm.ShowDewPoint && _vm.SupportsHumidity && hs.DewPt is not null;
-        HoverDewSep.IsVisible = hasDew;
-        HoverDewText.IsVisible = hasDew;
-        if (hasDew && hs.DewPt is double dpv) HoverDewText.Text = $"Dew {dpv.ToString("F1", CultureInfo.InvariantCulture)}{unit}";
 
         bool hasRh = _vm.SupportsHumidity && hs.Rh is not null;
         HoverRhSep.IsVisible = hasRh;
@@ -880,11 +853,6 @@ public partial class MainWindow : Window
     {
         if (_vm is not null && sender is Button { Tag: string mode })
             _vm.ChartLayoutMode = mode;
-    }
-
-    private void OnDewPointToggleClick(object? sender, RoutedEventArgs e)
-    {
-        if (_vm is not null) UpdatePlot(_vm.MissionData);
     }
 
     private void OnAlarmsToggleClick(object? sender, RoutedEventArgs e)
