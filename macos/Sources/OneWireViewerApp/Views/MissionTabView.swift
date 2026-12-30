@@ -9,7 +9,6 @@ struct MissionTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Row 1: Full-width Unified Slim Command & Status Ribbon
             commandRibbon
                 .overlay(alignment: .bottom) {
                     if vm.isDownloadingMission {
@@ -24,10 +23,8 @@ struct MissionTabView: View {
                     }
                 }
 
-            // Below ribbon: Main Workspace (left) + Technical Inspector (right)
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Flat 3-Column Inline Telemetry Strip with IQR/Mean Distribution Bars
                     if let summary = vm.missionSummary, let status = vm.missionData?.status {
                         MissionKPIRowView(
                             summary: summary,
@@ -41,7 +38,6 @@ struct MissionTabView: View {
                         qcWarningBannerIfNeeded(summary: summary, status: status)
                     }
 
-                    // Full-Bleed Hero Scientific Plot
                     combinedChartView
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(AppTheme.workbenchCanvas(colorScheme))
@@ -68,8 +64,6 @@ struct MissionTabView: View {
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(
                 presets: vm.studyPresets,
-                supportsHumidity: vm.supportsHumidity,
-                isDS1921: vm.isDS1921,
                 deviceModel: vm.selectedDeviceModel,
                 onSavePreset: { name, cfg in vm.savePreset(name: name, config: cfg) },
                 onDeletePreset: { id in vm.deletePreset(id: id) },
@@ -317,7 +311,6 @@ struct MissionTabView: View {
             tempAlarmHigh: status?.tempAlarmHigh.map { vm.temperatureUnit.convert(fromCelsius: $0) },
             rhAlarmLow: vm.supportsHumidity ? status?.humidityAlarmLow : nil,
             rhAlarmHigh: vm.supportsHumidity ? status?.humidityAlarmHigh : nil,
-            isMissionActive: status?.isMissionActive ?? false,
             isLoading: vm.isDownloadingMission,
             canExport: vm.canExportMission,
             onCopyImage: { vm.showStatus("Copied chart image to clipboard.") },

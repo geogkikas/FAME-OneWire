@@ -92,12 +92,13 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
                 }
                 return data
             } catch {
+                if error is CancellationError { throw error }
                 if attempt == maxPageRetries {
                     throw OneWireError.contactLost(page: page)
                 }
                 if !isSim {
                     let delayMs = retryBackoffsMs[min(attempt - 1, retryBackoffsMs.count - 1)]
-                    try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+                    try await Task.sleep(nanoseconds: delayMs * 1_000_000)
                 }
             }
         }
@@ -339,7 +340,6 @@ public final class DS1925Driver: ThermochronDriver, Sendable {
             throw OneWireError.invalidConfiguration("Sample rate must be between 1 and 65535 seconds.")
         }
 
-        try await stopMission()
         try await clearMemory()
         try await syncClock(to: Date())
 

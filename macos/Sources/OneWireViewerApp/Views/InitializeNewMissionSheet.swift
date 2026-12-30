@@ -4,26 +4,19 @@ import SwiftUI
 struct InitializeNewMissionSheet: View {
     @Environment(\.dismiss) private var dismiss
     let presets: [DS1923StudyPreset]
-    var supportsHumidity: Bool = true
-    var isDS1921: Bool = false
     var deviceModel: ThermochronModel = .ds1923
     let onSavePreset: (String, DS1923MissionConfig) -> Void
     let onDeletePreset: (UUID) -> Void
     let onConfirm: (DS1923MissionConfig) -> Void
 
+    private var supportsHumidity: Bool { deviceModel.supportsHumidity }
+    private var isDS1921: Bool { deviceModel.isDS1921 }
+    private let quickRates = DS1923MissionConfig.quickSampleRates
+
     @State private var config = DS1923MissionConfig()
     @State private var selectedPresetID: UUID?
     @State private var showSavePresetPrompt = false
     @State private var newPresetName = ""
-
-    private let quickRates: [(label: String, seconds: Int)] = [
-        ("30s", 30),
-        ("1m", 60),
-        ("5m", 300),
-        ("10m", 600),
-        ("15m", 900),
-        ("30m", 1800)
-    ]
 
     private var selectedPreset: DS1923StudyPreset? {
         guard let id = selectedPresetID else { return nil }
@@ -57,7 +50,6 @@ struct InitializeNewMissionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Header + Presets
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("New Mission")
@@ -109,7 +101,6 @@ struct InitializeNewMissionSheet: View {
                 }
             }
 
-            // Hero Capacity & Duration Card + Rollover Safety Hint
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 0) {
                     capacityStat(
@@ -121,13 +112,13 @@ struct InitializeNewMissionSheet: View {
                     capacityStat(
                         icon: "clock",
                         title: "Max Duration",
-                        value: config.formattedMaxDuration
+                        value: config.formattedMaxDuration(for: deviceModel)
                     )
                     Divider().frame(height: 30)
                     capacityStat(
                         icon: "calendar",
                         title: "Estimated End Date",
-                        value: config.estimatedEndDate().formatted(date: .abbreviated, time: .shortened)
+                        value: config.estimatedEndDate(for: deviceModel).formatted(date: .abbreviated, time: .shortened)
                     )
                 }
                 .padding(.vertical, 10)
@@ -140,15 +131,14 @@ struct InitializeNewMissionSheet: View {
 
                 Label(
                     config.enableRollover
-                        ? "Memory will overwrite oldest readings after \(config.formattedMaxDuration)."
-                        : "Logging will stop automatically when memory fills after \(config.formattedMaxDuration).",
+                        ? "Memory will overwrite oldest readings after \(config.formattedMaxDuration(for: deviceModel))."
+                        : "Logging will stop automatically when memory fills after \(config.formattedMaxDuration(for: deviceModel)).",
                     systemImage: config.enableRollover ? "arrow.triangle.2.circlepath" : "lock.shield"
                 )
                 .font(.caption2)
                 .foregroundStyle(config.enableRollover ? .orange : .secondary)
             }
 
-            // General Settings Card
             sectionCard(icon: "gearshape", title: "General", tint: .secondary) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -220,7 +210,7 @@ struct InitializeNewMissionSheet: View {
                         } else {
                             Picker("Temp Resolution", selection: $config.temperatureResolution) {
                                 Text("0.5 °C (8-bit)").tag(DS1923Resolution.low8Bit)
-                                Text(deviceModel == .ds1925 ? "0.0625 °C (16-bit)" : "0.0625 °C (11-bit)").tag(DS1923Resolution.high11Or12Bit)
+                                Text(deviceModel.highResTempLabel).tag(DS1923Resolution.high11Or12Bit)
                             }
                             .labelsHidden()
                             .pickerStyle(.segmented)
@@ -268,7 +258,6 @@ struct InitializeNewMissionSheet: View {
             }
 
             if supportsHumidity {
-                // Humidity Channel Card
                 sectionCard(icon: "humidity.fill", title: "Humidity Channel", tint: .blue) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
@@ -316,7 +305,6 @@ struct InitializeNewMissionSheet: View {
                 }
             }
 
-            // Footer
             HStack {
                 if let firstError = validationErrors.first {
                     Label(firstError, systemImage: "exclamationmark.triangle.fill")

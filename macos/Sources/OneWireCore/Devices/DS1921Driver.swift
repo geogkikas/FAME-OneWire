@@ -258,7 +258,6 @@ public final class DS1921Driver: ThermochronDriver, Sendable {
     public func startMission(config: DS1923MissionConfig) async throws {
         let rateMinutes = max(1, min(255, Int(round(Double(config.sampleRateSeconds) / 60.0))))
 
-        try await stopMission()
         try await clearMemory()
         try await syncClock(to: Date())
 

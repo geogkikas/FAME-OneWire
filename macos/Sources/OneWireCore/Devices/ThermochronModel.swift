@@ -94,6 +94,18 @@ public enum ThermochronModel: String, Sendable, Equatable, Hashable, Codable, Ca
         isDS1921
     }
 
+    public var highResTempLabel: String {
+        self == .ds1925 ? "0.0625 °C (16-bit)" : "0.0625 °C (11-bit)"
+    }
+
+    public var ds1921ResolutionLabel: String {
+        self == .ds1921G ? "0.5 °C" : "0.125 °C"
+    }
+
+    public var isHighTempModel: Bool {
+        self == .ds1922T || self == .ds1922E
+    }
+
     /// Identifies DS1921G/H/Z from the 12-bit temperature range code in the 64-bit ROM
     /// (`wireBytes[5]` upper nibble + `wireBytes[6]`):
     /// - `0x4F2`: DS1921H (+15..+46 °C, 0.125 °C)

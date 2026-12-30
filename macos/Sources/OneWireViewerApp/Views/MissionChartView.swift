@@ -91,177 +91,6 @@ private func nearestPoint(in points: [MissionChartPoint], to date: Date) -> Miss
     return abs(prev.date.timeIntervalSince(date)) <= abs(curr.date.timeIntervalSince(date)) ? prev : curr
 }
 
-struct MissionChartView: View {
-    let title: String
-    let yAxisLabel: String
-    let unitSuffix: String
-    let points: [MissionChartPoint]
-    let lineColor: Color
-    let onExportCSV: () -> Void
-    let onExportCombinedCSV: () -> Void
-
-    @State private var autoScaleToData: Bool = true
-    @State private var timeWindow: ChartTimeWindow = .all
-    @State private var hoveredDate: Date?
-
-    private var visiblePoints: [MissionChartPoint] {
-        filteredPoints(points, window: timeWindow)
-    }
-
-    private var hoveredPoint: MissionChartPoint? {
-        guard let hoveredDate else { return nil }
-        return nearestPoint(in: visiblePoints, to: hoveredDate)
-    }
-
-    private var yDomain: ClosedRange<Double> {
-        guard autoScaleToData,
-              let minVal = visiblePoints.map(\.value).min(),
-              let maxVal = visiblePoints.map(\.value).max() else {
-            return 0...100
-        }
-        let pad = max(0.5, (maxVal - minVal) * 0.1)
-        return (minVal - pad)...(maxVal + pad)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text(title)
-                    .font(.headline)
-
-                if let pt = hoveredPoint {
-                    HStack(spacing: 6) {
-                        Text(chartTooltipFormatter.string(from: pt.date))
-                        Text("·")
-                        Text(String(format: "%.2f %@", pt.value, unitSuffix))
-                            .fontWeight(.semibold)
-                            .foregroundStyle(lineColor)
-                    }
-                    .font(.caption.monospacedDigit())
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.regularMaterial, in: Capsule())
-                }
-
-                Spacer()
-
-                Picker("Window", selection: $timeWindow) {
-                    ForEach(ChartTimeWindow.allCases) { win in
-                        Text(win.rawValue).tag(win)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 170)
-
-                Toggle("Auto Y", isOn: $autoScaleToData)
-                    .toggleStyle(.button)
-                    .controlSize(.small)
-
-                Button {
-                    onExportCSV()
-                } label: {
-                    Label("Export CSV", systemImage: "square.and.arrow.up")
-                }
-                .controlSize(.small)
-                .fixedSize()
-            }
-
-            if visiblePoints.isEmpty {
-                Spacer()
-                ContentUnavailableView(
-                    "No Data Points",
-                    systemImage: "chart.xyaxis.line",
-                    description: Text("No samples recorded for this channel.")
-                )
-                .frame(maxWidth: .infinity)
-                Spacer()
-            } else {
-                let domain = yDomain
-                Chart {
-                    ForEach(visiblePoints) { pt in
-                        AreaMark(
-                            x: .value("Time", pt.date),
-                            yStart: .value("Base", domain.lowerBound),
-                            yEnd: .value(yAxisLabel, pt.value)
-                        )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [lineColor.opacity(0.18), lineColor.opacity(0.0)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .interpolationMethod(.linear)
-
-                        LineMark(
-                            x: .value("Time", pt.date),
-                            y: .value(yAxisLabel, pt.value)
-                        )
-                        .foregroundStyle(lineColor)
-                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
-                        .interpolationMethod(.linear)
-                    }
-                    if let pt = hoveredPoint {
-                        RuleMark(x: .value("Hover", pt.date))
-                            .foregroundStyle(.secondary.opacity(0.6))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                        PointMark(x: .value("Hover", pt.date), y: .value(yAxisLabel, pt.value))
-                            .foregroundStyle(lineColor)
-                            .symbolSize(48)
-                    }
-                }
-                .chartYScale(domain: domain)
-                .chartYAxisLabel(yAxisLabel)
-                .chartYAxis {
-                    AxisMarks { _ in
-                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(.separator.opacity(0.4))
-                        AxisValueLabel()
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks { _ in
-                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(.separator.opacity(0.35))
-                        AxisValueLabel()
-                    }
-                }
-                .chartOverlay { proxy in
-                    GeometryReader { geo in
-                        Rectangle()
-                            .fill(.clear)
-                            .contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                switch phase {
-                                case .active(let location):
-                                    guard let plotFrame = proxy.plotFrame else { return }
-                                    let origin = geo[plotFrame].origin
-                                    let x = location.x - origin.x
-                                    if let date: Date = proxy.value(atX: x) {
-                                        hoveredDate = date
-                                    }
-                                case .ended:
-                                    hoveredDate = nil
-                                }
-                            }
-                    }
-                }
-                .padding(.vertical, 6)
-                .contextMenu {
-                    Button("Save data to .csv file...") { onExportCSV() }
-                    Button("Export Combined Temp & RH CSV...") { onExportCombinedCSV() }
-                    Divider()
-                    Button(autoScaleToData ? "Reset Y-Axis Scale (0–100)" : "Rescale Graph to Data") {
-                        autoScaleToData.toggle()
-                    }
-                }
-            }
-        }
-        .padding(14)
-    }
-}
-
 struct CombinedMissionChartView: View {
     let tempPoints: [MissionChartPoint]
     let rhPoints: [MissionChartPoint]
@@ -270,7 +99,6 @@ struct CombinedMissionChartView: View {
     var tempAlarmHigh: Double? = nil
     var rhAlarmLow: Double? = nil
     var rhAlarmHigh: Double? = nil
-    var isMissionActive: Bool = false
     var isLoading: Bool = false
     var canExport: Bool = false
     var onCopyImage: (() -> Void)? = nil
@@ -539,7 +367,6 @@ struct CombinedMissionChartView: View {
                     .padding(.bottom, 8)
             }
 
-            // Docked bottom cursor / statistics bar (Option 3 signature)
             if !cachedTemp.isEmpty || !cachedRH.isEmpty {
                 bottomCursorStatsBar
             }
@@ -569,9 +396,6 @@ struct CombinedMissionChartView: View {
                 if !cachedTemp.isEmpty && layoutMode != .rhOnly {
                     stackedChart(
                         points: cachedTemp,
-                        secondaryPoints: [],
-                        secondaryLabel: "",
-                        secondaryColor: .clear,
                         hovered: interactive ? hoveredTemp : nil,
                         yLabel: "Temperature (\(tempUnit.label))",
                         color: .red,
@@ -585,9 +409,6 @@ struct CombinedMissionChartView: View {
                 if !cachedRH.isEmpty && layoutMode != .tempOnly {
                     stackedChart(
                         points: cachedRH,
-                        secondaryPoints: [],
-                        secondaryLabel: "",
-                        secondaryColor: .clear,
                         hovered: interactive ? hoveredRH : nil,
                         yLabel: "Humidity (%RH)",
                         color: .blue,
@@ -773,9 +594,6 @@ struct CombinedMissionChartView: View {
 
     private func stackedChart(
         points: [MissionChartPoint],
-        secondaryPoints: [MissionChartPoint],
-        secondaryLabel: String,
-        secondaryColor: Color,
         hovered: MissionChartPoint?,
         yLabel: String,
         color: Color,
@@ -808,19 +626,6 @@ struct CombinedMissionChartView: View {
                 .foregroundStyle(color)
                 .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
                 .interpolationMethod(.linear)
-            }
-
-            if !secondaryPoints.isEmpty {
-                ForEach(secondaryPoints) { pt in
-                    LineMark(
-                        x: .value("Time", pt.date),
-                        y: .value(secondaryLabel, pt.value),
-                        series: .value("Series", secondaryLabel)
-                    )
-                    .foregroundStyle(secondaryColor.opacity(0.85))
-                    .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [5, 3]))
-                    .interpolationMethod(.linear)
-                }
             }
 
             if let low = alarmLow, domain.contains(low) {

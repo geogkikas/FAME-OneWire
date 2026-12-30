@@ -8,64 +8,9 @@ import UniformTypeIdentifiers
 @Observable
 @MainActor
 final class OneWireViewModel {
-    enum MainTab: String, CaseIterable, Identifiable {
-        case description = "Description"
-        case realTimeTemperature = "Real-Time Temperature"
-        case realTimeHumidity = "Real-Time Humidity"
-        case clock = "Clock"
-        case memory = "Memory"
-        case file = "File"
-        case password = "Password"
-        case mission = "Mission"
-        var id: String { rawValue }
-    }
-
-    enum MemoryBank: String, CaseIterable, Identifiable {
-        case scratchpad = "Scratchpad with CRC and Password"
-        case userData = "User Data Memory"
-        case registerControl = "Register control"
-        case dataLog = "Data log"
-        var id: String { rawValue }
-
-        var startAddressHex: String {
-            switch self {
-            case .scratchpad: return "N/A"
-            case .userData: return "0x0000"
-            case .registerControl: return "0x0200"
-            case .dataLog: return "0x1000"
-            }
-        }
-
-        var sizeBytes: Int {
-            switch self {
-            case .scratchpad: return 32
-            case .userData: return 512
-            case .registerControl: return 128
-            case .dataLog: return 8192
-            }
-        }
-
-        var isGeneralPurpose: Bool { self == .userData }
-        var isNonVolatile: Bool { self != .scratchpad }
-        var isReadOnly: Bool { self == .dataLog }
-        var isReadWrite: Bool { self == .userData || self == .registerControl || self == .scratchpad }
-        var isWriteOnce: Bool { false }
-
-        var pageRange: ClosedRange<Int>? {
-            switch self {
-            case .scratchpad: return nil
-            case .userData: return 0...15
-            case .registerControl: return 16...19
-            case .dataLog: return 128...143 // First 16 pages (512B preview) for snappy Memory tab display
-            }
-        }
-    }
-
-    private static let minimalModeKey = "OneWireViewer.isMinimalMode"
     private static let presetsKey = "OneWireViewer.studyPresets"
     private static let exportFolderKey = "OneWireViewer.lastExportFolderPath"
     private static let participantIDKey = "OneWireViewer.lastParticipantID"
-    private static let partNumberKey = "OneWireViewer.lastPartNumber"
     private static let lastTurnaroundPresetKey = "OneWireViewer.lastTurnaroundPresetID"
 
     let sensorAliases = SensorAliasStore()
@@ -84,7 +29,6 @@ final class OneWireViewModel {
     #else
     let isSimulatorMode: Bool = false
     #endif
-    let isMinimalMode: Bool = true
     var searchMode: SearchMode = .normal {
         didSet { Task { await pollDevices() } }
     }
@@ -94,7 +38,6 @@ final class OneWireViewModel {
     var selectedROM: ROMAddress? {
         didSet {
             if selectedROM != oldValue {
-                ensureValidSelectedTab()
                 loadDeviceTask?.cancel()
                 loadDeviceTask = Task { [weak self] in
                     await self?.loadSelectedDeviceData()
@@ -103,7 +46,6 @@ final class OneWireViewModel {
         }
     }
     var adapterStatusText: String = "DS9490 USB1 (Disconnected)"
-    var selectedMainTab: MainTab = .description
 
     var studyPresets: [DS1923StudyPreset] = OneWireViewModel.loadPresets() {
         didSet { savePresets() }
@@ -122,23 +64,15 @@ final class OneWireViewModel {
     var lastParticipantID: String = UserDefaults.standard.string(forKey: OneWireViewModel.participantIDKey) ?? "" {
         didSet { UserDefaults.standard.set(lastParticipantID, forKey: Self.participantIDKey) }
     }
-    var lastPartNumber: Int = max(1, UserDefaults.standard.integer(forKey: OneWireViewModel.partNumberKey)) {
-        didSet { UserDefaults.standard.set(lastPartNumber, forKey: Self.partNumberKey) }
-    }
 
     // Device state
     var missionData: DS1923MissionData? {
         didSet { rebuildDerivedMissionCache() }
     }
     var realTimeReading: DS1923RealTimeReading?
-    var liveTempHistory: [MissionChartPoint] = []
-    var liveHumidityHistory: [MissionChartPoint] = []
     var deviceClock: Date?
     var isClockRunning: Bool = true
     var passwordConfig: DS1923PasswordConfig = .default
-    var passwordStatus: DS1923PasswordStatus?
-    var memoryPages: [(page: Int, bytes: [UInt8])] = []
-    var selectedMemoryBank: MemoryBank = .registerControl
 
     // Mission view controls (matching Windows Section C + DS1923.pdf 3-stage calibration)
     var temperatureUnit: TemperatureUnit = .celsius {
@@ -313,9 +247,6 @@ final class OneWireViewModel {
 
     init() {
         self.transport = DS2490USBTransport()
-        if isMinimalMode {
-            self.selectedMainTab = .mission
-        }
     }
 
     func runLifecycle() async {
@@ -334,41 +265,12 @@ final class OneWireViewModel {
         await updateCheck
     }
 
-    func availableTabs(for rom: ROMAddress) -> [MainTab] {
-        if rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53 {
-            if isMinimalMode {
-                return [.mission]
-            }
-            return rom.familyCode == 0x21 ? [.mission, .clock, .memory, .description] : MainTab.allCases
-        }
-        return [.description]
-    }
-
-    func ensureValidSelectedTab() {
-        if let rom = selectedROM {
-            let valid = availableTabs(for: rom)
-            if !valid.contains(selectedMainTab) {
-                selectedMainTab = valid.first ?? .mission
-            }
-        } else if isMinimalMode {
-            selectedMainTab = .mission
-        }
-    }
-
     var isDS1921: Bool {
-        selectedROM?.familyCode == 0x21
+        selectedDeviceModel.isDS1921
     }
 
     var isDS1925: Bool {
-        selectedROM?.familyCode == 0x53
-    }
-
-    var supportsPasswords: Bool {
-        selectedDS1923Driver?.supportsPasswords ?? false
-    }
-
-    var selectedDS1923OnlyDriver: DS1923Driver? {
-        selectedDS1923Driver as? DS1923Driver
+        selectedDeviceModel == .ds1925
     }
 
     var selectedDS1923Driver: (any ThermochronDriver)? {
@@ -396,7 +298,6 @@ final class OneWireViewModel {
         realTimeReading = nil
         deviceClock = nil
         deviceClockSyncedAt = nil
-        memoryPages = []
         selectedROM = nil
         devices = []
 
@@ -436,8 +337,8 @@ final class OneWireViewModel {
             isAdapterConnected = true
             errorMessage = nil
             devices = found
-            let currentIsSupported = selectedROM.map { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 } ?? false
-            let preferredLogger = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 })
+            let currentIsSupported = selectedROM?.isSupportedLogger ?? false
+            let preferredLogger = found.first(where: \.isSupportedLogger)
             let currentMissing = selectedROM.map { !found.contains($0) } ?? true
             if currentMissing || (!currentIsSupported && preferredLogger != nil) {
                 selectedROM = preferredLogger ?? found.first
@@ -451,7 +352,6 @@ final class OneWireViewModel {
             realTimeReading = nil
             deviceClock = nil
             deviceClockSyncedAt = nil
-            memoryPages = []
             adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
             errorMessage = isSimulatorMode ? error.localizedDescription : nil
         }
@@ -472,21 +372,15 @@ final class OneWireViewModel {
             if selectedDS1923Driver == nil {
                 missionData = nil
                 realTimeReading = nil
-                liveTempHistory = []
-                liveHumidityHistory = []
                 deviceClock = nil
                 deviceClockSyncedAt = nil
                 isClockRunning = true
-                passwordStatus = nil
-                memoryPages = []
             }
             return
         }
         await withBusy {
             await refreshMissionResults(driver: driver)
             await refreshClock(driver: driver)
-            await refreshPasswordStatus(driver: driver)
-            await loadMemoryBank(driver: driver)
         }
     }
 
@@ -569,15 +463,6 @@ final class OneWireViewModel {
             do {
                 let reading = try await driver.forceConversion()
                 realTimeReading = reading
-                let nextID = (liveTempHistory.last?.id ?? -1) + 1
-                liveTempHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.temperatureC))
-                liveHumidityHistory.append(MissionChartPoint(id: nextID, date: reading.timestamp, value: reading.humidityPercent))
-                if liveTempHistory.count > 500 {
-                    liveTempHistory.removeFirst(liveTempHistory.count - 500)
-                }
-                if liveHumidityHistory.count > 500 {
-                    liveHumidityHistory.removeFirst(liveHumidityHistory.count - 500)
-                }
                 showStatus("Live reading updated.")
                 errorMessage = nil
             } catch {
@@ -585,16 +470,6 @@ final class OneWireViewModel {
                 errorMessage = error.localizedDescription
             }
         }
-    }
-
-    func pollRealTimeTemperature() async {
-        statusBanner = "Polling Temperature..."
-        await performForcedConversion()
-    }
-
-    func pollRealTimeHumidity() async {
-        statusBanner = "Polling Humidity..."
-        await performForcedConversion()
     }
 
     func displayedDeviceClock(at now: Date) -> Date? {
@@ -659,105 +534,6 @@ final class OneWireViewModel {
                 isClockRunning = false
                 showStatus("Real-Time Clock halted (low-power battery preservation mode).")
                 await refreshMissionResults(driver: driver)
-            } catch {
-                if error is CancellationError { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func loadMemoryBank(driver explicitDriver: (any ThermochronDriver)? = nil) async {
-        guard let driver = explicitDriver ?? selectedDS1923Driver else { return }
-        await withBusy {
-            do {
-                if let range = selectedMemoryBank.pageRange {
-                    memoryPages = try await driver.readMemoryPages(range: range)
-                } else if let ds1923 = driver as? DS1923Driver {
-                    let sp = try await ds1923.readScratchpad()
-                    memoryPages = [(page: 0, bytes: sp)]
-                } else {
-                    memoryPages = []
-                }
-                errorMessage = nil
-            } catch {
-                if error is CancellationError { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func commitUserMemoryPage(page: Int, bytes: [UInt8]) async {
-        guard let driver = selectedDS1923OnlyDriver else { return }
-        await withBusy {
-            do {
-                try await driver.writeUserMemoryPage(page: page, bytes: bytes)
-                await loadMemoryBank(driver: driver)
-                statusBanner = "Committed page \(page) to User Data Memory."
-                errorMessage = nil
-            } catch {
-                if error is CancellationError { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    // MARK: - Passwords
-
-    func refreshPasswordStatus(driver explicitDriver: (any ThermochronDriver)? = nil) async {
-        guard let driver = (explicitDriver ?? selectedDS1923Driver) as? DS1923Driver else {
-            passwordStatus = nil
-            return
-        }
-        await withBusy {
-            do {
-                passwordStatus = try await driver.readPasswordStatus()
-            } catch {
-                if error is CancellationError { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func setSoftwarePasswords(readOnlyText: String, fullAccessText: String) {
-        do {
-            let ro = readOnlyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? nil : try DS1923PasswordConfig.parsePassword(readOnlyText)
-            let fa = fullAccessText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? nil : try DS1923PasswordConfig.parsePassword(fullAccessText)
-            passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
-            statusBanner = "Software passwords updated."
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func setDevicePasswords(readOnlyText: String, fullAccessText: String) async {
-        guard let driver = selectedDS1923OnlyDriver else { return }
-        await withBusy {
-            do {
-                let ro = try DS1923PasswordConfig.parsePassword(readOnlyText)
-                let fa = try DS1923PasswordConfig.parsePassword(fullAccessText)
-                try await driver.setDevicePasswords(readOnly: ro, fullAccess: fa)
-                passwordConfig = DS1923PasswordConfig(readOnlyPassword: ro, fullAccessPassword: fa)
-                await refreshPasswordStatus(driver: driver)
-                statusBanner = "Device passwords updated."
-                errorMessage = nil
-            } catch {
-                if error is CancellationError { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func setDevicePasswordProtection(enabled: Bool) async {
-        guard let driver = selectedDS1923OnlyDriver else { return }
-        await withBusy {
-            do {
-                try await driver.setPasswordProtectionEnabled(enabled)
-                await refreshPasswordStatus(driver: driver)
-                statusBanner = enabled ? "Device passwords enabled." : "Device passwords disabled."
-                errorMessage = nil
             } catch {
                 if error is CancellationError { return }
                 errorMessage = error.localizedDescription
@@ -900,7 +676,6 @@ final class OneWireViewModel {
             await refreshClock(driver: driver)
             lastExportFolderPath = folderURL.path
             lastParticipantID = participantID
-            if let partNumber { lastPartNumber = partNumber }
             showStatus("Saved \(urls.count) file(s) & started new mission.")
             errorMessage = nil
             return urls
@@ -977,7 +752,6 @@ final class OneWireViewModel {
     func checkForUpdates() async {
         await UpdateChecker.checkForUpdates(
             appName: "FAME OneWire",
-            isClassic: false,
             fallbackVersion: "2.0.0"
         )
     }
@@ -990,7 +764,7 @@ final class OneWireViewModel {
     ) async -> DiagnosticReport? {
         guard let driver = selectedDS1923Driver else { return nil }
         return await withBusy {
-            let appVer = UpdateChecker.currentBundleVersion == "dev" ? "dev" : UpdateChecker.currentBundleVersion
+            let appVer = UpdateChecker.currentBundleVersion
             let report = await HardwareDiagnosticRunner.run(
                 driver: driver,
                 transportName: isSimulatorMode ? "Simulator" : "libusb (DS9490R#)",
@@ -1031,7 +805,7 @@ final class OneWireViewModel {
 
     func checkForUpdatesSilently() async {
         guard UpdateChecker.currentBundleVersion != "dev" else { return }
-        if let update = try? await UpdateChecker.fetchLatestUpdate(isClassic: false, fallbackVersion: "2.0.0") {
+        if let update = try? await UpdateChecker.fetchLatestUpdate(fallbackVersion: "2.0.0") {
             availableUpdate = update
         }
     }

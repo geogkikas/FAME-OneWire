@@ -160,9 +160,9 @@ public sealed class SimulatedThermochronTransport : IOneWireTransport
         Memory[0x0200] = ToBcd(now.Second);
         Memory[0x0201] = ToBcd(now.Minute);
         Memory[0x0202] = ToBcd(now.Hour);
-        Memory[0x0203] = ToBcd((int)now.DayOfWeek + 1);
-        Memory[0x0204] = ToBcd(now.Day);
-        Memory[0x0205] = (byte)(ToBcd(now.Month) | (now.Year >= 2100 ? 0x80 : 0x00));
+        Memory[0x0203] = ToBcd(now.Day);
+        Memory[0x0204] = (byte)(ToBcd(now.Month) | (now.Year >= 2100 ? 0x80 : 0x00));
+        Memory[0x0205] = ToBcd(now.Year % 100);
         Memory[0x0206] = 10;
         Memory[0x0207] = 0x00;
         Memory[0x0212] = 0x01;

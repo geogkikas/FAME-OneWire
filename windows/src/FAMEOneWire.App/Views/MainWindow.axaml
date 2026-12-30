@@ -405,7 +405,6 @@
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <PathIcon Name="MissionStateIcon" Data="{StaticResource IconPauseCircle}" Width="11" Height="11" Foreground="#FF9F0A" VerticalAlignment="Center" />
                     <TextBlock Name="MissionStateTitle" Text="IDLE · RTC Halted" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" VerticalAlignment="Center" />
-                    <TextBlock Name="MissionStateDetail" Text="" FontSize="11" Foreground="#AEAEB2" IsVisible="False" VerticalAlignment="Center" />
                   </StackPanel>
                 </Border>
 
@@ -420,14 +419,6 @@
                 <Button Name="HaltClockButton" Command="{Binding HaltClockCommand}" Padding="8,3" FontSize="11" VerticalAlignment="Center">
                   <TextBlock Text="Halt" VerticalAlignment="Center" />
                 </Button>
-
-                <!-- Hidden compatibility readouts kept updated -->
-                <StackPanel IsVisible="False">
-                  <PathIcon Name="RtcIcon" Data="{StaticResource IconClock}" Width="12" Height="12" />
-                  <TextBlock Name="RtcStateLabel" />
-                  <TextBlock Name="ClockModelPrefix" />
-                  <TextBlock Name="DriftText" />
-                </StackPanel>
               </StackPanel>
 
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

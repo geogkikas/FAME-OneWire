@@ -116,6 +116,20 @@ public struct DS1923Status: Sendable, Equatable {
         self.humidityAlarmLow = humidityAlarmLow
         self.humidityAlarmHigh = humidityAlarmHigh
     }
+
+    public var dataLogLayout: DS1923DataLogLayout {
+        DS1923DataLogLayout(
+            tempEnabled: tempLoggingEnabled,
+            humidityEnabled: humidityLoggingEnabled,
+            tempHighRes: tempHighResolution,
+            humidityHighRes: humidityHighResolution,
+            totalBytes: deviceModel.dataLogCapacityBytes
+        )
+    }
+
+    public var capacitySamples: Int {
+        dataLogLayout.capacitySamples
+    }
 }
 
 /// Single source of truth for DS1923 Data-Log memory partitioning and sample capacity.
@@ -185,6 +199,15 @@ public struct DS1923MissionConfig: Sendable, Equatable, Codable {
     public var maxSamples: Int {
         maxSamples(for: .ds1923)
     }
+
+    public static let quickSampleRates: [(label: String, seconds: Int)] = [
+        ("30s", 30),
+        ("1m", 60),
+        ("5m", 300),
+        ("10m", 600),
+        ("15m", 900),
+        ("30m", 1800)
+    ]
 
     public func maxSamples(for model: ThermochronModel) -> Int {
         DS1923DataLogLayout(

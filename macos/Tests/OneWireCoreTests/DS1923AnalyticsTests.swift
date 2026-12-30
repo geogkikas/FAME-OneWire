@@ -80,6 +80,22 @@ final class DS1923AnalyticsTests: XCTestCase {
         XCTAssertEqual(decoded.count, 2)
     }
 
+    func testMissionConfigDurationScalesPerModel() {
+        var config = DS1923MissionConfig()
+        config.sampleRateSeconds = 60
+        config.enableTemperature = true
+        config.enableHumidity = false
+        config.temperatureResolution = .low8Bit
+
+        XCTAssertEqual(config.maxSamples(for: .ds1921G), 2048)
+        XCTAssertEqual(config.maxSamples(for: .ds1923), 8192)
+        XCTAssertEqual(config.maxSamples(for: .ds1925), 122_880)
+
+        XCTAssertNotEqual(config.formattedMaxDuration(for: .ds1921G), config.formattedMaxDuration(for: .ds1923))
+        XCTAssertNotEqual(config.formattedMaxDuration(for: .ds1925), config.formattedMaxDuration(for: .ds1923))
+        XCTAssertEqual(config.formattedMaxDuration(for: .ds1921G), "1d 10h 8m")
+    }
+
     func testMissionSummaryAndSuggestedStudyFilename() throws {
         var raw: [UInt8] = [0x41, 0xA2, 0x5B, 0x19, 0x00, 0x00, 0x00]
         raw.append(OneWireCRC.crc8(raw))

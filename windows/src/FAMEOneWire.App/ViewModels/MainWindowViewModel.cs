@@ -26,14 +26,14 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly AppSettings _settings;
     private IOneWireTransport _transport;
     private readonly SemaphoreSlim _busGate = new(1, 1);
+    private readonly AsyncLocal<int> _gateReentrancy = new();
     private readonly DispatcherTimer _pollTimer;
     private readonly DispatcherTimer _clockTickTimer;
+    private CancellationTokenSource? _statusBannerCts;
     private DateTimeOffset? _clockSyncedAt;
     private DateTimeOffset? _deviceClock;
     private bool _isClockRunning;
-    private int _lastDriftSeconds;
     private bool _isPolling;
-    private int _busyDepth;
 
     public ObservableCollection<RomAddress> Devices { get; } = new();
     public ObservableCollection<DeviceListItem> DeviceItems { get; } = new();
@@ -64,7 +64,6 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _saturationDriftCompensated;
     [ObservableProperty] private bool _limitSaturationDrift;
 
-    [ObservableProperty] private string _displayedClockText = "--:--:--";
     [ObservableProperty] private string _clockDriftText = "";
     [ObservableProperty] private bool _isClockDriftWarning;
     [ObservableProperty] private bool _isClockRunningPublic;
@@ -340,34 +339,37 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     public async Task ReconnectTransportAsync()
     {
-        await _transport.CloseAsync();
+        await WithBusyAsync(async () =>
+        {
+            await _transport.CloseAsync();
 #if DEBUG
-        _transport = IsSimulatorMode ? new SimulatedThermochronTransport(SimulatedModel) : new TmexUsbTransport();
+            _transport = IsSimulatorMode ? new SimulatedThermochronTransport(SimulatedModel) : new TmexUsbTransport();
 #else
-        _transport = new TmexUsbTransport();
+            _transport = new TmexUsbTransport();
 #endif
-        MissionData = null;
-        RealTimeReading = null;
-        _deviceClock = null;
-        _clockSyncedAt = null;
-        SelectedRom = null;
-        Devices.Clear();
+            MissionData = null;
+            RealTimeReading = null;
+            _deviceClock = null;
+            _clockSyncedAt = null;
+            SelectedRom = null;
+            Devices.Clear();
 
-        try
-        {
-            await _transport.OpenAsync();
-            IsAdapterConnected = true;
-            AdapterStatusText = _transport.AdapterLabel;
-            ErrorMessage = null;
-            await PollDevicesAsync();
-        }
-        catch (Exception ex)
-        {
-            IsAdapterConnected = false;
-            AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
-            ErrorMessage = ex.Message;
-        }
-        OnPropertyChanged(nameof(WindowTitle));
+            try
+            {
+                await _transport.OpenAsync();
+                IsAdapterConnected = true;
+                AdapterStatusText = _transport.AdapterLabel;
+                ErrorMessage = null;
+                await PollDevicesAsync();
+            }
+            catch (Exception ex)
+            {
+                IsAdapterConnected = false;
+                AdapterStatusText = IsSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected";
+                ErrorMessage = ex.Message;
+            }
+            OnPropertyChanged(nameof(WindowTitle));
+        });
     }
 
     public async Task PollDevicesAsync()
@@ -500,18 +502,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
         if (_deviceClock is not DateTimeOffset c)
         {
-            DisplayedClockText = "--:--:--";
             ClockDriftText = "—";
-            _lastDriftSeconds = 0;
             IsClockDriftWarning = false;
             IsClockRunningPublic = _isClockRunning;
             return;
         }
         if (!_isClockRunning)
         {
-            DisplayedClockText = "Low-Power Mode (oscillator off to save battery)";
             ClockDriftText = "—";
-            _lastDriftSeconds = 0;
             IsClockDriftWarning = false;
             IsClockRunningPublic = false;
             return;
@@ -520,9 +518,7 @@ public partial class MainWindowViewModel : ObservableObject
         DateTimeOffset effective = (_clockSyncedAt is DateTimeOffset anchor)
             ? c + (now - anchor)
             : c;
-        DisplayedClockText = effective.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         int drift = (int)Math.Round((effective - now).TotalSeconds);
-        _lastDriftSeconds = drift;
         IsClockDriftWarning = Math.Abs(drift) > 5;
         ClockDriftText = drift == 0 ? "0s" : (drift > 0 ? $"+{drift}s" : $"{drift}s");
         IsClockRunningPublic = true;
@@ -813,44 +809,49 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task<T> WithBusyAsync<T>(Func<Task<T>> body)
     {
-        _busyDepth++;
-        IsBusy = true;
-        bool acquired = _busyDepth == 1;
-        if (acquired) await _busGate.WaitAsync();
-        try { return await body(); }
+        bool isRoot = _gateReentrancy.Value == 0;
+        if (isRoot)
+            await _busGate.WaitAsync();
+
+        _gateReentrancy.Value++;
+        if (isRoot) IsBusy = true;
+        try
+        {
+            return await body();
+        }
         finally
         {
-            if (acquired) _busGate.Release();
-            _busyDepth--;
-            IsBusy = _busyDepth > 0;
+            _gateReentrancy.Value--;
+            if (isRoot)
+            {
+                IsBusy = false;
+                _busGate.Release();
+            }
         }
     }
 
-    private async Task WithBusyAsync(Func<Task> body)
-    {
-        _busyDepth++;
-        IsBusy = true;
-        bool acquired = _busyDepth == 1;
-        if (acquired) await _busGate.WaitAsync();
-        try { await body(); }
-        finally
-        {
-            if (acquired) _busGate.Release();
-            _busyDepth--;
-            IsBusy = _busyDepth > 0;
-        }
-    }
+    private Task WithBusyAsync(Func<Task> body) =>
+        WithBusyAsync(async () => { await body(); return true; });
 
     public void ShowStatus(string message)
     {
+        _statusBannerCts?.Cancel();
+        _statusBannerCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _statusBannerCts = cts;
         StatusBanner = message;
         _ = Task.Run(async () =>
         {
-            await Task.Delay(3500);
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            try
             {
-                if (StatusBanner == message) StatusBanner = null;
-            });
+                await Task.Delay(3500, cts.Token);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (!cts.IsCancellationRequested && StatusBanner == message)
+                        StatusBanner = null;
+                });
+            }
+            catch (OperationCanceledException) { }
         });
     }
 }

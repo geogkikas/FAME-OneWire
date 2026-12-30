@@ -30,11 +30,6 @@ enum AppTheme {
         scheme == .dark ? Color.white.opacity(0.10) : Color.primary.opacity(0.11)
     }
 
-    static func cardShadow(_ scheme: ColorScheme) -> Color {
-        Color.black.opacity(scheme == .dark ? 0.28 : 0.06)
-    }
-
-    // Option 3: Modular Scientific Workbench tokens
     static func workbenchCanvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color(red: 26.0 / 255.0, green: 26.0 / 255.0, blue: 29.0 / 255.0) // #1A1A1D

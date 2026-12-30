@@ -46,7 +46,7 @@ enum UpdateChecker {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.0"
     }
 
-    static func fetchLatestUpdate(isClassic: Bool, fallbackVersion: String = "2.0.0") async throws -> AvailableUpdate? {
+    static func fetchLatestUpdate(fallbackVersion: String = "2.0.0") async throws -> AvailableUpdate? {
         let rawCurrent = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? fallbackVersion
         let currentVersion = rawCurrent == "dev" ? fallbackVersion : rawCurrent
 
@@ -68,7 +68,6 @@ enum UpdateChecker {
         let matching = releases.filter { rel in
             let tag = rel.tagName.lowercased()
             guard !rel.draft, !rel.prerelease else { return false }
-            if isClassic { return tag.contains("classic") }
             return !tag.contains("classic") && !tag.hasPrefix("windows-v")
         }
 
@@ -126,21 +125,29 @@ enum UpdateChecker {
 
         if let shaURL = update.sha256URL {
             onProgress("Verifying SHA-256 checksum…")
-            let (shaData, _) = try await URLSession.shared.data(from: shaURL)
-            if let shaText = String(data: shaData, encoding: .utf8),
-               let expectedHex = shaText.split(whereSeparator: { $0.isWhitespace }).first.map({ String($0).lowercased() }),
-               expectedHex.count == 64 {
-                let actualHex = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
-                guard actualHex == expectedHex else {
-                    try? fm.removeItem(at: tempDir)
-                    throw NSError(domain: "UpdateChecker", code: -1,
-                                  userInfo: [NSLocalizedDescriptionKey: "SHA-256 verification failed. Update aborted."])
-                }
+            let (shaData, shaResp) = try await URLSession.shared.data(from: shaURL)
+            if let http = shaResp as? HTTPURLResponse, http.statusCode != 200 {
+                try? fm.removeItem(at: tempDir)
+                throw NSError(domain: "UpdateChecker", code: http.statusCode,
+                              userInfo: [NSLocalizedDescriptionKey: "Failed to fetch SHA-256 checksum (HTTP \(http.statusCode)). Update aborted."])
+            }
+            guard let shaText = String(data: shaData, encoding: .utf8),
+                  let expectedHex = shaText.split(whereSeparator: { $0.isWhitespace }).first.map({ String($0).lowercased() }),
+                  expectedHex.count == 64 else {
+                try? fm.removeItem(at: tempDir)
+                throw NSError(domain: "UpdateChecker", code: -1,
+                              userInfo: [NSLocalizedDescriptionKey: "Invalid SHA-256 checksum file. Update aborted."])
+            }
+            let actualHex = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
+            guard actualHex == expectedHex else {
+                try? fm.removeItem(at: tempDir)
+                throw NSError(domain: "UpdateChecker", code: -1,
+                              userInfo: [NSLocalizedDescriptionKey: "SHA-256 verification failed. Update aborted."])
             }
         }
 
         onProgress("Extracting update…")
-        try runProcess("/usr/bin/ditto", ["-xk", zipPath.path, extractDir.path])
+        try await runProcess("/usr/bin/ditto", ["-xk", zipPath.path, extractDir.path])
 
         let contents = try fm.contentsOfDirectory(at: extractDir, includingPropertiesForKeys: nil)
         guard let newApp = contents.first(where: { $0.pathExtension == "app" }) else {
@@ -149,7 +156,7 @@ enum UpdateChecker {
                           userInfo: [NSLocalizedDescriptionKey: "Downloaded archive did not contain a .app bundle."])
         }
 
-        try? runProcess("/usr/bin/xattr", ["-cr", newApp.path])
+        try? await runProcess("/usr/bin/xattr", ["-cr", newApp.path])
 
         let currentBundle = Bundle.main.bundleURL
         let targetApp: URL = (currentBundle.pathExtension == "app" && !currentBundle.path.contains("/tmp/"))
@@ -183,10 +190,10 @@ enum UpdateChecker {
         NSApplication.shared.terminate(nil)
     }
 
-    static func checkForUpdates(appName: String, isClassic: Bool, fallbackVersion: String) async {
+    static func checkForUpdates(appName: String, fallbackVersion: String) async {
         let currentVersion = currentBundleVersion
         do {
-            guard let latest = try await fetchLatestUpdate(isClassic: isClassic, fallbackVersion: fallbackVersion) else {
+            guard let latest = try await fetchLatestUpdate(fallbackVersion: fallbackVersion) else {
                 showAlert(
                     title: "You're Up to Date",
                     message: "\(appName) v\(currentVersion) is the latest available version."
@@ -211,15 +218,24 @@ enum UpdateChecker {
         }
     }
 
-    private static func runProcess(_ launchPath: String, _ args: [String]) throws {
+    private static func runProcess(_ launchPath: String, _ args: [String]) async throws {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: launchPath)
         proc.arguments = args
-        try proc.run()
-        proc.waitUntilExit()
-        if proc.terminationStatus != 0 {
-            throw NSError(domain: "UpdateChecker", code: Int(proc.terminationStatus),
-                          userInfo: [NSLocalizedDescriptionKey: "\(launchPath) exited with status \(proc.terminationStatus)."])
+        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
+            proc.terminationHandler = { finished in
+                continuation.resume(returning: finished.terminationStatus)
+            }
+            do {
+                try proc.run()
+            } catch {
+                proc.terminationHandler = nil
+                continuation.resume(throwing: error)
+            }
+        }
+        if status != 0 {
+            throw NSError(domain: "UpdateChecker", code: Int(status),
+                          userInfo: [NSLocalizedDescriptionKey: "\(launchPath) exited with status \(status)."])
         }
     }
 

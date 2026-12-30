@@ -16,12 +16,34 @@ public sealed class CoreTests
     [Fact]
     public void Crc8AndRomParsingMatchDallasVectors()
     {
+        // Official Dallas/Maxim AN27 CRC-8 test vector
+        byte[] vector7 = { 0x02, 0x1C, 0xB8, 0x01, 0x00, 0x00, 0x00 };
+        Assert.Equal(0xA2, OneWireCrc.Crc8(vector7));
+
+        byte[] badRom = { 0x02, 0x1C, 0xB8, 0x01, 0x00, 0x00, 0x00, 0x00 };
+        Assert.Throws<InvalidDataException>(() => new RomAddress(badRom));
+
         byte[] rom7 = { 0x41, 0xA2, 0x5B, 0x19, 0x00, 0x00, 0x00 };
         byte crc = OneWireCrc.Crc8(rom7);
         var rom = new RomAddress(rom7.Append(crc).ToArray());
         Assert.Equal(0x41, rom.FamilyCode);
+        Assert.True(rom.IsSupportedLogger);
+        Assert.False(rom.IsAdapterId);
         Assert.Equal("DS1922 / DS1923", rom.PartName);
         Assert.Equal(16, rom.HexString.Length);
+    }
+
+    [Fact]
+    public async Task SimulatedDS1923DecodesCurrentYearMonthDay()
+    {
+        var sim = new SimulatedThermochronTransport(ThermochronModel.Ds1923);
+        await sim.OpenAsync();
+        var driver = new DS1923Driver(sim, sim.DeviceRom);
+        var clock = await driver.ReadClockStateAsync();
+        var now = DateTimeOffset.Now;
+        Assert.Equal(now.Year, clock.Timestamp.Year);
+        Assert.Equal(now.Month, clock.Timestamp.Month);
+        Assert.Equal(now.Day, clock.Timestamp.Day);
     }
 
     [Fact]
@@ -174,7 +196,7 @@ public sealed class CoreTests
             Assert.NotEmpty(combinedDataLines);
             Assert.Contains(combinedDataLines, l => l.Split(',')[1].Contains('.'));
             Assert.Contains(combinedDataLines, l => l.Split(',')[2].Contains('.'));
-            Assert.All(combinedDataLines, l => Assert.Equal(5, l.Split(',').Length));
+            Assert.All(combinedDataLines, l => Assert.Equal(4, l.Split(',').Length));
         }
         finally
         {

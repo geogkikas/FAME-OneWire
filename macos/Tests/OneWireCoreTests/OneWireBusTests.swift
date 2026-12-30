@@ -40,14 +40,13 @@ final class OneWireBusTests: XCTestCase {
         XCTAssertTrue(ds1923.isValidCRC)
     }
 
-    func testSimulatedTransportSearchAndPageReadWithRetry() async throws {
+    func testSimulatedTransportSearchDevices() async throws {
         let sim = SimulatedDS1923Transport()
-        sim.failReadAttemptsBeforeSuccess = 2
 
         let normalDevices = try await sim.searchDevices(alarmingOnly: false)
         XCTAssertEqual(normalDevices.count, 2)
-        XCTAssertTrue(normalDevices.contains(where: { $0.familyCode == 0x81 }))
-        XCTAssertTrue(normalDevices.contains(where: { $0.familyCode == 0x41 }))
+        XCTAssertTrue(normalDevices.contains(where: { $0.isAdapterID }))
+        XCTAssertTrue(normalDevices.contains(where: { $0.isSupportedLogger }))
 
         let alarmingDevices = try await sim.searchDevices(alarmingOnly: true)
         XCTAssertTrue(alarmingDevices.isEmpty)

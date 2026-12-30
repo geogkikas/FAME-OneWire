@@ -56,38 +56,37 @@ struct OnboardingArtworkView: View {
         return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0
     }
 
-    private static func timelineState(elapsed: Double) -> (progress: Double, glow: Double) {
+    private static func timelineProgress(elapsed: Double) -> Double {
         let t = elapsed.truncatingRemainder(dividingBy: cycleDuration)
         if t < 0.45 {
-            return (0.0, 0.0)
+            return 0.0
         } else if t < 1.45 {
-            return (easeInOutCubic((t - 0.45) / 1.0), 0.0)
+            return easeInOutCubic((t - 0.45) / 1.0)
         } else if t < 2.35 {
-            let phase = (t - 1.45) / 0.90
-            return (1.0, sin(phase * .pi))
+            return 1.0
         } else {
-            return (1.0 - easeInOutCubic((t - 2.35) / 0.55), 0.0)
+            return 1.0 - easeInOutCubic((t - 2.35) / 0.55)
         }
     }
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion || mode != .animating)) { context in
-            let state: (progress: Double, glow: Double) = {
+            let progress: Double = {
                 switch mode {
                 case .poised:
-                    return (0.0, 0.0)
+                    return 0.0
                 case .seated:
-                    return (1.0, 0.0)
+                    return 1.0
                 case .animating:
-                    if reduceMotion { return (0.0, 0.0) }
-                    return Self.timelineState(elapsed: max(0.0, context.date.timeIntervalSince(startTime)))
+                    if reduceMotion { return 0.0 }
+                    return Self.timelineProgress(elapsed: max(0.0, context.date.timeIntervalSince(startTime)))
                 }
             }()
 
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let offset = currentOffset(progress: state.progress, width: w, height: h)
+                let offset = currentOffset(progress: progress, width: w, height: h)
 
                 ZStack {
                     if let base = baseImage {

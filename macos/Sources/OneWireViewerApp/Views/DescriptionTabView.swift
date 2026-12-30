@@ -6,66 +6,7 @@ struct DescriptionTabView: View {
     let rom: ROMAddress
 
     var body: some View {
-        if rom.familyCode == 0x81 || rom.familyCode == 0x01 {
-            waitingForSensorView
-        } else {
-            unsupportedDeviceView
-        }
-    }
-
-    private var waitingForSensorView: some View {
-        VStack {
-            Spacer()
-            VStack(spacing: 16) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 7, height: 7)
-                    Text("DS9490R# Connected")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.green)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color.green.opacity(colorScheme == .dark ? 0.16 : 0.12), in: Capsule())
-
-                OnboardingArtworkView(kind: .placeIButton)
-
-                VStack(spacing: 6) {
-                    Text("Place an iButton on the Probe")
-                        .font(.title3.weight(.semibold))
-                    HStack(spacing: 6) {
-                        ProgressView()
-                            .controlSize(.mini)
-                        Text("Scanning for iButton…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Divider()
-
-                HStack(spacing: 6) {
-                    Text("Adapter ID:")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(rom.hexString)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-            }
-            .padding(20)
-            .frame(maxWidth: 540)
-            .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
-            )
-            .padding(24)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        unsupportedDeviceView
     }
 
     private var unsupportedDeviceView: some View {

@@ -22,14 +22,7 @@ struct DownloadAndRestartSheet: View {
     @State private var errorText: String?
     @State private var completedFiles: [URL] = []
 
-    private let quickRates: [(label: String, seconds: Int)] = [
-        ("30s", 30),
-        ("1m", 60),
-        ("5m", 300),
-        ("10m", 600),
-        ("15m", 900),
-        ("30m", 1800)
-    ]
+    private let quickRates = DS1923MissionConfig.quickSampleRates
 
     private var selectedPreset: DS1923StudyPreset? {
         guard let id = selectedPresetID else { return nil }
@@ -240,7 +233,7 @@ struct DownloadAndRestartSheet: View {
                             .font(.subheadline)
                             .frame(width: 110, alignment: .leading)
                         if vm.isDS1921 {
-                            Text("Fixed 8-bit (\(vm.selectedDeviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"))")
+                            Text("Fixed 8-bit (\(vm.selectedDeviceModel.ds1921ResolutionLabel))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {

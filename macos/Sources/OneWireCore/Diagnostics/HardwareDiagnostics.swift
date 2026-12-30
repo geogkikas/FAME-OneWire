@@ -194,7 +194,7 @@ public enum HardwareDiagnosticRunner {
         let tRom = Date()
         let crcValid = rom.wireBytes.count == 8 && OneWireCRC.crc8(Array(rom.wireBytes.prefix(7))) == rom.wireBytes[7]
         let familyHex = String(format: "0x%02X", family)
-        let supportedFamily = (family == 0x41 || family == 0x21 || family == 0x53)
+        let supportedFamily = rom.isSupportedLogger
         emit(DiagnosticCheck(
             id: "rom_identity",
             title: "ROM & Bus Discovery",
@@ -802,7 +802,7 @@ public enum HardwareDiagnosticRunner {
                 emit(DiagnosticCheck(id: "active_suta_wfta", title: "Active: SUTA & WFTA Verification", status: .skipped, durationMs: 0, detail: "SUTA not supported on DS1921."))
             } else {
                 do {
-                    let isHighTemp = (model == .ds1922T || model == .ds1922E)
+                    let isHighTemp = model.isHighTempModel
                     var cfg = DS1923MissionConfig()
                     cfg.sampleRateSeconds = 600
                     cfg.enableTemperature = true
@@ -827,7 +827,7 @@ public enum HardwareDiagnosticRunner {
                 }
             }
 
-            // Active 7: Cleanup (Stop & Halt) + Post-Snapshot
+            // Cleanup (Stop & Halt) + Post-Snapshot
             let tClean = Date()
             do {
                 try await driver.stopMission()

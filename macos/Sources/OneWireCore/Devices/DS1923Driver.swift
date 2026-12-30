@@ -50,12 +50,13 @@ public final class DS1923Driver: ThermochronDriver, Sendable {
                 }
                 throw OneWireError.crcMismatch(page: page, attempt: attempt)
             } catch {
+                if error is CancellationError { throw error }
                 if attempt == maxPageRetries {
                     throw OneWireError.contactLost(page: page)
                 }
                 if !isSim {
                     let delayMs = retryBackoffsMs[min(attempt - 1, retryBackoffsMs.count - 1)]
-                    try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+                    try await Task.sleep(nanoseconds: delayMs * 1_000_000)
                 }
             }
         }

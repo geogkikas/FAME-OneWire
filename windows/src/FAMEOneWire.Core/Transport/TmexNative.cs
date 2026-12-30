@@ -18,7 +18,6 @@ internal static class TmexNative
 
     // TMOneWireLevel constants
     public const short LevelSet = 0;
-    public const short LevelRead = 1;
     public const short LevelNormal = 0;
     public const short LevelStrongPullup = 1;
     public const short PrimedNone = 0;
@@ -55,9 +54,6 @@ internal static class TmexNative
 
     [DllImport(DllName, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
     public static extern short TMTouchReset(int sessionHandle);
-
-    [DllImport(DllName, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-    public static extern short TMTouchByte(int sessionHandle, short writeByte);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
     public static extern short TMBlockStream(int sessionHandle, byte[] dataBuf, short length);

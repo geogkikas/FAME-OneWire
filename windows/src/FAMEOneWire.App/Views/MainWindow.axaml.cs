@@ -232,8 +232,6 @@ public partial class MainWindow : Window
         UpdateOnboardingVisuals(_vm.IsWaitingForSensor);
 
         DeviceRomHeader.Text = _vm.SelectedRom?.HexString ?? "";
-        DriftText.Text = string.IsNullOrEmpty(_vm.ClockDriftText) ? "—" : _vm.ClockDriftText;
-        DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
         if (_vm.IsClockRunningPublic && !string.IsNullOrEmpty(_vm.ClockDriftText))
         {
             InspectorRtcDriftText.IsVisible = true;
@@ -270,19 +268,12 @@ public partial class MainWindow : Window
         }
 
         var st = data.Status;
-        string modelName = st.DeviceModel.DisplayName();
-        ClockModelPrefix.Text = $"{modelName}:";
 
         SyncClockButton.IsVisible = !st.IsMissionActive;
         SyncClockButton.IsEnabled = !st.IsMissionActive;
         HaltClockButton.IsVisible = !st.IsMissionActive;
         HaltClockButton.IsEnabled = !st.IsMissionActive && st.IsOscillatorEnabled;
         ClockLockedPanel.IsVisible = st.IsMissionActive;
-
-        RtcIcon.Data = FindIcon(st.IsOscillatorEnabled ? "IconClock" : "IconPauseCircle");
-        RtcIcon.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#30D158" : "#FF9F0A");
-        RtcStateLabel.Text = st.IsOscillatorEnabled ? "RTC Running" : "RTC Halted";
-        RtcStateLabel.Foreground = Brush.Parse(st.IsOscillatorEnabled ? "#F2F2F7" : "#FF9F0A");
 
         if (st.IsMissionActive)
         {
@@ -444,7 +435,7 @@ public partial class MainWindow : Window
         }
 
         // Memory Usage Card
-        int cap = new DataLogLayout(st.TempLoggingEnabled, st.HumidityLoggingEnabled, st.TempHighResolution, st.HumidityHighResolution, st.DeviceModel.DataLogCapacityBytes()).CapacitySamples;
+        int cap = memCap;
         double fillFrac = cap > 0 ? Math.Min(1.0, (double)st.SampleCount / cap) : 0.0;
         int fillPct = (int)Math.Round(fillFrac * 100.0);
         MemoryText.Text = $"{st.SampleCount} / {cap} ({fillPct}%)";
@@ -1035,24 +1026,31 @@ public partial class MainWindow : Window
         });
         if (file is null) return;
 
-        await using var stream = await file.OpenWriteAsync();
-        if (ext == ".xlsx")
+        try
         {
-            byte[] bytes = XlsxTemplateExporter.ExportTemplateWorkbook(data, _vm.TemperatureUnit, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift);
-            await stream.WriteAsync(bytes);
-        }
-        else
-        {
-            string csv = kind switch
+            await using var stream = await file.OpenWriteAsync();
+            if (ext == ".xlsx")
             {
-                "humidity" => CsvExporter.ExportHumidityCsv(data, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift),
-                "combined" => CsvExporter.ExportCombinedCsv(data, _vm.TemperatureUnit, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift),
-                _ => CsvExporter.ExportTemperatureCsv(data, _vm.TemperatureUnit)
-            };
-            using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(csv);
+                byte[] bytes = XlsxTemplateExporter.ExportTemplateWorkbook(data, _vm.TemperatureUnit, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift);
+                await stream.WriteAsync(bytes);
+            }
+            else
+            {
+                string csv = kind switch
+                {
+                    "humidity" => CsvExporter.ExportHumidityCsv(data, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift),
+                    "combined" => CsvExporter.ExportCombinedCsv(data, _vm.TemperatureUnit, _vm.FactoryHumidityCalibration, _vm.TempCompensatedHumidity, _vm.SaturationDriftCompensated, _vm.LimitSaturationDrift),
+                    _ => CsvExporter.ExportTemperatureCsv(data, _vm.TemperatureUnit)
+                };
+                using var writer = new StreamWriter(stream);
+                await writer.WriteAsync(csv);
+            }
+            _vm.ShowStatus($"Exported {file.Name}");
         }
-        _vm.ShowStatus($"Exported {file.Name}");
+        catch (Exception ex)
+        {
+            _vm.ErrorMessage = $"Export failed: {ex.Message}";
+        }
     }
 
     private static string FormatSpan(TimeSpan span)

@@ -15,18 +15,18 @@ struct MainWindowView: View {
     private var connectionColor: Color {
         if vm.isSimulatorMode { return .orange }
         if !vm.isAdapterConnected { return .red }
-        return vm.devices.contains(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ? .green : .yellow
+        return vm.devices.contains(where: \.isSupportedLogger) ? .green : .yellow
     }
 
     private var adapterTitle: String {
         if vm.isSimulatorMode { return "Simulator Mode" }
         if !vm.isAdapterConnected { return "No USB Adapter" }
-        return vm.devices.contains(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ? "DS9490R# Ready" : "Waiting for iButton"
+        return vm.devices.contains(where: \.isSupportedLogger) ? "DS9490R# Ready" : "Waiting for iButton"
     }
 
     private var toolbarDeviceLabel: String {
         guard let rom = vm.selectedROM else { return "No Adapter" }
-        if rom.familyCode == 0x01 || rom.familyCode == 0x81 { return "No Sensor" }
+        if rom.isAdapterID { return "No Sensor" }
         return vm.displayName(for: rom)
     }
 
@@ -238,8 +238,8 @@ struct MainWindowView: View {
                             showDevicePopover = false
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: (rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53) ? "thermometer.medium" : "cable.connector")
-                                    .foregroundStyle((rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53) ? Color.accentColor : .secondary)
+                                Image(systemName: rom.isSupportedLogger ? "thermometer.medium" : "cable.connector")
+                                    .foregroundStyle(rom.isSupportedLogger ? Color.accentColor : .secondary)
                                     .frame(width: 16)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(vm.displayName(for: rom))
@@ -329,9 +329,9 @@ struct MainWindowView: View {
     @ViewBuilder
     private var detailContent: some View {
         if let rom = vm.selectedROM {
-            if rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53 {
+            if rom.isSupportedLogger {
                 MissionTabView(vm: vm)
-            } else if rom.familyCode == 0x81 || rom.familyCode == 0x01 {
+            } else if rom.isAdapterID {
                 OnboardingSetupView(vm: vm, adapterROM: rom)
             } else {
                 DescriptionTabView(rom: rom)

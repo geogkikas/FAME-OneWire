@@ -36,13 +36,7 @@ struct MissionInspectorView: View {
 
     var body: some View {
         if let status {
-            let capacity = DS1923DataLogLayout(
-                tempEnabled: status.tempLoggingEnabled,
-                humidityEnabled: status.humidityLoggingEnabled,
-                tempHighRes: status.tempHighResolution,
-                humidityHighRes: status.humidityHighResolution,
-                totalBytes: status.deviceModel.dataLogCapacityBytes
-            ).capacitySamples
+            let capacity = status.capacitySamples
             let fillFraction = capacity > 0 ? min(1.0, Double(status.sampleCount) / Double(capacity)) : 0.0
             let fillPercent = Int(round(fillFraction * 100))
             let memoryTint: Color = status.rolloverOccurred ? .red : (fillFraction > 0.85 ? .orange : .accentColor)
@@ -51,7 +45,6 @@ struct MissionInspectorView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Section 1: POWER & CLOCK
                     collapsibleSection(title: "POWER & CLOCK", isExpanded: $showPowerSection) {
                         VStack(alignment: .leading, spacing: 8) {
                             if let battery {
@@ -91,7 +84,6 @@ struct MissionInspectorView: View {
                         let isActive = status.isMissionActive
                         let contentOpacity: Double = isActive ? 1.0 : 0.68
 
-                        // Section 2: ACTIVE MISSION / LAST MISSION
                         collapsibleSection(
                             title: isActive ? "ACTIVE MISSION" : "LAST MISSION",
                             badge: isActive
@@ -129,14 +121,12 @@ struct MissionInspectorView: View {
 
                         sectionDivider
 
-                        // Section 3: CHANNELS & ALARMS
                         collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
                             let tempEnabled = status.tempLoggingEnabled
                             let tempHigh = status.tempHighResolution
                             let tempOptions: [PillOption] = {
                                 if status.deviceModel.isDS1921 {
-                                    let label = status.deviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"
-                                    return [PillOption(label: label, isSelected: true, tint: nil)]
+                                    return [PillOption(label: status.deviceModel.ds1921ResolutionLabel, isSelected: true, tint: nil)]
                                 }
                                 return [
                                     PillOption(label: "Off", isSelected: !tempEnabled, tint: nil),
@@ -191,7 +181,6 @@ struct MissionInspectorView: View {
                         }
                         .opacity(contentOpacity)
 
-                        // Section 4: QUALITY CONTROL
                         if status.deviceModel.supportsHumidity, let summary {
                             sectionDivider
 

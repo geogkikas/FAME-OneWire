@@ -583,7 +583,7 @@ public static class HardwareDiagnosticRunner
                 }
             }
 
-            // Active 7: Cleanup (Stop & Halt) + Post-Snapshot
+            // Cleanup (Stop & Halt) + Post-Snapshot
             sw.Restart();
             try
             {

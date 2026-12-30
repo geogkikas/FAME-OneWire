@@ -7,7 +7,6 @@ public sealed class AppSettings
 {
     public string LastExportFolderPath { get; set; } = "";
     public string LastParticipantId { get; set; } = "";
-    public Guid? LastTurnaroundPresetId { get; set; }
     public Dictionary<string, string> SensorAliases { get; set; } = new();
     public List<StudyPreset> StudyPresets { get; set; } = StudyPreset.BuiltInDefaults.ToList();
     public bool FactoryHumidityCalibration { get; set; } = true;

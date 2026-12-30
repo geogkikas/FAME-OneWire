@@ -8,13 +8,7 @@ struct MissionKPIRowView: View {
     let unit: TemperatureUnit
 
     private var memoryCapacity: Int {
-        DS1923DataLogLayout(
-            tempEnabled: status.tempLoggingEnabled,
-            humidityEnabled: status.humidityLoggingEnabled,
-            tempHighRes: status.tempHighResolution,
-            humidityHighRes: status.humidityHighResolution,
-            totalBytes: status.deviceModel.dataLogCapacityBytes
-        ).capacitySamples
+        status.capacitySamples
     }
 
     var body: some View {

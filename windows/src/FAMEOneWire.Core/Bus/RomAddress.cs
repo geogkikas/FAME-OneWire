@@ -9,6 +9,10 @@ public sealed record RomAddress : IEquatable<RomAddress>
 
     public byte FamilyCode => WireBytes[0];
 
+    public bool IsSupportedLogger => FamilyCode is 0x41 or 0x21 or 0x53;
+
+    public bool IsAdapterId => FamilyCode is 0x01 or 0x81;
+
     /// <summary>MSB-first 16-char hex registration number (matches Maxim OneWireViewer).</summary>
     public string HexString { get; }
 

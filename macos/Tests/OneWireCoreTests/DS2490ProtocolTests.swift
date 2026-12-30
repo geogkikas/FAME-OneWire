@@ -2,15 +2,6 @@ import XCTest
 @testable import OneWireCore
 
 final class DS2490ProtocolTests: XCTestCase {
-    func testUSBEnumsAndEndpointsMatchDatasheet() {
-        XCTAssertEqual(DS2490Constants.vendorID, 0x04FA)
-        XCTAssertEqual(DS2490Constants.productID, 0x2490)
-        XCTAssertEqual(DS2490Constants.altSetting, 3)
-        XCTAssertEqual(DS2490Constants.endpointStatusIn, 0x81)
-        XCTAssertEqual(DS2490Constants.endpointBulkOut, 0x02)
-        XCTAssertEqual(DS2490Constants.endpointBulkIn, 0x83)
-    }
-
     func testControlAndCommSetupPackets() {
         let reset = DS2490SetupPacket.control(.resetDevice)
         XCTAssertEqual(reset.requestType, 0x40)

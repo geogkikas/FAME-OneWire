@@ -1,15 +1,19 @@
 import Foundation
 
 public enum XLSXTemplateExporter {
-    private static func numericString(_ value: Double) -> String {
-        let rounded = (value * 1000.0).rounded() / 1000.0
+    private static let numberFormatter: NumberFormatter = {
         let nf = NumberFormatter()
         nf.locale = Locale(identifier: "en_US_POSIX")
         nf.numberStyle = .decimal
         nf.usesGroupingSeparator = false
         nf.minimumFractionDigits = 0
         nf.maximumFractionDigits = 3
-        return nf.string(from: NSNumber(value: rounded)) ?? String(format: "%.3f", rounded)
+        return nf
+    }()
+
+    private static func numericString(_ value: Double) -> String {
+        let rounded = (value * 1000.0).rounded() / 1000.0
+        return numberFormatter.string(from: NSNumber(value: rounded)) ?? String(format: "%.3f", rounded)
     }
 
     private static func serialString(_ value: Double) -> String {

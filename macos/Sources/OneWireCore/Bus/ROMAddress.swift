@@ -11,6 +11,14 @@ public struct ROMAddress: Hashable, Sendable, Identifiable {
     public var familyCode: UInt8 { wireBytes[0] }
     public var crcByte: UInt8 { wireBytes[7] }
 
+    public var isSupportedLogger: Bool {
+        familyCode == 0x41 || familyCode == 0x21 || familyCode == 0x53
+    }
+
+    public var isAdapterID: Bool {
+        familyCode == 0x01 || familyCode == 0x81
+    }
+
     public var isValidCRC: Bool {
         OneWireCRC.crc8(Array(wireBytes[0..<7])) == wireBytes[7]
     }

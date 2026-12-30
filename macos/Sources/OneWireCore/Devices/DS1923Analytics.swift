@@ -255,15 +255,27 @@ public extension DS1923MissionConfig {
     }
 
     var maxDurationSeconds: TimeInterval {
-        TimeInterval(maxSamples * effectiveSampleRateSeconds)
+        maxDurationSeconds(for: .ds1923)
+    }
+
+    func maxDurationSeconds(for model: ThermochronModel) -> TimeInterval {
+        TimeInterval(maxSamples(for: model) * effectiveSampleRateSeconds)
     }
 
     func estimatedEndDate(from start: Date = Date()) -> Date {
-        start.addingTimeInterval(TimeInterval(max(0, startDelayMinutes) * 60) + maxDurationSeconds)
+        estimatedEndDate(from: start, for: .ds1923)
+    }
+
+    func estimatedEndDate(from start: Date = Date(), for model: ThermochronModel) -> Date {
+        start.addingTimeInterval(TimeInterval(max(0, startDelayMinutes) * 60) + maxDurationSeconds(for: model))
     }
 
     var formattedMaxDuration: String {
-        let totalMinutes = Int(maxDurationSeconds / 60)
+        formattedMaxDuration(for: .ds1923)
+    }
+
+    func formattedMaxDuration(for model: ThermochronModel) -> String {
+        let totalMinutes = Int(maxDurationSeconds(for: model) / 60)
         let days = totalMinutes / (24 * 60)
         let hours = (totalMinutes % (24 * 60)) / 60
         let minutes = totalMinutes % 60

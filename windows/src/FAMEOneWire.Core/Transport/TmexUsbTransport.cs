@@ -163,7 +163,7 @@ public sealed class TmexUsbTransport : IOneWireTransport
                     throw new OneWireException($"TMEX bus search failed (code {hasNext}).");
                 }
 
-                if (found.Count == 0)
+                if (!alarmingOnly && found.Count == 0)
                 {
                     CloseSessionCore();
                     _isConnected = false;
@@ -272,11 +272,17 @@ public sealed class TmexUsbTransport : IOneWireTransport
                 TmexNative.TMOneWireLevel(h, TmexNative.LevelSet, TmexNative.LevelStrongPullup, TmexNative.PrimedNone);
                 return h;
             }, ct);
-            await Task.Delay(milliseconds, ct);
-            await Task.Run(() =>
+            try
             {
-                TmexNative.TMOneWireLevel(handle, TmexNative.LevelSet, TmexNative.LevelNormal, TmexNative.PrimedNone);
-            }, CancellationToken.None);
+                await Task.Delay(milliseconds, ct);
+            }
+            finally
+            {
+                await Task.Run(() =>
+                {
+                    TmexNative.TMOneWireLevel(handle, TmexNative.LevelSet, TmexNative.LevelNormal, TmexNative.PrimedNone);
+                }, CancellationToken.None);
+            }
         }
         finally
         {

@@ -38,7 +38,6 @@ struct HardwareDiagnosticsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Header
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Hardware Diagnostics & Capture")
@@ -59,7 +58,6 @@ struct HardwareDiagnosticsSheet: View {
 
             Divider()
 
-            // Mode Picker
             Picker("Diagnostic Mode", selection: $mode) {
                 Text("Safe Read-Only Snapshot").tag(DiagnosticMode.readOnly)
                 Text("Full Active Self-Test").tag(DiagnosticMode.activeFull)
@@ -87,7 +85,6 @@ struct HardwareDiagnosticsSheet: View {
                 .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            // Action Row
             HStack(spacing: 10) {
                 Button {
                     Task { await executeDiagnostics() }
@@ -121,7 +118,6 @@ struct HardwareDiagnosticsSheet: View {
                 }
             }
 
-            // Results Checklist
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     if checks.isEmpty {
@@ -165,7 +161,6 @@ struct HardwareDiagnosticsSheet: View {
 
             Divider()
 
-            // Footer
             HStack(spacing: 10) {
                 Button {
                     if let report {

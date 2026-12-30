@@ -49,8 +49,6 @@ public sealed record MissionSummary(
     double? RhMax,
     double? RhMean,
     double? RhSD,
-    double? DewPointMeanC,
-    double? DewPointMaxC,
     int TempAlarmBreachCount,
     int RhAlarmBreachCount,
     int Over100RhCount,
@@ -61,15 +59,6 @@ public sealed record MissionSummary(
     double? RhQ75 = null)
 {
     public TimeSpan? Span => (FirstTimestamp, LastTimestamp) is (DateTimeOffset a, DateTimeOffset b) ? b - a : null;
-
-    public static double? DewPointCelsius(double tempC, double rh)
-    {
-        if (rh <= 0 || rh > 100.0) return null;
-        const double a = 17.625;
-        const double b = 243.04;
-        double alpha = Math.Log(rh / 100.0) + (a * tempC) / (b + tempC);
-        return (b * alpha) / (a - alpha);
-    }
 
     public static MissionSummary Compute(
         MissionData data,
@@ -92,7 +81,6 @@ public sealed record MissionSummary(
         var evals = data.EvaluatedHumidityValues(factoryCalibrated, tempCompensated, saturationDriftCompensated, limitSaturationDrift);
         var rhs = new List<double>();
         int over100 = 0, neg = 0, rhBreaches = 0;
-        var dewPoints = new List<double>();
 
         for (int i = 0; i < data.Samples.Count; i++)
         {
@@ -104,11 +92,6 @@ public sealed record MissionSummary(
             rhs.Add(rh);
             if (data.Status.HumidityAlarmLow is double hLow && rh < hLow) rhBreaches++;
             else if (data.Status.HumidityAlarmHigh is double hHigh && rh > hHigh) rhBreaches++;
-
-            if (data.Samples[i].CalibratedTemperatureC is double tC && DewPointCelsius(tC, rh) is double dp)
-            {
-                dewPoints.Add(dp);
-            }
         }
 
         static double? Percentile(double p, double[] sorted)
@@ -143,8 +126,6 @@ public sealed record MissionSummary(
             LastTimestamp: data.Samples.LastOrDefault()?.Timestamp,
             TempMin: tStats.min, TempMax: tStats.max, TempMean: tStats.mean, TempSD: tStats.sd,
             RhMin: rStats.min, RhMax: rStats.max, RhMean: rStats.mean, RhSD: rStats.sd,
-            DewPointMeanC: dewPoints.Count > 0 ? dewPoints.Average() : null,
-            DewPointMaxC: dewPoints.Count > 0 ? dewPoints.Max() : null,
             TempAlarmBreachCount: tempBreaches,
             RhAlarmBreachCount: rhBreaches,
             Over100RhCount: over100,

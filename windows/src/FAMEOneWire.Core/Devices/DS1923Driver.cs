@@ -57,7 +57,7 @@ public sealed class DS1923Driver : IThermochronDriver
 
                 return data;
             }
-            catch (Exception) when (attempt < MaxPageRetries)
+            catch (Exception ex) when (ex is not OperationCanceledException && attempt < MaxPageRetries)
             {
                 if (!isSim)
                 {
@@ -318,7 +318,7 @@ public sealed class DS1923Driver : IThermochronDriver
                 if ((page16[0x15] & 0x02) == 0)
                     return;
             }
-            catch { }
+            catch (Exception ex) when (ex is not OperationCanceledException) { }
 
             if (attempt < 4 && !isSim)
                 await Task.Delay(500, ct);
@@ -351,9 +351,9 @@ public sealed class DS1923Driver : IThermochronDriver
             throw new OneWireException("At least one channel must be enabled.");
 
         int rateSec = config.EffectiveSampleRateSeconds;
-        await StopMissionAsync(ct);
         await ClearMemoryAsync(ct);
-        await SyncClockAsync(DateTimeOffset.Now, ct);
+        if (config.SynchronizeClock)
+            await SyncClockAsync(DateTimeOffset.Now, ct);
 
         byte[] page16 = await ReadMemoryPageAsync(16, ct);
         bool useSeconds = (rateSec % 60 != 0) || (rateSec < 60);
