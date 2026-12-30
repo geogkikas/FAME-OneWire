@@ -608,13 +608,18 @@ public enum HardwareDiagnosticRunner {
                 let diffT = abs(avgT - live.temperatureC)
                 var ok = diffT <= 1.5
                 var detail = String(format: "Live %.2f°C vs Logged %.2f°C (Δ%.2f°C)", live.temperatureC, avgT, diffT)
-                if model.supportsHumidity {
-                    let rhs = samples.compactMap(\.rawHumidityPercent)
+                if model.supportsHumidity, let hrm = highResMission {
+                    let rhs = hrm.evaluatedHumidityValues(
+                        factoryCalibrated: true,
+                        tempCompensated: false,
+                        saturationDriftCompensated: false,
+                        limitSaturationDrift: true
+                    ).compactMap { $0?.value }
                     if !rhs.isEmpty {
                         let avgH = rhs.reduce(0, +) / Double(rhs.count)
                         let diffH = abs(avgH - live.humidityPercent)
-                        ok = ok && diffH <= 7.0
-                        detail += String(format: " | RH Live %.1f%% vs %.1f%% (Δ%.1f%%)", live.humidityPercent, avgH, diffH)
+                        ok = ok && diffH <= 3.0
+                        detail += String(format: " | RH Live %.1f%% vs Cal %.1f%% (Δ%.1f%%)", live.humidityPercent, avgH, diffH)
                     }
                 }
                 emit(DiagnosticCheck(id: "active_accuracy_crosscheck", title: "Active: Live vs Mission Cross-Check", status: ok ? .pass : .warn, durationMs: elapsedMs(since: tCross), detail: detail))

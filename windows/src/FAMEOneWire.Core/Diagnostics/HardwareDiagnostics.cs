@@ -329,13 +329,20 @@ public static class HardwareDiagnosticRunner
                 string detail = string.Format(CultureInfo.InvariantCulture, "Live {0:F2}°C vs Logged {1:F2}°C (Δ{2:F2}°C)", live.TemperatureC, avgT, diffT);
                 if (model.SupportsHumidity())
                 {
-                    var rhs = hrm.Samples.Where(s => s.RawHumidityPercent.HasValue).Select(s => s.RawHumidityPercent!.Value).ToList();
+                    var rhs = hrm.EvaluatedHumidityValues(
+                        factoryCalibrated: true,
+                        tempCompensated: false,
+                        saturationDriftCompensated: false,
+                        limitSaturationDrift: true)
+                        .Where(e => e?.Value is not null)
+                        .Select(e => e!.Value!.Value)
+                        .ToList();
                     if (rhs.Count > 0)
                     {
                         double avgH = rhs.Average();
                         double diffH = Math.Abs(avgH - live.HumidityPercent);
-                        ok = ok && diffH <= 7.0;
-                        detail += string.Format(CultureInfo.InvariantCulture, " | RH Live {0:F1}% vs {1:F1}% (Δ{2:F1}%)", live.HumidityPercent, avgH, diffH);
+                        ok = ok && diffH <= 3.0;
+                        detail += string.Format(CultureInfo.InvariantCulture, " | RH Live {0:F1}% vs Cal {1:F1}% (Δ{2:F1}%)", live.HumidityPercent, avgH, diffH);
                     }
                 }
                 Emit(new DiagnosticCheck("active_accuracy_crosscheck", "Active: Live vs Mission Cross-Check",
