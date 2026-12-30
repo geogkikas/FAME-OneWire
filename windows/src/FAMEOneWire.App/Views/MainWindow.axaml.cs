@@ -149,7 +149,7 @@ public partial class MainWindow : Window
             MissionStateIcon.Data = FindIcon("IconRecordCircle");
             MissionStateIcon.Foreground = Brush.Parse("#30D158");
             MissionStateTitle.Text = "Logging Active — Recording Live";
-            MissionStateDetail.Text = $"· Sampling every {st.SampleRateSeconds}s · Live updates enabled.";
+            MissionStateDetail.Text = $"· Sampling every {st.SampleRateSeconds}s · Click Refresh for latest readings.";
         }
         else
         {

@@ -108,7 +108,7 @@ struct MissionTabView: View {
             ? "Logging Active — Recording Live"
             : (status.sampleCount > 0 ? "Mission Stopped — Viewing Stored Data" : "No Active Mission — Sensor Idle")
         let detailText = isActive
-            ? "· Sampling every \(status.sampleRateSeconds)s · Live updates enabled."
+            ? "· Sampling every \(status.sampleRateSeconds)s · Click Refresh for latest readings."
             : "· This DS1923 is not currently recording new measurements."
 
         return HStack(spacing: 8) {

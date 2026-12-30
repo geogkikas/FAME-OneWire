@@ -381,8 +381,6 @@ final class OneWireViewModel {
                 selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
             } else if selectedROM == nil {
                 selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
-            } else if let driver = selectedDS1923Driver, missionData != nil {
-                await checkForNewMissionSamples(driver: driver)
             }
         } catch {
             await transport.close()
@@ -396,25 +394,6 @@ final class OneWireViewModel {
             memoryPages = []
             adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
             errorMessage = isSimulatorMode ? error.localizedDescription : nil
-        }
-    }
-
-    func checkForNewMissionSamples(driver: any ThermochronDriver) async {
-        guard !isBusy, !isRefreshingClock,
-              let currentStatus = missionData?.status,
-              currentStatus.isMissionActive else {
-            return
-        }
-        do {
-            let latest = try await driver.readStatus()
-            if latest.sampleCount != currentStatus.sampleCount
-                || latest.isMissionActive != currentStatus.isMissionActive
-                || latest.rolloverOccurred != currentStatus.rolloverOccurred {
-                await refreshMissionResults(driver: driver, silent: true)
-                showStatus("Updated: \(latest.sampleCount) samples logged")
-            }
-        } catch {
-            // Ignore transient background poll errors
         }
     }
 

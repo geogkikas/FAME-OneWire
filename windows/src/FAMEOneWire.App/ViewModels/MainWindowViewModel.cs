@@ -409,16 +409,6 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     SelectedRom = preferredLogger ?? found.FirstOrDefault();
                 }
-                else if (SelectedDriver is IThermochronDriver driver && MissionData is MissionData md && md.Status.IsMissionActive)
-                {
-                    var latest = await driver.ReadStatusAsync();
-                    if (latest.SampleCount != md.Status.SampleCount || latest.IsMissionActive != md.Status.IsMissionActive)
-                    {
-                        await RefreshMissionInternalAsync(driver, silent: true);
-                        await RefreshClockInternalAsync(driver);
-                        ShowStatus($"Updated: {latest.SampleCount} samples logged");
-                    }
-                }
             }
             catch (Exception ex)
             {
