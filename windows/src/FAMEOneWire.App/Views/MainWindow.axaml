@@ -10,15 +10,63 @@
         MinWidth="1020" MinHeight="650"
         Background="#28282A">
   <Window.Styles>
-    <Style Selector="Border.artwork-pulse">
-      <Setter Property="BorderBrush" Value="#300A84FF" />
+    <Style Selector="Border.artwork-card">
+      <Setter Property="BorderBrush" Value="#350A84FF" />
+    </Style>
+    <Style Selector="Image.anim-dongle">
+      <Setter Property="RenderTransform">
+        <TranslateTransform X="-11.2" Y="4.9" />
+      </Setter>
       <Style.Animations>
-        <Animation Duration="0:0:2.2" IterationCount="INFINITE" PlaybackDirection="Alternate">
+        <Animation Duration="0:0:2.9" IterationCount="INFINITE" Easing="CubicEaseInOut">
           <KeyFrame Cue="0%">
-            <Setter Property="Opacity" Value="0.93" />
+            <Setter Property="TranslateTransform.X" Value="-11.2" />
+            <Setter Property="TranslateTransform.Y" Value="4.9" />
+          </KeyFrame>
+          <KeyFrame Cue="15.5%">
+            <Setter Property="TranslateTransform.X" Value="-11.2" />
+            <Setter Property="TranslateTransform.Y" Value="4.9" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="TranslateTransform.X" Value="65.2" />
+            <Setter Property="TranslateTransform.Y" Value="-28.1" />
+          </KeyFrame>
+          <KeyFrame Cue="81%">
+            <Setter Property="TranslateTransform.X" Value="65.2" />
+            <Setter Property="TranslateTransform.Y" Value="-28.1" />
           </KeyFrame>
           <KeyFrame Cue="100%">
-            <Setter Property="Opacity" Value="1.0" />
+            <Setter Property="TranslateTransform.X" Value="-11.2" />
+            <Setter Property="TranslateTransform.Y" Value="4.9" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Image.anim-ibutton">
+      <Setter Property="RenderTransform">
+        <TranslateTransform X="0" Y="0" />
+      </Setter>
+      <Style.Animations>
+        <Animation Duration="0:0:2.9" IterationCount="INFINITE" Easing="CubicEaseInOut">
+          <KeyFrame Cue="0%">
+            <Setter Property="TranslateTransform.X" Value="0" />
+            <Setter Property="TranslateTransform.Y" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="15.5%">
+            <Setter Property="TranslateTransform.X" Value="0" />
+            <Setter Property="TranslateTransform.Y" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="TranslateTransform.X" Value="-2.0" />
+            <Setter Property="TranslateTransform.Y" Value="67.9" />
+          </KeyFrame>
+          <KeyFrame Cue="81%">
+            <Setter Property="TranslateTransform.X" Value="-2.0" />
+            <Setter Property="TranslateTransform.Y" Value="67.9" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="TranslateTransform.X" Value="0" />
+            <Setter Property="TranslateTransform.Y" Value="0" />
           </KeyFrame>
         </Animation>
       </Style.Animations>
@@ -221,8 +269,12 @@
       <Border IsVisible="{Binding ShowNoAdapterScreen}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Classes="card" Padding="20" Width="540">
         <StackPanel Spacing="16" HorizontalAlignment="Center">
-          <Border Classes="artwork-pulse" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500">
-            <Image Source="/Assets/empty_no_adapter.jpg" Stretch="Uniform" />
+          <Border Classes="artwork-card" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500" Height="281.25">
+            <Grid Width="500" Height="281.25" ClipToBounds="True">
+              <Image Source="/Assets/empty_no_adapter_base.jpg" Stretch="Fill" />
+              <Image Classes="anim-dongle" Source="/Assets/empty_no_adapter_dongle.png" Stretch="Fill" />
+              <Image Source="/Assets/empty_no_adapter_laptop_overlay.png" Stretch="Fill" />
+            </Grid>
           </Border>
           <StackPanel Spacing="6" HorizontalAlignment="Center">
             <TextBlock Text="Connect USB Reader" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
@@ -257,8 +309,11 @@
               <TextBlock Text="DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
-          <Border Classes="artwork-pulse" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500">
-            <Image Source="/Assets/empty_place_ibutton.jpg" Stretch="Uniform" />
+          <Border Classes="artwork-card" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500" Height="281.25">
+            <Grid Width="500" Height="281.25" ClipToBounds="True">
+              <Image Source="/Assets/empty_place_ibutton_base.jpg" Stretch="Fill" />
+              <Image Classes="anim-ibutton" Source="/Assets/empty_place_ibutton_can.png" Stretch="Fill" />
+            </Grid>
           </Border>
           <StackPanel Spacing="6" HorizontalAlignment="Center">
             <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />

@@ -35,7 +35,7 @@ mkdir -p "$APP_BUNDLE/Contents/Resources"
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
-for img in empty_no_adapter.jpg empty_place_ibutton.jpg; do
+for img in empty_no_adapter_base.jpg empty_no_adapter_dongle.png empty_no_adapter_laptop_overlay.png empty_place_ibutton_base.jpg empty_place_ibutton_can.png; do
     if [[ -f "$ROOT_DIR/Resources/$img" ]]; then
         cp "$ROOT_DIR/Resources/$img" "$APP_BUNDLE/Contents/Resources/$img"
     fi
@@ -82,6 +82,15 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# Stamp the host macOS SDK version while keeping minos 14.0 so macOS 26/27 activates
+# native Liquid Glass toolbar pills instead of macOS 14 compatibility rendering.
+SDK_VERSION="$(xcrun --show-sdk-version 2>/dev/null || echo 14.0)"
+if command -v vtool >/dev/null 2>&1; then
+    vtool -set-build-version macos 14.0 "$SDK_VERSION" -replace \
+        -output "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME" \
+        "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME"
+fi
 
 echo "==> Signing $APP_BUNDLE (ad-hoc)..."
 codesign --force --deep --sign - "$APP_BUNDLE"

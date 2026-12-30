@@ -332,7 +332,7 @@ struct MainWindowView: View {
             VStack {
                 Spacer()
                 VStack(spacing: 16) {
-                    OnboardingArtworkView(imageName: "empty_no_adapter")
+                    OnboardingArtworkView(kind: .connectUSBReader)
 
                     VStack(spacing: 6) {
                         Text("Connect USB Reader")

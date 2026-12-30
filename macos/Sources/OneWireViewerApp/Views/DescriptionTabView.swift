@@ -29,7 +29,7 @@ struct DescriptionTabView: View {
                 .padding(.vertical, 4)
                 .background(Color.green.opacity(colorScheme == .dark ? 0.16 : 0.12), in: Capsule())
 
-                OnboardingArtworkView(imageName: "empty_place_ibutton")
+                OnboardingArtworkView(kind: .placeIButton)
 
                 VStack(spacing: 6) {
                     Text("Place an iButton on the Probe")
