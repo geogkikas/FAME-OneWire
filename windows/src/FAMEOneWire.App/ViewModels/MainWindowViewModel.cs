@@ -158,6 +158,9 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsDS1921 => SelectedRom?.FamilyCode == 0x21;
     public bool IsDS1925 => SelectedRom?.FamilyCode == 0x53;
 
+    public bool ShowOnboardingScreen =>
+        !HasSupportedLoggerSelected;
+
     public bool ShowNoAdapterScreen =>
         SelectedRom is null;
 
@@ -267,6 +270,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ToolbarDeviceLabel));
         OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(ShowOnboardingScreen));
         OnPropertyChanged(nameof(ShowNoAdapterScreen));
         OnPropertyChanged(nameof(HasSupportedLoggerSelected));
         OnPropertyChanged(nameof(HasSelectedAlias));

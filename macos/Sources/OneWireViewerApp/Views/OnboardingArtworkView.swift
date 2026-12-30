@@ -6,9 +6,16 @@ enum OnboardingAnimationKind {
     case placeIButton
 }
 
+enum OnboardingAnimationMode: Equatable {
+    case animating
+    case poised
+    case seated
+}
+
 struct OnboardingArtworkView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let kind: OnboardingAnimationKind
+    var mode: OnboardingAnimationMode = .animating
 
     private let baseImage: NSImage?
     private let movingImage: NSImage?
@@ -17,8 +24,9 @@ struct OnboardingArtworkView: View {
 
     private static let cycleDuration: Double = 2.9
 
-    init(kind: OnboardingAnimationKind) {
+    init(kind: OnboardingAnimationKind, mode: OnboardingAnimationMode = .animating) {
         self.kind = kind
+        self.mode = mode
         switch kind {
         case .connectUSBReader:
             self.baseImage = Self.loadImage(name: "empty_no_adapter_base", ext: "jpg")
@@ -63,10 +71,18 @@ struct OnboardingArtworkView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let state: (progress: Double, glow: Double) = reduceMotion
-                ? (0.0, 0.0)
-                : Self.timelineState(elapsed: max(0.0, context.date.timeIntervalSince(startTime)))
+        TimelineView(.animation(paused: reduceMotion || mode != .animating)) { context in
+            let state: (progress: Double, glow: Double) = {
+                switch mode {
+                case .poised:
+                    return (0.0, 0.0)
+                case .seated:
+                    return (1.0, 0.0)
+                case .animating:
+                    if reduceMotion { return (0.0, 0.0) }
+                    return Self.timelineState(elapsed: max(0.0, context.date.timeIntervalSince(startTime)))
+                }
+            }()
 
             GeometryReader { geo in
                 let w = geo.size.width
@@ -103,19 +119,10 @@ struct OnboardingArtworkView: View {
                 .clipped()
             }
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(
-                        Color.accentColor.opacity(0.14 + 0.30 * state.glow),
-                        lineWidth: 1
-                    )
-            )
-            .shadow(
-                color: Color.accentColor.opacity(0.06 + 0.18 * state.glow),
-                radius: 6 + 10 * state.glow,
-                x: 0,
-                y: 2
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
             )
         }
     }

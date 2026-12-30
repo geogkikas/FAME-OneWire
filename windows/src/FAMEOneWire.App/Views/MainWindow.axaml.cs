@@ -65,6 +65,8 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.BatteryEstimate)
             or nameof(MainWindowViewModel.IsAdapterConnected)
             or nameof(MainWindowViewModel.SelectedRom)
+            or nameof(MainWindowViewModel.ShowNoAdapterScreen)
+            or nameof(MainWindowViewModel.IsWaitingForSensor)
             or nameof(MainWindowViewModel.HasSupportedLoggerSelected)
             or nameof(MainWindowViewModel.TimeWindow)
             or nameof(MainWindowViewModel.ChartLayoutMode)
@@ -83,6 +85,82 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateOnboardingVisuals(bool isAdapterConnected)
+    {
+        if (isAdapterConnected)
+        {
+            Step1Card.BorderBrush = Brush.Parse("#7330D158");
+            Step1Card.Opacity = 0.90;
+            Step1Badge.Background = Brush.Parse("#2430D158");
+            Step1NumberText.IsVisible = false;
+            Step1CheckIcon.IsVisible = true;
+            Step1TitleText.Text = "USB Reader Connected";
+            Step1StatusPill.Background = Brush.Parse("#2430D158");
+            Step1StatusPillText.Text = "Connected";
+            Step1StatusPillText.Foreground = Brush.Parse("#30D158");
+            Step1ActiveFooter.IsVisible = false;
+            Step1DoneFooter.IsVisible = true;
+
+            DongleSpriteImage.Classes.Remove("anim-dongle-active");
+            if (!DongleSpriteImage.Classes.Contains("anim-dongle-seated"))
+                DongleSpriteImage.Classes.Add("anim-dongle-seated");
+
+            StepConnectorBadge.Background = Brush.Parse("#2430D158");
+            StepConnectorIcon.Foreground = Brush.Parse("#30D158");
+
+            Step2Card.BorderBrush = Brush.Parse("#8C0A84FF");
+            Step2Card.BorderThickness = new Thickness(1.5);
+            Step2Card.Opacity = 1.0;
+            Step2Badge.Background = Brush.Parse("#0A84FF");
+            Step2NumberText.Foreground = Brushes.White;
+            Step2StatusPill.Background = Brush.Parse("#260A84FF");
+            Step2StatusPillText.Text = "Waiting";
+            Step2StatusPillText.Foreground = Brush.Parse("#0A84FF");
+            Step2PendingFooter.IsVisible = false;
+            Step2ActiveFooter.IsVisible = true;
+
+            IButtonSpriteImage.Classes.Remove("anim-ibutton-poised");
+            if (!IButtonSpriteImage.Classes.Contains("anim-ibutton-active"))
+                IButtonSpriteImage.Classes.Add("anim-ibutton-active");
+        }
+        else
+        {
+            Step1Card.BorderBrush = Brush.Parse("#8C0A84FF");
+            Step1Card.Opacity = 1.0;
+            Step1Badge.Background = Brush.Parse("#0A84FF");
+            Step1NumberText.IsVisible = true;
+            Step1CheckIcon.IsVisible = false;
+            Step1TitleText.Text = "Connect USB Reader";
+            Step1StatusPill.Background = Brush.Parse("#260A84FF");
+            Step1StatusPillText.Text = "Active";
+            Step1StatusPillText.Foreground = Brush.Parse("#0A84FF");
+            Step1ActiveFooter.IsVisible = true;
+            Step1DoneFooter.IsVisible = false;
+
+            DongleSpriteImage.Classes.Remove("anim-dongle-seated");
+            if (!DongleSpriteImage.Classes.Contains("anim-dongle-active"))
+                DongleSpriteImage.Classes.Add("anim-dongle-active");
+
+            StepConnectorBadge.Background = Brush.Parse("#248E8E93");
+            StepConnectorIcon.Foreground = Brush.Parse("#8E8E93");
+
+            Step2Card.BorderBrush = Brush.Parse("#464649");
+            Step2Card.BorderThickness = new Thickness(0.75);
+            Step2Card.Opacity = 0.48;
+            Step2Badge.Background = Brush.Parse("#388E8E93");
+            Step2NumberText.Foreground = Brush.Parse("#AEAEB2");
+            Step2StatusPill.Background = Brush.Parse("#248E8E93");
+            Step2StatusPillText.Text = "Next";
+            Step2StatusPillText.Foreground = Brush.Parse("#AEAEB2");
+            Step2PendingFooter.IsVisible = true;
+            Step2ActiveFooter.IsVisible = false;
+
+            IButtonSpriteImage.Classes.Remove("anim-ibutton-active");
+            if (!IButtonSpriteImage.Classes.Contains("anim-ibutton-poised"))
+                IButtonSpriteImage.Classes.Add("anim-ibutton-poised");
+        }
+    }
+
     private static StreamGeometry? FindIcon(string key) =>
         Application.Current?.TryFindResource(key, out object? res) == true ? res as StreamGeometry : null;
 
@@ -98,6 +176,8 @@ public partial class MainWindow : Window
         ConnectionDot.Fill = _vm.IsSimulatorMode
             ? Brush.Parse("#FF9F0A")
             : (!_vm.IsAdapterConnected ? Brush.Parse("#FF453A") : (_vm.HasSupportedLoggerSelected ? Brush.Parse("#30D158") : Brush.Parse("#FFD60A")));
+
+        UpdateOnboardingVisuals(_vm.IsWaitingForSensor);
 
         DeviceRomHeader.Text = _vm.SelectedRom?.HexString ?? "";
         DriftText.Text = string.IsNullOrEmpty(_vm.ClockDriftText) ? "—" : _vm.ClockDriftText;

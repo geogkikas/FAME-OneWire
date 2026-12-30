@@ -11,38 +11,44 @@
         Background="#28282A">
   <Window.Styles>
     <Style Selector="Border.artwork-card">
-      <Setter Property="BorderBrush" Value="#350A84FF" />
+      <Setter Property="BorderBrush" Value="#20FFFFFF" />
+      <Setter Property="BorderThickness" Value="0.5" />
     </Style>
-    <Style Selector="Image.anim-dongle">
+    <Style Selector="Image.anim-dongle-active">
       <Setter Property="RenderTransform">
-        <TranslateTransform X="-11.2" Y="4.9" />
+        <TranslateTransform X="-8.9" Y="3.9" />
       </Setter>
       <Style.Animations>
         <Animation Duration="0:0:2.9" IterationCount="INFINITE" Easing="CubicEaseInOut">
           <KeyFrame Cue="0%">
-            <Setter Property="TranslateTransform.X" Value="-11.2" />
-            <Setter Property="TranslateTransform.Y" Value="4.9" />
+            <Setter Property="TranslateTransform.X" Value="-8.9" />
+            <Setter Property="TranslateTransform.Y" Value="3.9" />
           </KeyFrame>
           <KeyFrame Cue="15.5%">
-            <Setter Property="TranslateTransform.X" Value="-11.2" />
-            <Setter Property="TranslateTransform.Y" Value="4.9" />
+            <Setter Property="TranslateTransform.X" Value="-8.9" />
+            <Setter Property="TranslateTransform.Y" Value="3.9" />
           </KeyFrame>
           <KeyFrame Cue="50%">
-            <Setter Property="TranslateTransform.X" Value="65.2" />
-            <Setter Property="TranslateTransform.Y" Value="-28.1" />
+            <Setter Property="TranslateTransform.X" Value="52.1" />
+            <Setter Property="TranslateTransform.Y" Value="-22.5" />
           </KeyFrame>
           <KeyFrame Cue="81%">
-            <Setter Property="TranslateTransform.X" Value="65.2" />
-            <Setter Property="TranslateTransform.Y" Value="-28.1" />
+            <Setter Property="TranslateTransform.X" Value="52.1" />
+            <Setter Property="TranslateTransform.Y" Value="-22.5" />
           </KeyFrame>
           <KeyFrame Cue="100%">
-            <Setter Property="TranslateTransform.X" Value="-11.2" />
-            <Setter Property="TranslateTransform.Y" Value="4.9" />
+            <Setter Property="TranslateTransform.X" Value="-8.9" />
+            <Setter Property="TranslateTransform.Y" Value="3.9" />
           </KeyFrame>
         </Animation>
       </Style.Animations>
     </Style>
-    <Style Selector="Image.anim-ibutton">
+    <Style Selector="Image.anim-dongle-seated">
+      <Setter Property="RenderTransform">
+        <TranslateTransform X="52.1" Y="-22.5" />
+      </Setter>
+    </Style>
+    <Style Selector="Image.anim-ibutton-active">
       <Setter Property="RenderTransform">
         <TranslateTransform X="0" Y="0" />
       </Setter>
@@ -57,12 +63,12 @@
             <Setter Property="TranslateTransform.Y" Value="0" />
           </KeyFrame>
           <KeyFrame Cue="50%">
-            <Setter Property="TranslateTransform.X" Value="-2.0" />
-            <Setter Property="TranslateTransform.Y" Value="67.9" />
+            <Setter Property="TranslateTransform.X" Value="-1.6" />
+            <Setter Property="TranslateTransform.Y" Value="54.3" />
           </KeyFrame>
           <KeyFrame Cue="81%">
-            <Setter Property="TranslateTransform.X" Value="-2.0" />
-            <Setter Property="TranslateTransform.Y" Value="67.9" />
+            <Setter Property="TranslateTransform.X" Value="-1.6" />
+            <Setter Property="TranslateTransform.Y" Value="54.3" />
           </KeyFrame>
           <KeyFrame Cue="100%">
             <Setter Property="TranslateTransform.X" Value="0" />
@@ -70,6 +76,11 @@
           </KeyFrame>
         </Animation>
       </Style.Animations>
+    </Style>
+    <Style Selector="Image.anim-ibutton-poised">
+      <Setter Property="RenderTransform">
+        <TranslateTransform X="0" Y="0" />
+      </Setter>
     </Style>
   </Window.Styles>
 
@@ -265,67 +276,114 @@
     <Grid>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" Height="3" ZIndex="10" />
 
-      <!-- Empty State 1: No USB Adapter -->
-      <Border IsVisible="{Binding ShowNoAdapterScreen}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="20" Width="540">
-        <StackPanel Spacing="16" HorizontalAlignment="Center">
-          <Border Classes="artwork-card" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500" Height="281.25">
-            <Grid Width="500" Height="281.25" ClipToBounds="True">
-              <Image Source="/Assets/empty_no_adapter_base.jpg" Stretch="Fill" />
-              <Image Classes="anim-dongle" Source="/Assets/empty_no_adapter_dongle.png" Stretch="Fill" />
-              <Image Source="/Assets/empty_no_adapter_laptop_overlay.png" Stretch="Fill" />
-            </Grid>
-          </Border>
-          <StackPanel Spacing="6" HorizontalAlignment="Center">
-            <TextBlock Text="Connect USB Reader" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-              <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
-              <TextBlock Text="Listening for DS9490R# USB adapter…" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
-            </StackPanel>
-          </StackPanel>
-          <TextBlock Text="{Binding ErrorMessage}"
-                     IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     Foreground="#FF9F0A" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" />
-          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-            <Button Command="{Binding ReconnectTransportCommand}" Padding="12,6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" />
-                <TextBlock Text="Retry Connection" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Content="Enable Simulator Mode" Click="OnEnableSimulatorClick" Name="EmptySimButton"
-                    Background="#0A84FF" Foreground="White" Padding="12,6" />
-          </StackPanel>
+      <!-- Unified Progressive 2-Step Onboarding Screen (Option A) -->
+      <StackPanel IsVisible="{Binding ShowOnboardingScreen}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Spacing="22" Width="900">
+        <StackPanel Spacing="6" HorizontalAlignment="Center">
+          <TextBlock Text="Connect Your iButton Logger" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="Follow the two steps below to start reading and configuring sensors."
+                     FontSize="13" Foreground="#98989D" HorizontalAlignment="Center" />
         </StackPanel>
-      </Border>
 
-      <!-- Empty State 2: Adapter Connected, Waiting for iButton -->
-      <Border IsVisible="{Binding IsWaitingForSensor}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="20" Width="540">
-        <StackPanel Spacing="16" HorizontalAlignment="Center">
-          <Border Background="#1B3B2B" CornerRadius="12" Padding="10,4" HorizontalAlignment="Center">
+        <Grid ColumnDefinitions="*,Auto,*">
+          <!-- Step 1 Card: Connect USB Reader -->
+          <Border Grid.Column="0" Name="Step1Card" Background="#323234"
+                  BorderBrush="#8C0A84FF" BorderThickness="1.5" CornerRadius="16" Padding="14" Width="420">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Grid.Column="0" Name="Step1Badge" Width="20" Height="20" CornerRadius="10" Background="#0A84FF" VerticalAlignment="Center">
+                  <Panel>
+                    <TextBlock Name="Step1NumberText" Text="1" FontSize="11" FontWeight="Bold" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <PathIcon Name="Step1CheckIcon" Data="{StaticResource IconCheckmark}" Width="11" Height="11"
+                              Foreground="#30D158" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Panel>
+                </Border>
+                <TextBlock Grid.Column="1" Name="Step1TitleText" Text="Connect USB Reader"
+                           FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <Border Grid.Column="2" Name="Step1StatusPill" Background="#260A84FF" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                  <TextBlock Name="Step1StatusPillText" Text="Active" FontSize="10" FontWeight="SemiBold" Foreground="#0A84FF" />
+                </Border>
+              </Grid>
+
+              <Border Classes="artwork-card" CornerRadius="10" ClipToBounds="True" Width="392" Height="220.5" HorizontalAlignment="Center">
+                <Grid Width="400" Height="225" ClipToBounds="True">
+                  <Image Source="/Assets/empty_no_adapter_base.jpg" Stretch="Fill" />
+                  <Image Name="DongleSpriteImage" Classes="anim-dongle-active" Source="/Assets/empty_no_adapter_dongle.png" Stretch="Fill" />
+                  <Image Source="/Assets/empty_no_adapter_laptop_overlay.png" Stretch="Fill" />
+                </Grid>
+              </Border>
+
+              <StackPanel Orientation="Horizontal" Spacing="6" Height="20" VerticalAlignment="Center">
+                <StackPanel Name="Step1ActiveFooter" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <ProgressBar IsIndeterminate="True" MinWidth="22" Width="22" Height="4" VerticalAlignment="Center" />
+                  <TextBlock Text="Listening for DS9490R# USB adapter…" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Name="Step1DoneFooter" Orientation="Horizontal" Spacing="6" IsVisible="False" VerticalAlignment="Center">
+                  <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding AdapterIdText}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Center Connector Arrow -->
+          <Border Grid.Column="1" Name="StepConnectorBadge" Width="28" Height="28" CornerRadius="14"
+                  Background="#248E8E93" Margin="14,0" VerticalAlignment="Center">
+            <PathIcon Name="StepConnectorIcon" Data="{StaticResource IconArrowRight}" Width="12" Height="12"
+                      Foreground="#8E8E93" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+
+          <!-- Step 2 Card: Place iButton on Probe -->
+          <Border Grid.Column="2" Name="Step2Card" Background="#323234" Opacity="0.48"
+                  BorderBrush="#464649" BorderThickness="0.75" CornerRadius="16" Padding="14" Width="420">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Grid.Column="0" Name="Step2Badge" Width="20" Height="20" CornerRadius="10" Background="#388E8E93" VerticalAlignment="Center">
+                  <TextBlock Name="Step2NumberText" Text="2" FontSize="11" FontWeight="Bold" Foreground="#AEAEB2"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Grid.Column="1" Text="Place iButton on Probe"
+                           FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <Border Grid.Column="2" Name="Step2StatusPill" Background="#248E8E93" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                  <TextBlock Name="Step2StatusPillText" Text="Next" FontSize="10" FontWeight="SemiBold" Foreground="#AEAEB2" />
+                </Border>
+              </Grid>
+
+              <Border Classes="artwork-card" CornerRadius="10" ClipToBounds="True" Width="392" Height="220.5" HorizontalAlignment="Center">
+                <Grid Width="400" Height="225" ClipToBounds="True">
+                  <Image Source="/Assets/empty_place_ibutton_base.jpg" Stretch="Fill" />
+                  <Image Name="IButtonSpriteImage" Classes="anim-ibutton-poised" Source="/Assets/empty_place_ibutton_can.png" Stretch="Fill" />
+                </Grid>
+              </Border>
+
+              <StackPanel Orientation="Horizontal" Spacing="6" Height="20" VerticalAlignment="Center">
+                <TextBlock Name="Step2PendingFooter" Text="Connect the USB reader first" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+                <StackPanel Name="Step2ActiveFooter" Orientation="Horizontal" Spacing="6" IsVisible="False" VerticalAlignment="Center">
+                  <ProgressBar IsIndeterminate="True" MinWidth="22" Width="22" Height="4" VerticalAlignment="Center" />
+                  <TextBlock Text="Scanning for iButton…" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <TextBlock Text="{Binding ErrorMessage}"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Foreground="#FF9F0A" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" />
+
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+          <Button Command="{Binding ReconnectTransportCommand}" IsVisible="{Binding ShowNoAdapterScreen}" Padding="12,6">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
-              <TextBlock Text="DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" />
+              <TextBlock Text="Retry Connection" VerticalAlignment="Center" />
             </StackPanel>
-          </Border>
-          <Border Classes="artwork-card" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500" Height="281.25">
-            <Grid Width="500" Height="281.25" ClipToBounds="True">
-              <Image Source="/Assets/empty_place_ibutton_base.jpg" Stretch="Fill" />
-              <Image Classes="anim-ibutton" Source="/Assets/empty_place_ibutton_can.png" Stretch="Fill" />
-            </Grid>
-          </Border>
-          <StackPanel Spacing="6" HorizontalAlignment="Center">
-            <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-              <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
-              <TextBlock Text="Scanning for iButton…" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
-            </StackPanel>
-          </StackPanel>
-          <Separator Background="#3E3E42" HorizontalAlignment="Stretch" />
-          <TextBlock Text="{Binding AdapterIdText}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center" />
+          </Button>
+          <Button Content="Enable Simulator Mode" Click="OnEnableSimulatorClick" Name="EmptySimButton"
+                  Background="#0A84FF" Foreground="White" Padding="12,6" />
         </StackPanel>
-      </Border>
+      </StackPanel>
 
       <!-- Logger Workspace (Mission + Inspector) -->
       <Grid IsVisible="{Binding HasSupportedLoggerSelected}" ColumnDefinitions="*,Auto">

@@ -325,71 +325,13 @@ struct MainWindowView: View {
         if let rom = vm.selectedROM {
             if rom.familyCode == 0x41 || rom.familyCode == 0x21 || rom.familyCode == 0x53 {
                 MissionTabView(vm: vm)
+            } else if rom.familyCode == 0x81 || rom.familyCode == 0x01 {
+                OnboardingSetupView(vm: vm, adapterROM: rom)
             } else {
                 DescriptionTabView(rom: rom)
             }
         } else {
-            VStack {
-                Spacer()
-                VStack(spacing: 16) {
-                    OnboardingArtworkView(kind: .connectUSBReader)
-
-                    VStack(spacing: 6) {
-                        Text("Connect USB Reader")
-                            .font(.title3.weight(.semibold))
-                        HStack(spacing: 6) {
-                            ProgressView()
-                                .controlSize(.mini)
-                            Text("Listening for DS9490R# USB adapter…")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    HStack(spacing: 10) {
-                        Button {
-                            Task { await vm.reconnectTransport() }
-                        } label: {
-                            Label("Retry Connection", systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.regular)
-
-                        #if DEBUG
-                        if !vm.isSimulatorMode {
-                            Button("Enable Simulator Mode") {
-                                vm.isSimulatorMode = true
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.regular)
-                        }
-                        #endif
-                    }
-                }
-                .padding(20)
-                .frame(maxWidth: 540)
-                .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(AppTheme.border(colorScheme), lineWidth: 0.5)
-                )
-                .padding(24)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func emptyStateStepRow(number: String, text: String) -> some View {
-        HStack(spacing: 10) {
-            Text(number)
-                .font(.caption.weight(.bold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 20, height: 20)
-                .background(Color.secondary.opacity(0.16), in: Circle())
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(.primary)
+            OnboardingSetupView(vm: vm, adapterROM: nil)
         }
     }
 
