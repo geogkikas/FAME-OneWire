@@ -54,7 +54,7 @@ struct MainWindowView: View {
                                 .fill(connectionColor)
                                 .frame(width: 8, height: 8)
                             Text(toolbarDeviceLabel)
-                                .fontWeight(.medium)
+                                .font(.system(size: 12.5, weight: .medium))
                             if vm.devices.count > 1 {
                                 Text("\(vm.devices.count)")
                                     .font(.caption2.monospacedDigit().weight(.semibold))
@@ -64,9 +64,10 @@ struct MainWindowView: View {
                                     .background(.quaternary, in: Capsule())
                             }
                             Image(systemName: "chevron.down")
-                                .font(.caption2)
+                                .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.secondary)
                         }
+                        .padding(.horizontal, 6)
                     }
                     .fixedSize()
                     #if DEBUG
@@ -86,10 +87,7 @@ struct MainWindowView: View {
                             await vm.refreshClock()
                         }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.clockwise")
-                            Text("Refresh")
-                        }
+                        toolbarLabel("Refresh", systemImage: "arrow.clockwise")
                     }
                     .fixedSize()
                     .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
@@ -99,10 +97,7 @@ struct MainWindowView: View {
                         Button {
                             vm.showCalibrationPopover.toggle()
                         } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "slider.horizontal.3")
-                                Text("Calibration")
-                            }
+                            toolbarLabel("Calibration", systemImage: "slider.horizontal.3")
                         }
                         .fixedSize()
                         .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
@@ -115,10 +110,7 @@ struct MainWindowView: View {
                     Button {
                         vm.showLiveCheckPopover.toggle()
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "thermometer.and.ellipsis")
-                            Text("Live Check")
-                        }
+                        toolbarLabel("Live Check", systemImage: "thermometer.and.ellipsis")
                     }
                     .fixedSize()
                     .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
@@ -134,10 +126,7 @@ struct MainWindowView: View {
                             vm.showInspector.toggle()
                         }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "sidebar.right")
-                            Text("Inspector")
-                        }
+                        toolbarLabel("Inspector", systemImage: "sidebar.right")
                     }
                     .fixedSize()
                     .disabled(vm.selectedDS1923Driver == nil)
@@ -164,6 +153,17 @@ struct MainWindowView: View {
                     Text("Set a custom label for \(rom.hexString).")
                 }
             }
+    }
+
+    private func toolbarLabel(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12.5, weight: .medium))
+                .frame(width: 15, height: 15, alignment: .center)
+            Text(title)
+                .font(.system(size: 12.5, weight: .medium))
+        }
+        .padding(.horizontal, 6)
     }
 
     private var deviceSwitcherPopover: some View {
