@@ -77,122 +77,138 @@ struct MissionInspectorView: View {
 
                     sectionDivider
 
-                    // Section 2: MISSION STATUS
-                    collapsibleSection(title: "MISSION STATUS", isExpanded: $showMissionSection) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Text("Memory")
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
-                                        .font(.system(size: 12.5).monospacedDigit().weight(.medium))
+                    if !status.isMissionActive && status.sampleCount == 0 {
+                        idleEmptyMissionBlock
+                    } else {
+                        let isActive = status.isMissionActive
+                        let contentOpacity: Double = isActive ? 1.0 : 0.68
+
+                        // Section 2: ACTIVE MISSION / LAST MISSION
+                        collapsibleSection(
+                            title: isActive ? "ACTIVE MISSION" : "LAST MISSION",
+                            badge: isActive
+                                ? (text: "Recording", color: .green, showDot: true)
+                                : (text: "Stopped", color: .orange, showDot: false),
+                            isExpanded: $showMissionSection
+                        ) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        Text("Memory")
+                                            .font(.system(size: 12.5))
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
+                                            .font(.system(size: 12.5).monospacedDigit().weight(.medium))
+                                    }
+                                    slimBar(fraction: fillFraction, tint: memoryTint)
+                                    if status.isMissionActive && remainingSamples > 0 {
+                                        Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
+                                            .font(.system(size: 11).monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
-                                slimBar(fraction: fillFraction, tint: memoryTint)
-                                if status.isMissionActive && remainingSamples > 0 {
-                                    Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
-                                        .font(.system(size: 11).monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.bottom, 4)
+                                .padding(.bottom, 4)
 
-                            kvRow("Sample Rate", "\(status.sampleRateSeconds)s")
-                            kvRow("Mission Start", status.missionStartDate.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
-                            kvRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
-                            rolloverRow(status: status)
-                            kvRow("Trigger", status.sutaEnabled ? (status.isWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate")
-                        }
-                    }
-
-                    sectionDivider
-
-                    // Section 3: CHANNELS & ALARMS
-                    collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
-                        let tempEnabled = status.tempLoggingEnabled
-                        let tempHigh = status.tempHighResolution
-                        let tempOptions: [(label: String, isSelected: Bool, tint: Color)] = {
-                            if status.deviceModel.isDS1921 {
-                                let label = status.deviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"
-                                return [(label, true, .green)]
-                            }
-                            return [
-                                ("Off", !tempEnabled, .red),
-                                ("0.5 °C", tempEnabled && !tempHigh, .orange),
-                                ("0.0625 °C", tempEnabled && tempHigh, .green)
-                            ]
-                        }()
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Temperature")
-                                    .font(.system(size: 12.5))
-                                    .foregroundStyle(.secondary)
-                                resolutionPillIndicator(tempOptions)
-                                kvRow(
-                                    "Temp Alarms",
-                                    alarmRangeText(
-                                        low: status.tempAlarmLow.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) },
-                                        high: status.tempAlarmHigh.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) }
-                                    ),
-                                    valueColor: (summary?.tempAlarmBreachCount ?? 0) > 0 ? .orange : nil
-                                )
-                            }
-
-                            if status.deviceModel.supportsHumidity {
-                                let rhEnabled = status.humidityLoggingEnabled
-                                let rhHigh = status.humidityHighResolution
-                                let rhOptions: [(label: String, isSelected: Bool, tint: Color)] = [
-                                    ("Off", !rhEnabled, .red),
-                                    ("0.6 %RH", rhEnabled && !rhHigh, .orange),
-                                    ("0.04 %RH", rhEnabled && rhHigh, .green)
-                                ]
-
-                                sectionDivider
-
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text("Humidity")
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(.secondary)
-                                    resolutionPillIndicator(rhOptions)
-                                    kvRow(
-                                        "RH Alarms",
-                                        alarmRangeText(
-                                            low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
-                                            high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
-                                        ),
-                                        valueColor: (summary?.rhAlarmBreachCount ?? 0) > 0 ? .orange : nil
-                                    )
-                                }
+                                kvRow("Sample Rate", "\(status.sampleRateSeconds)s")
+                                kvRow("Mission Start", status.missionStartDate.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
+                                kvRow("First Sample", status.firstSampleTimestamp.map { Self.statusDateFormatter.string(from: $0) } ?? "—")
+                                rolloverRow(status: status)
+                                kvRow("Trigger", status.sutaEnabled ? (status.isWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate")
                             }
                         }
-                    }
+                        .opacity(contentOpacity)
 
-                    // Section 4: QUALITY CONTROL
-                    if status.deviceModel.supportsHumidity, let summary {
                         sectionDivider
 
-                        collapsibleSection(title: "QUALITY CONTROL", isExpanded: $showQCSection) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                kvRow(
-                                    "Over 100 %RH",
-                                    "\(summary.over100RHCount) (\(limitSaturationDrift ? "clamped" : "raw"))"
-                                )
-                                kvRow(
-                                    "Invalid < 0 %RH",
-                                    "\(summary.negativeRHCount)",
-                                    valueColor: summary.negativeRHCount > 0 ? .orange : nil
-                                )
+                        // Section 3: CHANNELS & ALARMS
+                        collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
+                            let tempEnabled = status.tempLoggingEnabled
+                            let tempHigh = status.tempHighResolution
+                            let tempOptions: [(label: String, isSelected: Bool, tint: Color?)] = {
+                                if status.deviceModel.isDS1921 {
+                                    let label = status.deviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"
+                                    return [(label, true, nil)]
+                                }
+                                return [
+                                    ("Off", !tempEnabled, nil),
+                                    ("0.5 °C", tempEnabled && !tempHigh, nil),
+                                    ("0.0625 °C", tempEnabled && tempHigh, nil)
+                                ]
+                            }()
 
-                                if (summary.rhMax ?? 0) >= 95.0 || summary.negativeRHCount > 0 {
-                                    Label("Near-saturation or condensation detected.", systemImage: "drop.triangle")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.orange)
-                                        .padding(.top, 4)
-                                        .fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Temperature")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(.secondary)
+                                    resolutionPillIndicator(tempOptions)
+                                    kvRow(
+                                        "Temp Alarms",
+                                        alarmRangeText(
+                                            low: status.tempAlarmLow.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) },
+                                            high: status.tempAlarmHigh.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) }
+                                        ),
+                                        valueColor: (summary?.tempAlarmBreachCount ?? 0) > 0 ? .orange : nil
+                                    )
+                                }
+
+                                if status.deviceModel.supportsHumidity {
+                                    let rhEnabled = status.humidityLoggingEnabled
+                                    let rhHigh = status.humidityHighResolution
+                                    let rhOptions: [(label: String, isSelected: Bool, tint: Color?)] = [
+                                        ("Off", !rhEnabled, nil),
+                                        ("0.6 %RH", rhEnabled && !rhHigh, nil),
+                                        ("0.04 %RH", rhEnabled && rhHigh, nil)
+                                    ]
+
+                                    sectionDivider
+
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("Humidity")
+                                            .font(.system(size: 12.5))
+                                            .foregroundStyle(.secondary)
+                                        resolutionPillIndicator(rhOptions)
+                                        kvRow(
+                                            "RH Alarms",
+                                            alarmRangeText(
+                                                low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
+                                                high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
+                                            ),
+                                            valueColor: (summary?.rhAlarmBreachCount ?? 0) > 0 ? .orange : nil
+                                        )
+                                    }
                                 }
                             }
+                        }
+                        .opacity(contentOpacity)
+
+                        // Section 4: QUALITY CONTROL
+                        if status.deviceModel.supportsHumidity, let summary {
+                            sectionDivider
+
+                            collapsibleSection(title: "QUALITY CONTROL", isExpanded: $showQCSection) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    kvRow(
+                                        "Over 100 %RH",
+                                        "\(summary.over100RHCount) (\(limitSaturationDrift ? "clamped" : "raw"))"
+                                    )
+                                    kvRow(
+                                        "Invalid < 0 %RH",
+                                        "\(summary.negativeRHCount)",
+                                        valueColor: summary.negativeRHCount > 0 ? .orange : nil
+                                    )
+
+                                    if (summary.rhMax ?? 0) >= 95.0 || summary.negativeRHCount > 0 {
+                                        Label("Near-saturation or condensation detected.", systemImage: "drop.triangle")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.orange)
+                                            .padding(.top, 4)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                            .opacity(contentOpacity)
                         }
                     }
                 }
@@ -220,8 +236,28 @@ struct MissionInspectorView: View {
             .frame(height: 1)
     }
 
+    private var idleEmptyMissionBlock: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "pause.circle")
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(.secondary)
+            Text("No Active Mission")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+            Text("Sensor is idle with empty memory. Click New Mission to configure and start logging.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 36)
+        .frame(maxWidth: .infinity)
+    }
+
     private func collapsibleSection<Content: View>(
         title: String,
+        badge: (text: String, color: Color, showDot: Bool)? = nil,
         isExpanded: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) -> some View {
@@ -241,6 +277,21 @@ struct MissionInspectorView: View {
                         .tracking(0.5)
                         .foregroundStyle(.secondary)
                     Spacer()
+                    if let badge {
+                        HStack(spacing: 4) {
+                            if badge.showDot {
+                                Circle()
+                                    .fill(badge.color)
+                                    .frame(width: 5, height: 5)
+                            }
+                            Text(badge.text)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(badge.color)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(badge.color.opacity(colorScheme == .dark ? 0.16 : 0.12), in: Capsule())
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -311,7 +362,7 @@ struct MissionInspectorView: View {
     private func rolloverRow(status: DS1923Status) -> some View {
         let onLabel = status.rolloverOccurred ? "Occurred" : "On"
         let onSelected = status.rolloverEnabled || status.rolloverOccurred
-        let onTint: Color = status.rolloverOccurred ? .red : .orange
+        let onTint: Color? = status.rolloverOccurred ? .red : nil
 
         return HStack(alignment: .center, spacing: 8) {
             Text("Rollover")
@@ -319,7 +370,7 @@ struct MissionInspectorView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             resolutionPillIndicator([
-                ("Off", !onSelected, .green),
+                ("Off", !onSelected, nil),
                 (onLabel, onSelected, onTint)
             ])
             .frame(width: 128)
@@ -327,24 +378,30 @@ struct MissionInspectorView: View {
         .padding(.vertical, 3.5)
     }
 
-    private func resolutionPillIndicator(_ options: [(label: String, isSelected: Bool, tint: Color)]) -> some View {
+    private func resolutionPillIndicator(_ options: [(label: String, isSelected: Bool, tint: Color?)]) -> some View {
         HStack(spacing: 2) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
+                let activeFill: Color = opt.tint.map { $0.opacity(colorScheme == .dark ? 0.22 : 0.14) }
+                    ?? (colorScheme == .dark ? Color.white.opacity(0.14) : Color.primary.opacity(0.10))
+                let activeBorder: Color = opt.tint.map { $0.opacity(0.50) }
+                    ?? (colorScheme == .dark ? Color.white.opacity(0.28) : Color.primary.opacity(0.24))
+                let activeText: Color = opt.tint ?? .primary
+
                 Text(opt.label)
                     .font(.system(size: 10.5, weight: opt.isSelected ? .semibold : .medium).monospacedDigit())
-                    .foregroundStyle(opt.isSelected ? opt.tint : Color.secondary.opacity(0.55))
+                    .foregroundStyle(opt.isSelected ? activeText : Color.secondary.opacity(0.50))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .padding(.vertical, 4.5)
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity)
                     .background(
-                        opt.isSelected ? opt.tint.opacity(colorScheme == .dark ? 0.22 : 0.14) : Color.clear,
+                        opt.isSelected ? activeFill : Color.clear,
                         in: RoundedRectangle(cornerRadius: 5.5)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 5.5)
-                            .stroke(opt.isSelected ? opt.tint.opacity(0.50) : Color.clear, lineWidth: 0.75)
+                            .stroke(opt.isSelected ? activeBorder : Color.clear, lineWidth: 0.75)
                     )
             }
         }

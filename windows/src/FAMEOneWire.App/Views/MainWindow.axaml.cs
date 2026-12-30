@@ -184,14 +184,23 @@ public partial class MainWindow : Window
         meanGrid.IsVisible = true;
     }
 
-    private static void StyleResolutionPill(Border pill, TextBlock text, bool isSelected, string activeHex)
+    private static void StyleResolutionPill(Border pill, TextBlock text, bool isSelected, string? activeHex)
     {
         if (isSelected)
         {
-            pill.Background = Brush.Parse("#38" + activeHex[1..]);
-            pill.BorderBrush = Brush.Parse("#80" + activeHex[1..]);
+            if (activeHex is not null)
+            {
+                pill.Background = Brush.Parse("#38" + activeHex[1..]);
+                pill.BorderBrush = Brush.Parse("#80" + activeHex[1..]);
+                text.Foreground = Brush.Parse(activeHex);
+            }
+            else
+            {
+                pill.Background = Brush.Parse("#24FFFFFF");
+                pill.BorderBrush = Brush.Parse("#48FFFFFF");
+                text.Foreground = Brush.Parse("#F2F2F7");
+            }
             pill.BorderThickness = new Thickness(0.75);
-            text.Foreground = Brush.Parse(activeHex);
             text.FontWeight = FontWeight.SemiBold;
         }
         else
@@ -404,6 +413,36 @@ public partial class MainWindow : Window
             BatteryPopoverWear.Text = $"Estimated wear: {bat.EstimatedUsedPercent:F1}%";
         }
 
+        // 3-State Inspector below POWER & CLOCK
+        if (!st.IsMissionActive && st.SampleCount == 0)
+        {
+            InspectorMissionSections.IsVisible = false;
+            InspectorEmptyMissionPanel.IsVisible = true;
+        }
+        else if (st.IsMissionActive)
+        {
+            InspectorEmptyMissionPanel.IsVisible = false;
+            InspectorMissionSections.IsVisible = true;
+            InspectorMissionSections.Opacity = 1.0;
+            InspectorMissionHeaderTitle.Text = "ACTIVE MISSION";
+            InspectorMissionBadge.Background = Brush.Parse("#2630D158");
+            InspectorMissionBadgeDot.IsVisible = true;
+            InspectorMissionBadgeDot.Fill = Brush.Parse("#30D158");
+            InspectorMissionBadgeText.Text = "Recording";
+            InspectorMissionBadgeText.Foreground = Brush.Parse("#30D158");
+        }
+        else
+        {
+            InspectorEmptyMissionPanel.IsVisible = false;
+            InspectorMissionSections.IsVisible = true;
+            InspectorMissionSections.Opacity = 0.68;
+            InspectorMissionHeaderTitle.Text = "LAST MISSION";
+            InspectorMissionBadge.Background = Brush.Parse("#24FF9F0A");
+            InspectorMissionBadgeDot.IsVisible = false;
+            InspectorMissionBadgeText.Text = "Stopped";
+            InspectorMissionBadgeText.Foreground = Brush.Parse("#FF9F0A");
+        }
+
         // Memory Usage Card
         int cap = new DataLogLayout(st.TempLoggingEnabled, st.HumidityLoggingEnabled, st.TempHighResolution, st.HumidityHighResolution, st.DeviceModel.DataLogCapacityBytes()).CapacitySamples;
         double fillFrac = cap > 0 ? Math.Min(1.0, (double)st.SampleCount / cap) : 0.0;
@@ -429,8 +468,8 @@ public partial class MainWindow : Window
         InspectorFirstSample.Text = st.FirstSampleTimestamp?.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—";
         bool rolloverOn = st.RolloverEnabled || st.RolloverOccurred;
         RolloverOnText.Text = st.RolloverOccurred ? "Occurred" : "On";
-        StyleResolutionPill(RolloverOffPill, RolloverOffText, !rolloverOn, "#30D158");
-        StyleResolutionPill(RolloverOnPill, RolloverOnText, rolloverOn, st.RolloverOccurred ? "#FF453A" : "#FF9F0A");
+        StyleResolutionPill(RolloverOffPill, RolloverOffText, !rolloverOn, activeHex: null);
+        StyleResolutionPill(RolloverOnPill, RolloverOnText, rolloverOn, st.RolloverOccurred ? "#FF453A" : null);
         InspectorTrigger.Text = st.SutaEnabled ? (st.IsWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate";
 
         // Channel Resolution Pill Switchers
@@ -439,7 +478,7 @@ public partial class MainWindow : Window
             TempResOffPill.IsVisible = false;
             TempResHighPill.IsVisible = false;
             TempResLowText.Text = st.DeviceModel == ThermochronModel.Ds1921G ? "0.5 °C" : "0.125 °C";
-            StyleResolutionPill(TempResLowPill, TempResLowText, isSelected: true, activeHex: "#30D158");
+            StyleResolutionPill(TempResLowPill, TempResLowText, isSelected: true, activeHex: null);
         }
         else
         {
@@ -447,9 +486,9 @@ public partial class MainWindow : Window
             TempResHighPill.IsVisible = true;
             TempResLowText.Text = "0.5 °C";
             TempResHighText.Text = "0.0625 °C";
-            StyleResolutionPill(TempResOffPill, TempResOffText, !st.TempLoggingEnabled, "#FF453A");
-            StyleResolutionPill(TempResLowPill, TempResLowText, st.TempLoggingEnabled && !st.TempHighResolution, "#FF9F0A");
-            StyleResolutionPill(TempResHighPill, TempResHighText, st.TempLoggingEnabled && st.TempHighResolution, "#30D158");
+            StyleResolutionPill(TempResOffPill, TempResOffText, !st.TempLoggingEnabled, activeHex: null);
+            StyleResolutionPill(TempResLowPill, TempResLowText, st.TempLoggingEnabled && !st.TempHighResolution, activeHex: null);
+            StyleResolutionPill(TempResHighPill, TempResHighText, st.TempLoggingEnabled && st.TempHighResolution, activeHex: null);
         }
         InspectorTempAlarms.Text = FormatAlarms(
             st.TempAlarmLow is double tl ? $"{_vm.TemperatureUnit.ConvertFromCelsius(tl):F0}{_vm.TemperatureUnit.Label()}" : null,
@@ -457,9 +496,9 @@ public partial class MainWindow : Window
         InspectorTempBreaches.IsVisible = summary.TempAlarmBreachCount > 0;
         InspectorTempBreaches.Text = $"{summary.TempAlarmBreachCount} breach(es)";
 
-        StyleResolutionPill(RhResOffPill, RhResOffText, !st.HumidityLoggingEnabled, "#FF453A");
-        StyleResolutionPill(RhResLowPill, RhResLowText, st.HumidityLoggingEnabled && !st.HumidityHighResolution, "#FF9F0A");
-        StyleResolutionPill(RhResHighPill, RhResHighText, st.HumidityLoggingEnabled && st.HumidityHighResolution, "#30D158");
+        StyleResolutionPill(RhResOffPill, RhResOffText, !st.HumidityLoggingEnabled, activeHex: null);
+        StyleResolutionPill(RhResLowPill, RhResLowText, st.HumidityLoggingEnabled && !st.HumidityHighResolution, activeHex: null);
+        StyleResolutionPill(RhResHighPill, RhResHighText, st.HumidityLoggingEnabled && st.HumidityHighResolution, activeHex: null);
         InspectorRhAlarms.Text = FormatAlarms(
             st.HumidityAlarmLow is double hl ? $"{hl:F0}%" : null,
             st.HumidityAlarmHigh is double hh ? $"{hh:F0}%" : null);

@@ -692,9 +692,31 @@
                 </StackPanel>
               </Expander>
 
-              <!-- Section 2: MISSION STATUS -->
-              <Expander Header="MISSION STATUS" IsExpanded="True" HorizontalAlignment="Stretch"
+              <!-- Idle & Empty Mission State -->
+              <StackPanel Name="InspectorEmptyMissionPanel" IsVisible="False" Spacing="10" Margin="20,36">
+                <PathIcon Data="{StaticResource IconPauseCircle}" Width="28" Height="28" Foreground="#8E8E93" HorizontalAlignment="Center" />
+                <TextBlock Text="No Active Mission" FontSize="14" FontWeight="SemiBold" Foreground="#F2F2F7" HorizontalAlignment="Center" />
+                <TextBlock Text="Sensor is idle with empty memory. Click New Mission to configure and start logging."
+                           FontSize="12" Foreground="#98989D" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+
+              <!-- Mission Sections (Active vs Last Mission · Stopped dimmed) -->
+              <StackPanel Name="InspectorMissionSections">
+              <!-- Section 2: ACTIVE MISSION / LAST MISSION -->
+              <Expander IsExpanded="True" HorizontalAlignment="Stretch"
                         Background="Transparent" BorderBrush="#36363A" BorderThickness="0,0,0,1" Padding="14,6,14,12">
+                <Expander.Header>
+                  <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                    <TextBlock Grid.Column="0" Name="InspectorMissionHeaderTitle" Text="ACTIVE MISSION"
+                               FontSize="11.5" FontWeight="SemiBold" Foreground="#98989D" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Name="InspectorMissionBadge" Background="#2630D158" CornerRadius="10" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Ellipse Name="InspectorMissionBadgeDot" Width="5" Height="5" Fill="#30D158" VerticalAlignment="Center" />
+                        <TextBlock Name="InspectorMissionBadgeText" Text="Recording" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Expander.Header>
                 <StackPanel Spacing="6">
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
@@ -805,6 +827,7 @@
                   </StackPanel>
                 </StackPanel>
               </Expander>
+              </StackPanel>
             </StackPanel>
           </ScrollViewer>
         </Border>
