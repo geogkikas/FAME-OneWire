@@ -201,7 +201,7 @@ public partial class MainWindow : Window
                 text.Foreground = Brush.Parse("#F2F2F7");
             }
             pill.BorderThickness = new Thickness(0.75);
-            text.FontWeight = FontWeight.SemiBold;
+            text.FontWeight = Avalonia.Media.FontWeight.SemiBold;
         }
         else
         {
@@ -209,7 +209,7 @@ public partial class MainWindow : Window
             pill.BorderBrush = Brushes.Transparent;
             pill.BorderThickness = new Thickness(0);
             text.Foreground = Brush.Parse("#78787D");
-            text.FontWeight = FontWeight.Normal;
+            text.FontWeight = Avalonia.Media.FontWeight.Normal;
         }
     }
 
