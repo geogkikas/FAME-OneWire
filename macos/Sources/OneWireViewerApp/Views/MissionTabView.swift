@@ -53,7 +53,7 @@ struct MissionTabView: View {
                 limitSaturationDrift: vm.limitSaturationDrift,
                 isClockRunning: vm.isClockRunning
             )
-            .inspectorColumnWidth(min: 265, ideal: 285, max: 330)
+            .inspectorColumnWidth(min: 280, ideal: 300, max: 350)
         }
         .sheet(isPresented: $vm.showInitializeMissionSheet) {
             InitializeNewMissionSheet(

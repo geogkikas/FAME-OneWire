@@ -63,16 +63,16 @@ struct MissionInspectorView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack {
                                     Text("Memory")
-                                        .font(.caption)
+                                        .font(.system(size: 12.5))
                                         .foregroundStyle(.secondary)
                                     Spacer()
                                     Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
-                                        .font(.caption.monospacedDigit().weight(.medium))
+                                        .font(.system(size: 12.5).monospacedDigit().weight(.medium))
                                 }
                                 slimBar(fraction: fillFraction, tint: memoryTint)
                                 if status.isMissionActive && remainingSamples > 0 {
                                     Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
-                                        .font(.caption2.monospacedDigit())
+                                        .font(.system(size: 11).monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -151,7 +151,7 @@ struct MissionInspectorView: View {
 
                                 if (summary.rhMax ?? 0) >= 95.0 || summary.negativeRHCount > 0 {
                                     Label("Near-saturation or condensation detected.", systemImage: "drop.triangle")
-                                        .font(.caption2)
+                                        .font(.system(size: 11))
                                         .foregroundStyle(.orange)
                                         .padding(.top, 4)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -197,11 +197,11 @@ struct MissionInspectorView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 10)
+                        .frame(width: 11)
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .tracking(0.5)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -229,23 +229,23 @@ struct MissionInspectorView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text("Battery")
-                        .font(.caption)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text("\(String(format: "%.0f%%", 100.0 - bat.estimatedUsedPercent)) \(bat.tier.label)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                         .foregroundStyle(tint)
                 }
                 slimBar(fraction: remainingFraction, tint: tint)
                 HStack {
                     Text("Samples")
-                        .font(.caption)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(bat.idleClockWarning
                         ? "Clock running idle"
                         : "\(bat.totalDeviceSamples) lifetime")
-                        .font(.caption.monospacedDigit())
+                        .font(.system(size: 12.5).monospacedDigit())
                         .foregroundStyle(bat.idleClockWarning ? .orange : .primary)
                 }
             }
@@ -309,15 +309,15 @@ struct MissionInspectorView: View {
     private func kvRow(_ label: String, _ value: String, valueColor: Color? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
-                .font(.caption)
+                .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Text(value)
-                .font(.caption.monospacedDigit())
+                .font(.system(size: 12.5).monospacedDigit())
                 .foregroundStyle(valueColor ?? .primary)
                 .lineLimit(1)
         }
-        .padding(.vertical, 2.5)
+        .padding(.vertical, 3.5)
     }
 
     private func batteryColor(_ tier: DS1923BatteryEstimate.HealthTier) -> Color {

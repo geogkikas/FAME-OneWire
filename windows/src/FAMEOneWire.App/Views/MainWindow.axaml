@@ -626,7 +626,7 @@
         </DockPanel>
 
         <!-- Right Collapsible Technical Inspector (Option 3) -->
-        <Border Grid.Column="1" Width="285" IsVisible="{Binding ShowInspector}"
+        <Border Grid.Column="1" Width="300" IsVisible="{Binding ShowInspector}"
                 Background="#222224" BorderBrush="#36363A" BorderThickness="1,0,0,0">
           <ScrollViewer>
             <StackPanel>
@@ -639,13 +639,13 @@
                     <StackPanel Spacing="5">
                       <Grid ColumnDefinitions="Auto,*,Auto">
                         <PathIcon Grid.Column="0" Name="BatteryIcon" Data="{StaticResource IconBattery100}" Width="14" Height="14" Foreground="#30D158" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Grid.Column="1" Text="Battery" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" Name="BatteryLabel" Text="95% Good" FontSize="12" FontWeight="SemiBold" Foreground="#30D158" FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Battery" FontSize="12.5" Foreground="#98989D" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Name="BatteryLabel" Text="95% Good" FontSize="12.5" FontWeight="SemiBold" Foreground="#30D158" FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" />
                       </Grid>
                       <ProgressBar Name="BatteryBar" Minimum="0" Maximum="100" Value="96" Height="4" />
                       <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="Samples" FontSize="11" Foreground="#98989D" />
-                        <TextBlock Grid.Column="1" Name="BatterySamplesText" Text="0 lifetime" FontSize="11" FontFamily="Consolas,Menlo,monospace" Foreground="#E5E5EA" />
+                        <TextBlock Grid.Column="0" Text="Samples" FontSize="12.5" Foreground="#98989D" />
+                        <TextBlock Grid.Column="1" Name="BatterySamplesText" Text="0 lifetime" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#E5E5EA" />
                       </Grid>
                     </StackPanel>
                     <Button.Flyout>
@@ -662,8 +662,8 @@
                     </Button.Flyout>
                   </Button>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="RTC" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorRtcText" Text="Halted" FontSize="11" FontFamily="Consolas,Menlo,monospace" Foreground="#FF9F0A" />
+                    <TextBlock Text="RTC" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="InspectorRtcText" Text="Halted" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#FF9F0A" />
                   </Grid>
                 </StackPanel>
               </Expander>
@@ -674,36 +674,36 @@
                 <StackPanel Spacing="6">
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Text="Memory" FontSize="11" Foreground="#98989D" />
-                      <TextBlock Grid.Column="1" Name="MemoryText" Text="0 / 2048 (0%)" FontSize="11" FontWeight="Medium" FontFamily="Consolas,Menlo,monospace" />
+                      <TextBlock Text="Memory" FontSize="12.5" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="MemoryText" Text="0 / 2048 (0%)" FontSize="12.5" FontWeight="Medium" FontFamily="Consolas,Menlo,monospace" />
                     </Grid>
                     <ProgressBar Name="MemoryBar" Minimum="0" Maximum="100" Value="0" Height="4" />
-                    <TextBlock Name="MemoryCountdownText" IsVisible="False" FontSize="10" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Name="MemoryCountdownText" IsVisible="False" FontSize="11" Foreground="#98989D" FontFamily="Consolas,Menlo,monospace" />
                   </StackPanel>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Sample Rate" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorRate" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Sample Rate" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="InspectorRate" Text="—" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Mission Start" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorStart" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Mission Start" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="InspectorStart" Text="—" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="First Sample" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorFirstSample" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="First Sample" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="InspectorFirstSample" Text="—" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Rollover" FontSize="11" Foreground="#98989D" VerticalAlignment="Center" />
+                    <TextBlock Text="Rollover" FontSize="12.5" Foreground="#98989D" VerticalAlignment="Center" />
                     <Border Grid.Column="1" Name="InspectorRolloverPill" Background="#2430D158" CornerRadius="6" Padding="6,1">
                       <StackPanel Orientation="Horizontal" Spacing="4">
                         <PathIcon Name="InspectorRolloverIcon" Data="{StaticResource IconLockShield}" Width="9" Height="9" Foreground="#30D158" />
-                        <TextBlock Name="InspectorRolloverText" Text="Off" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                        <TextBlock Name="InspectorRolloverText" Text="Off" FontSize="11" FontWeight="SemiBold" Foreground="#30D158" />
                       </StackPanel>
                     </Border>
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Trigger" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorTrigger" Text="Immediate" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Trigger" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="InspectorTrigger" Text="Immediate" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                 </StackPanel>
               </Expander>
@@ -713,29 +713,29 @@
                         Background="Transparent" BorderBrush="#36363A" BorderThickness="0,0,0,1" Padding="14,6,14,12">
                 <StackPanel Name="ChannelCardsGrid" Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Temp" FontSize="11" Foreground="#98989D" />
+                    <TextBlock Text="Temp" FontSize="12.5" Foreground="#98989D" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-                      <TextBlock Name="InspectorTempRes" Text="0.0625 °C · 11-bit" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                      <TextBlock Name="InspectorTempRes" Text="0.0625 °C · 11-bit" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                       <Border Name="TempQualityPill" Background="#2430D158" CornerRadius="4" Padding="4,0">
-                        <TextBlock Name="TempQualityText" Text="High" FontSize="9" FontWeight="SemiBold" Foreground="#30D158" />
+                        <TextBlock Name="TempQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
                       </Border>
                     </StackPanel>
                   </Grid>
-                  <TextBlock Name="InspectorTempAlarms" Text="Alarms: Disabled" FontSize="10" Foreground="#98989D" HorizontalAlignment="Right" />
-                  <TextBlock Name="InspectorTempBreaches" IsVisible="False" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
+                  <TextBlock Name="InspectorTempAlarms" Text="Alarms: Disabled" FontSize="11" Foreground="#98989D" HorizontalAlignment="Right" />
+                  <TextBlock Name="InspectorTempBreaches" IsVisible="False" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
 
                   <StackPanel Name="RhMiniCard" IsVisible="{Binding SupportsHumidity}" Spacing="4" Margin="0,4,0,0">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Text="Humidity" FontSize="11" Foreground="#98989D" />
+                      <TextBlock Text="Humidity" FontSize="12.5" Foreground="#98989D" />
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-                        <TextBlock Name="InspectorRhRes" Text="0.04 %RH · 12-bit" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                        <TextBlock Name="InspectorRhRes" Text="0.04 %RH · 12-bit" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                         <Border Name="RhQualityPill" Background="#2430D158" CornerRadius="4" Padding="4,0">
-                          <TextBlock Name="RhQualityText" Text="High" FontSize="9" FontWeight="SemiBold" Foreground="#30D158" />
+                          <TextBlock Name="RhQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
                         </Border>
                       </StackPanel>
                     </Grid>
-                    <TextBlock Name="InspectorRhAlarms" Text="Alarms: Disabled" FontSize="10" Foreground="#98989D" HorizontalAlignment="Right" />
-                    <TextBlock Name="InspectorRhBreaches" IsVisible="False" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
+                    <TextBlock Name="InspectorRhAlarms" Text="Alarms: Disabled" FontSize="11" Foreground="#98989D" HorizontalAlignment="Right" />
+                    <TextBlock Name="InspectorRhBreaches" IsVisible="False" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
                   </StackPanel>
                 </StackPanel>
               </Expander>
@@ -745,20 +745,20 @@
                         Background="Transparent" BorderBrush="#36363A" BorderThickness="0,0,0,1" Padding="14,6,14,12">
                 <StackPanel Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Over 100 %RH" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="QcOver100Text" Text="0 (clamped)" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Over 100 %RH" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="QcOver100Text" Text="0 (clamped)" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Invalid &lt; 0 %RH" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="QcNegText" Text="0" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Invalid &lt; 0 %RH" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="QcNegText" Text="0" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Max Dew Point" FontSize="11" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="QcMaxDewText" Text="—" FontSize="11" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="Max Dew Point" FontSize="12.5" Foreground="#98989D" />
+                    <TextBlock Grid.Column="1" Name="QcMaxDewText" Text="—" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                   </Grid>
                   <StackPanel Name="QcSaturationWarning" Orientation="Horizontal" Spacing="5" IsVisible="False" Margin="0,2,0,0">
                     <PathIcon Data="{StaticResource IconDropTriangle}" Width="12" Height="12" Foreground="#FF9F0A" VerticalAlignment="Center" />
-                    <TextBlock Text="Near-saturation or condensation detected." FontSize="10" Foreground="#FF9F0A" TextWrapping="Wrap" />
+                    <TextBlock Text="Near-saturation or condensation detected." FontSize="11" Foreground="#FF9F0A" TextWrapping="Wrap" />
                   </StackPanel>
                 </StackPanel>
               </Expander>
