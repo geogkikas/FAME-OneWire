@@ -663,11 +663,10 @@
                   </Button>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="RTC" FontSize="12.5" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorRtcText" Text="Halted" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#FF9F0A" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="RTC Drift" FontSize="12.5" Foreground="#98989D" />
-                    <TextBlock Grid.Column="1" Name="InspectorRtcDriftText" Text="—" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#98989D" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+                      <TextBlock Name="InspectorRtcText" Text="Halted" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#FF9F0A" />
+                      <TextBlock Name="InspectorRtcDriftText" Text="" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" Foreground="#98989D" IsVisible="False" />
+                    </StackPanel>
                   </Grid>
                 </StackPanel>
               </Expander>

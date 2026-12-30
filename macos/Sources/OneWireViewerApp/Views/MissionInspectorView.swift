@@ -49,16 +49,29 @@ struct MissionInspectorView: View {
                             if let battery {
                                 batteryRow(battery)
                             }
-                            kvRow(
-                                "RTC",
-                                isClockRunning ? "Running" : "Halted",
-                                valueColor: isClockRunning ? .green : .orange
-                            )
-                            kvRow(
-                                "RTC Drift",
-                                isClockRunning ? (rtcDriftText ?? "—") : "—",
-                                valueColor: isClockRunning && isRtcDriftWarning ? .orange : (isClockRunning ? nil : .secondary)
-                            )
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("RTC")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                                Spacer(minLength: 8)
+                                if isClockRunning {
+                                    HStack(spacing: 4) {
+                                        Text("Running")
+                                            .font(.system(size: 12.5))
+                                            .foregroundStyle(.green)
+                                        if let drift = rtcDriftText {
+                                            Text("(\(drift))")
+                                                .font(.system(size: 12.5).monospacedDigit())
+                                                .foregroundStyle(isRtcDriftWarning ? .orange : .secondary)
+                                        }
+                                    }
+                                } else {
+                                    Text("Halted")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(.orange)
+                                }
+                            }
+                            .padding(.vertical, 3.5)
                         }
                     }
 

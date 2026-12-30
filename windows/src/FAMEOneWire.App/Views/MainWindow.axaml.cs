@@ -184,13 +184,13 @@ public partial class MainWindow : Window
         DriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
         if (_vm.IsClockRunningPublic && !string.IsNullOrEmpty(_vm.ClockDriftText))
         {
-            InspectorRtcDriftText.Text = _vm.ClockDriftText;
-            InspectorRtcDriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#E5E5EA");
+            InspectorRtcDriftText.IsVisible = true;
+            InspectorRtcDriftText.Text = $"({_vm.ClockDriftText})";
+            InspectorRtcDriftText.Foreground = Brush.Parse(_vm.IsClockDriftWarning ? "#FF9F0A" : "#98989D");
         }
         else
         {
-            InspectorRtcDriftText.Text = "—";
-            InspectorRtcDriftText.Foreground = Brush.Parse("#98989D");
+            InspectorRtcDriftText.IsVisible = false;
         }
 
         // Collapse Humidity column cleanly for temp-only sensors
