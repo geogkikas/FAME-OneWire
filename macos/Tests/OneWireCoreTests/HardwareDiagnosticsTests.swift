@@ -44,6 +44,11 @@ final class HardwareDiagnosticsTests: XCTestCase {
         XCTAssertNotNil(report.postSnapshot)
         XCTAssertTrue(report.checks.contains { $0.id == "active_stop_halt" && $0.status == .pass })
         XCTAssertTrue(report.checks.contains { $0.id == "active_clear_memory" && $0.status == .pass })
+        XCTAssertTrue(report.checks.contains { $0.id == "active_export_verify" && $0.status == .pass })
+        XCTAssertTrue(report.checks.contains { $0.id == "active_lowres_mission" && $0.status == .pass })
+        XCTAssertTrue(report.checks.contains { $0.id == "active_minute_delay_rollover" && $0.status == .pass })
+        XCTAssertTrue(report.checks.contains { $0.id == "active_alarms_roundtrip" && $0.status == .pass })
+        XCTAssertTrue(report.checks.contains { $0.id == "active_suta_wfta" && $0.status == .pass })
 
         let json = try report.toPrettyJSON()
         let decoded = try DiagnosticReport.fromJSON(json)

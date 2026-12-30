@@ -354,14 +354,17 @@ public final class SimulatedThermochronTransport: OneWireTransport, @unchecked S
             memory[0x020C] = UInt8(rawTemp & 0xFF)
             memory[0x020D] = UInt8((rawTemp >> 8) & 0xFF)
         case 0x33:
-            memory[0x0215] &= ~0x02
+            memory[0x0215] &= ~0x12
         case 0x3C, 0x96:
             memory[0x0220] = 0; memory[0x0221] = 0; memory[0x0222] = 0
             memory[0x0215] |= 0x08
-            memory[0x0215] &= ~0x02
+            memory[0x0215] &= ~0x12
         case 0xCC:
             memory[0x0215] |= 0x02
             memory[0x0215] &= ~0x08
+            if (memory[0x0213] & 0x20) != 0 {
+                memory[0x0215] |= 0x10 // WFTA
+            }
         default:
             break
         }

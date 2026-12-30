@@ -220,6 +220,11 @@ public sealed class CoreTests
         Assert.NotNull(report.PostSnapshot);
         Assert.Contains(report.Checks, c => c.Id == "active_stop_halt" && c.Status == DiagnosticCheckStatus.Pass);
         Assert.Contains(report.Checks, c => c.Id == "active_clear_memory" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_export_verify" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_lowres_mission" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_minute_delay_rollover" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_alarms_roundtrip" && c.Status == DiagnosticCheckStatus.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "active_suta_wfta" && c.Status == DiagnosticCheckStatus.Pass);
 
         string json = report.ToPrettyJson();
         var decoded = DiagnosticReport.FromJson(json);

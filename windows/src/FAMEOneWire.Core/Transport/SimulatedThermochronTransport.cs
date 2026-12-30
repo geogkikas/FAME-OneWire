@@ -337,17 +337,19 @@ public sealed class SimulatedThermochronTransport : IOneWireTransport
                 break;
             }
             case 0x33:
-                Memory[0x0215] &= 0xFD;
+                Memory[0x0215] &= 0xED;
                 break;
             case 0x96:
                 Memory[0x0220] = 0; Memory[0x0221] = 0; Memory[0x0222] = 0;
                 Array.Clear(Memory, 0x1000, 0x2000);
                 Memory[0x0215] |= 0x08;
-                Memory[0x0215] &= 0xFD;
+                Memory[0x0215] &= 0xED;
                 break;
             case 0xCC:
                 Memory[0x0215] |= 0x02;
                 Memory[0x0215] &= 0xF7;
+                if ((Memory[0x0213] & 0x20) != 0)
+                    Memory[0x0215] |= 0x10; // WFTA
                 break;
         }
     }
