@@ -377,10 +377,10 @@ final class OneWireViewModel {
             isAdapterConnected = true
             errorMessage = nil
             devices = found
-            if let current = selectedROM, !found.contains(current) {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
-            } else if selectedROM == nil {
-                selectedROM = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 }) ?? found.first
+            let currentIsSupported = selectedROM.map { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 } ?? false
+            let preferredLogger = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 })
+            if selectedROM == nil || !found.contains(selectedROM!) || (!currentIsSupported && preferredLogger != nil) {
+                selectedROM = preferredLogger ?? found.first
             }
         } catch {
             await transport.close()
