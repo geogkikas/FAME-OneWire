@@ -136,7 +136,7 @@ public partial class HardwareDiagnosticsWindow : Window
             Height = 13,
             Foreground = Brush.Parse(colorHex),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 0, 0)
+            Margin = new Thickness(0, 2, 10, 0)
         };
         if (Application.Current?.TryFindResource(iconKey, out object? res) == true && res is StreamGeometry geo)
             icon.Data = geo;
@@ -151,7 +151,7 @@ public partial class HardwareDiagnosticsWindow : Window
         body.Children.Add(header);
         body.Children.Add(new TextBlock { Text = check.Detail, FontSize = 11, Foreground = Brush.Parse("#AEAEB2"), TextWrapping = TextWrapping.Wrap });
 
-        var rowGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+        var rowGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         rowGrid.Children.Add(icon);
         Grid.SetColumn(body, 1);
         rowGrid.Children.Add(body);
