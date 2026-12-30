@@ -110,41 +110,68 @@ struct MissionInspectorView: View {
 
                     // Section 3: CHANNELS & ALARMS
                     collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
-                        let tempResText: String = {
-                            guard status.tempLoggingEnabled else { return "Disabled" }
+                        let tempEnabled = status.tempLoggingEnabled
+                        let tempHigh = status.tempHighResolution
+                        let tempOptions: [(label: String, isSelected: Bool, tint: Color)] = {
                             if status.deviceModel.isDS1921 {
-                                return status.deviceModel == .ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit"
+                                let label = status.deviceModel == .ds1921G ? "8-bit · 0.5°C" : "8-bit · 0.125°C"
+                                return [(label, true, .green)]
                             }
                             if status.deviceModel == .ds1925 {
-                                return status.tempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit"
+                                return [
+                                    ("Off", !tempEnabled, .red),
+                                    ("8-bit · 0.5°C", tempEnabled && !tempHigh, .orange),
+                                    ("16-bit · 0.06°C", tempEnabled && tempHigh, .green)
+                                ]
                             }
-                            return status.tempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"
+                            return [
+                                ("Off", !tempEnabled, .red),
+                                ("8-bit · 0.5°C", tempEnabled && !tempHigh, .orange),
+                                ("11-bit · 0.06°C", tempEnabled && tempHigh, .green)
+                            ]
                         }()
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            kvRow("Temp", tempResText)
-                            kvRow(
-                                "Temp Alarms",
-                                alarmRangeText(
-                                    low: status.tempAlarmLow.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) },
-                                    high: status.tempAlarmHigh.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) }
-                                ),
-                                valueColor: (summary?.tempAlarmBreachCount ?? 0) > 0 ? .orange : nil
-                            )
+                        VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Temperature")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                                resolutionPillIndicator(tempOptions)
+                                kvRow(
+                                    "Temp Alarms",
+                                    alarmRangeText(
+                                        low: status.tempAlarmLow.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) },
+                                        high: status.tempAlarmHigh.map { String(format: "%.0f%@", unit.convert(fromCelsius: $0), unit.rawValue) }
+                                    ),
+                                    valueColor: (summary?.tempAlarmBreachCount ?? 0) > 0 ? .orange : nil
+                                )
+                            }
 
                             if status.deviceModel.supportsHumidity {
-                                let rhResText = status.humidityLoggingEnabled
-                                    ? (status.humidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
-                                    : "Disabled"
-                                kvRow("Humidity", rhResText)
-                                kvRow(
-                                    "RH Alarms",
-                                    alarmRangeText(
-                                        low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
-                                        high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
-                                    ),
-                                    valueColor: (summary?.rhAlarmBreachCount ?? 0) > 0 ? .orange : nil
-                                )
+                                let rhEnabled = status.humidityLoggingEnabled
+                                let rhHigh = status.humidityHighResolution
+                                let rhOptions: [(label: String, isSelected: Bool, tint: Color)] = [
+                                    ("Off", !rhEnabled, .red),
+                                    ("8-bit · 0.6%", rhEnabled && !rhHigh, .orange),
+                                    ("12-bit · 0.04%", rhEnabled && rhHigh, .green)
+                                ]
+
+                                sectionDivider
+
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Humidity")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(.secondary)
+                                    resolutionPillIndicator(rhOptions)
+                                    kvRow(
+                                        "RH Alarms",
+                                        alarmRangeText(
+                                            low: status.humidityAlarmLow.map { String(format: "%.0f%%", $0) },
+                                            high: status.humidityAlarmHigh.map { String(format: "%.0f%%", $0) }
+                                        ),
+                                        valueColor: (summary?.rhAlarmBreachCount ?? 0) > 0 ? .orange : nil
+                                    )
+                                }
                             }
                         }
                     }
@@ -302,6 +329,38 @@ struct MissionInspectorView: View {
             color = .green
         }
         return kvRow("Rollover", label, valueColor: color)
+    }
+
+    private func resolutionPillIndicator(_ options: [(label: String, isSelected: Bool, tint: Color)]) -> some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
+                Text(opt.label)
+                    .font(.system(size: 10.5, weight: opt.isSelected ? .semibold : .medium).monospacedDigit())
+                    .foregroundStyle(opt.isSelected ? opt.tint : Color.secondary.opacity(0.55))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.vertical, 4.5)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        opt.isSelected ? opt.tint.opacity(colorScheme == .dark ? 0.22 : 0.14) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 5.5)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5.5)
+                            .stroke(opt.isSelected ? opt.tint.opacity(0.50) : Color.clear, lineWidth: 0.75)
+                    )
+            }
+        }
+        .padding(2)
+        .background(
+            colorScheme == .dark ? Color.black.opacity(0.28) : Color.primary.opacity(0.06),
+            in: RoundedRectangle(cornerRadius: 7)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 7)
+                .stroke(AppTheme.hairline(colorScheme), lineWidth: 0.5)
+        )
     }
 
     private func slimBar(fraction: Double, tint: Color) -> some View {

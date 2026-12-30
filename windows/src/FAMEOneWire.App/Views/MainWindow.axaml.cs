@@ -184,6 +184,26 @@ public partial class MainWindow : Window
         meanGrid.IsVisible = true;
     }
 
+    private static void StyleResolutionPill(Border pill, TextBlock text, bool isSelected, string activeHex)
+    {
+        if (isSelected)
+        {
+            pill.Background = Brush.Parse("#38" + activeHex[1..]);
+            pill.BorderBrush = Brush.Parse("#80" + activeHex[1..]);
+            pill.BorderThickness = new Thickness(0.75);
+            text.Foreground = Brush.Parse(activeHex);
+            text.FontWeight = FontWeight.SemiBold;
+        }
+        else
+        {
+            pill.Background = Brushes.Transparent;
+            pill.BorderBrush = Brushes.Transparent;
+            pill.BorderThickness = new Thickness(0);
+            text.Foreground = Brush.Parse("#78787D");
+            text.FontWeight = FontWeight.Normal;
+        }
+    }
+
     private static StreamGeometry? FindIcon(string key) =>
         Application.Current?.TryFindResource(key, out object? res) == true ? res as StreamGeometry : null;
 
@@ -433,28 +453,34 @@ public partial class MainWindow : Window
         }
         InspectorTrigger.Text = st.SutaEnabled ? (st.IsWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate";
 
-        // Channel Mini-Cards
-        InspectorTempRes.Text = st.DeviceModel.IsDS1921()
-            ? (st.DeviceModel == ThermochronModel.Ds1921G ? "0.5 °C · 8-bit" : "0.125 °C · 8-bit")
-            : (st.DeviceModel == ThermochronModel.Ds1925
-                ? (st.TempHighResolution ? "0.0625 °C · 16-bit" : "0.5 °C · 8-bit")
-                : (st.TempHighResolution ? "0.0625 °C · 11-bit" : "0.5 °C · 8-bit"));
-        TempQualityText.Text = st.TempLoggingEnabled ? (st.TempHighResolution ? "High" : "Low") : "Off";
-        TempQualityText.Foreground = Brush.Parse(st.TempLoggingEnabled ? (st.TempHighResolution ? "#30D158" : "#FF9F0A") : "#8E8E93");
-        TempQualityPill.Background = Brush.Parse(st.TempLoggingEnabled ? (st.TempHighResolution ? "#2430D158" : "#24FF9F0A") : "#248E8E93");
-        InspectorTempAlarms.Text = "Alarms: " + FormatAlarms(
+        // Channel Resolution Pill Switchers
+        if (st.DeviceModel.IsDS1921())
+        {
+            TempResOffPill.IsVisible = false;
+            TempResHighPill.IsVisible = false;
+            TempResLowText.Text = st.DeviceModel == ThermochronModel.Ds1921G ? "8-bit · 0.5°C" : "8-bit · 0.125°C";
+            StyleResolutionPill(TempResLowPill, TempResLowText, isSelected: true, activeHex: "#30D158");
+        }
+        else
+        {
+            TempResOffPill.IsVisible = true;
+            TempResHighPill.IsVisible = true;
+            TempResLowText.Text = "8-bit · 0.5°C";
+            TempResHighText.Text = st.DeviceModel == ThermochronModel.Ds1925 ? "16-bit · 0.06°C" : "11-bit · 0.06°C";
+            StyleResolutionPill(TempResOffPill, TempResOffText, !st.TempLoggingEnabled, "#FF453A");
+            StyleResolutionPill(TempResLowPill, TempResLowText, st.TempLoggingEnabled && !st.TempHighResolution, "#FF9F0A");
+            StyleResolutionPill(TempResHighPill, TempResHighText, st.TempLoggingEnabled && st.TempHighResolution, "#30D158");
+        }
+        InspectorTempAlarms.Text = FormatAlarms(
             st.TempAlarmLow is double tl ? $"{_vm.TemperatureUnit.ConvertFromCelsius(tl):F0}{_vm.TemperatureUnit.Label()}" : null,
             st.TempAlarmHigh is double th ? $"{_vm.TemperatureUnit.ConvertFromCelsius(th):F0}{_vm.TemperatureUnit.Label()}" : null);
         InspectorTempBreaches.IsVisible = summary.TempAlarmBreachCount > 0;
         InspectorTempBreaches.Text = $"{summary.TempAlarmBreachCount} breach(es)";
 
-        InspectorRhRes.Text = st.HumidityLoggingEnabled
-            ? (st.HumidityHighResolution ? "0.04 %RH · 12-bit" : "0.6 %RH · 8-bit")
-            : "Disabled";
-        RhQualityText.Text = st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "High" : "Low") : "Off";
-        RhQualityText.Foreground = Brush.Parse(st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "#30D158" : "#FF9F0A") : "#8E8E93");
-        RhQualityPill.Background = Brush.Parse(st.HumidityLoggingEnabled ? (st.HumidityHighResolution ? "#2430D158" : "#24FF9F0A") : "#248E8E93");
-        InspectorRhAlarms.Text = "Alarms: " + FormatAlarms(
+        StyleResolutionPill(RhResOffPill, RhResOffText, !st.HumidityLoggingEnabled, "#FF453A");
+        StyleResolutionPill(RhResLowPill, RhResLowText, st.HumidityLoggingEnabled && !st.HumidityHighResolution, "#FF9F0A");
+        StyleResolutionPill(RhResHighPill, RhResHighText, st.HumidityLoggingEnabled && st.HumidityHighResolution, "#30D158");
+        InspectorRhAlarms.Text = FormatAlarms(
             st.HumidityAlarmLow is double hl ? $"{hl:F0}%" : null,
             st.HumidityAlarmHigh is double hh ? $"{hh:F0}%" : null);
         InspectorRhBreaches.IsVisible = summary.RhAlarmBreachCount > 0;

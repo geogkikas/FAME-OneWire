@@ -732,30 +732,49 @@
               <!-- Section 3: CHANNELS & ALARMS -->
               <Expander Header="CHANNELS &amp; ALARMS" IsExpanded="True" HorizontalAlignment="Stretch"
                         Background="Transparent" BorderBrush="#36363A" BorderThickness="0,0,0,1" Padding="14,6,14,12">
-                <StackPanel Name="ChannelCardsGrid" Spacing="6">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Temp" FontSize="12.5" Foreground="#98989D" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-                      <TextBlock Name="InspectorTempRes" Text="0.0625 °C · 11-bit" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
-                      <Border Name="TempQualityPill" Background="#2430D158" CornerRadius="4" Padding="4,0">
-                        <TextBlock Name="TempQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
-                      </Border>
-                    </StackPanel>
-                  </Grid>
-                  <TextBlock Name="InspectorTempAlarms" Text="Alarms: Disabled" FontSize="11" Foreground="#98989D" HorizontalAlignment="Right" />
-                  <TextBlock Name="InspectorTempBreaches" IsVisible="False" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
-
-                  <StackPanel Name="RhMiniCard" IsVisible="{Binding SupportsHumidity}" Spacing="4" Margin="0,4,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Text="Humidity" FontSize="12.5" Foreground="#98989D" />
-                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-                        <TextBlock Name="InspectorRhRes" Text="0.04 %RH · 12-bit" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
-                        <Border Name="RhQualityPill" Background="#2430D158" CornerRadius="4" Padding="4,0">
-                          <TextBlock Name="RhQualityText" Text="High" FontSize="10" FontWeight="SemiBold" Foreground="#30D158" />
+                <StackPanel Name="ChannelCardsGrid" Spacing="10">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Temperature" FontSize="12.5" Foreground="#98989D" />
+                    <Border Background="#47000000" BorderBrush="#1AFFFFFF" BorderThickness="0.5" CornerRadius="7" Padding="2">
+                      <Grid Name="TempResPillGrid" ColumnDefinitions="Auto,*,*">
+                        <Border Grid.Column="0" Name="TempResOffPill" CornerRadius="5.5" Padding="8,4" Margin="0,0,2,0">
+                          <TextBlock Name="TempResOffText" Text="Off" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
-                      </StackPanel>
+                        <Border Grid.Column="1" Name="TempResLowPill" CornerRadius="5.5" Padding="4,4" Margin="0,0,2,0">
+                          <TextBlock Name="TempResLowText" Text="8-bit · 0.5°C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Grid.Column="2" Name="TempResHighPill" CornerRadius="5.5" Padding="4,4">
+                          <TextBlock Name="TempResHighText" Text="11-bit · 0.06°C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Temp Alarms" FontSize="12.5" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorTempAlarms" Text="Disabled" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
                     </Grid>
-                    <TextBlock Name="InspectorRhAlarms" Text="Alarms: Disabled" FontSize="11" Foreground="#98989D" HorizontalAlignment="Right" />
+                    <TextBlock Name="InspectorTempBreaches" IsVisible="False" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
+                  </StackPanel>
+
+                  <StackPanel Name="RhMiniCard" IsVisible="{Binding SupportsHumidity}" Spacing="6">
+                    <Separator Background="#36363A" Margin="0,0,0,2" />
+                    <TextBlock Text="Humidity" FontSize="12.5" Foreground="#98989D" />
+                    <Border Background="#47000000" BorderBrush="#1AFFFFFF" BorderThickness="0.5" CornerRadius="7" Padding="2">
+                      <Grid ColumnDefinitions="Auto,*,*">
+                        <Border Grid.Column="0" Name="RhResOffPill" CornerRadius="5.5" Padding="8,4" Margin="0,0,2,0">
+                          <TextBlock Name="RhResOffText" Text="Off" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Grid.Column="1" Name="RhResLowPill" CornerRadius="5.5" Padding="4,4" Margin="0,0,2,0">
+                          <TextBlock Name="RhResLowText" Text="8-bit · 0.6%" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Grid.Column="2" Name="RhResHighPill" CornerRadius="5.5" Padding="4,4">
+                          <TextBlock Name="RhResHighText" Text="12-bit · 0.04%" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="RH Alarms" FontSize="12.5" Foreground="#98989D" />
+                      <TextBlock Grid.Column="1" Name="InspectorRhAlarms" Text="Disabled" FontSize="12.5" FontFamily="Consolas,Menlo,monospace" />
+                    </Grid>
                     <TextBlock Name="InspectorRhBreaches" IsVisible="False" FontSize="11" FontWeight="SemiBold" Foreground="#FF9F0A" HorizontalAlignment="Right" />
                   </StackPanel>
                 </StackPanel>
