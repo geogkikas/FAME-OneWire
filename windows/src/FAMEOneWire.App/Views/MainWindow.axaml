@@ -741,10 +741,10 @@
                           <TextBlock Name="TempResOffText" Text="Off" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                         <Border Grid.Column="1" Name="TempResLowPill" CornerRadius="5.5" Padding="4,4" Margin="0,0,2,0">
-                          <TextBlock Name="TempResLowText" Text="8-bit · 0.5°C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                          <TextBlock Name="TempResLowText" Text="0.5 °C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                         <Border Grid.Column="2" Name="TempResHighPill" CornerRadius="5.5" Padding="4,4">
-                          <TextBlock Name="TempResHighText" Text="11-bit · 0.06°C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                          <TextBlock Name="TempResHighText" Text="0.0625 °C" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                       </Grid>
                     </Border>
@@ -764,10 +764,10 @@
                           <TextBlock Name="RhResOffText" Text="Off" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                         <Border Grid.Column="1" Name="RhResLowPill" CornerRadius="5.5" Padding="4,4" Margin="0,0,2,0">
-                          <TextBlock Name="RhResLowText" Text="8-bit · 0.6%" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                          <TextBlock Name="RhResLowText" Text="0.6 %RH" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                         <Border Grid.Column="2" Name="RhResHighPill" CornerRadius="5.5" Padding="4,4">
-                          <TextBlock Name="RhResHighText" Text="12-bit · 0.04%" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                          <TextBlock Name="RhResHighText" Text="0.04 %RH" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
                         </Border>
                       </Grid>
                     </Border>

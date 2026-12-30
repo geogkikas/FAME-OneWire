@@ -458,15 +458,15 @@ public partial class MainWindow : Window
         {
             TempResOffPill.IsVisible = false;
             TempResHighPill.IsVisible = false;
-            TempResLowText.Text = st.DeviceModel == ThermochronModel.Ds1921G ? "8-bit · 0.5°C" : "8-bit · 0.125°C";
+            TempResLowText.Text = st.DeviceModel == ThermochronModel.Ds1921G ? "0.5 °C" : "0.125 °C";
             StyleResolutionPill(TempResLowPill, TempResLowText, isSelected: true, activeHex: "#30D158");
         }
         else
         {
             TempResOffPill.IsVisible = true;
             TempResHighPill.IsVisible = true;
-            TempResLowText.Text = "8-bit · 0.5°C";
-            TempResHighText.Text = st.DeviceModel == ThermochronModel.Ds1925 ? "16-bit · 0.06°C" : "11-bit · 0.06°C";
+            TempResLowText.Text = "0.5 °C";
+            TempResHighText.Text = "0.0625 °C";
             StyleResolutionPill(TempResOffPill, TempResOffText, !st.TempLoggingEnabled, "#FF453A");
             StyleResolutionPill(TempResLowPill, TempResLowText, st.TempLoggingEnabled && !st.TempHighResolution, "#FF9F0A");
             StyleResolutionPill(TempResHighPill, TempResHighText, st.TempLoggingEnabled && st.TempHighResolution, "#30D158");

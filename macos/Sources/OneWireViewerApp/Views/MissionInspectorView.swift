@@ -114,20 +114,13 @@ struct MissionInspectorView: View {
                         let tempHigh = status.tempHighResolution
                         let tempOptions: [(label: String, isSelected: Bool, tint: Color)] = {
                             if status.deviceModel.isDS1921 {
-                                let label = status.deviceModel == .ds1921G ? "8-bit · 0.5°C" : "8-bit · 0.125°C"
+                                let label = status.deviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"
                                 return [(label, true, .green)]
-                            }
-                            if status.deviceModel == .ds1925 {
-                                return [
-                                    ("Off", !tempEnabled, .red),
-                                    ("8-bit · 0.5°C", tempEnabled && !tempHigh, .orange),
-                                    ("16-bit · 0.06°C", tempEnabled && tempHigh, .green)
-                                ]
                             }
                             return [
                                 ("Off", !tempEnabled, .red),
-                                ("8-bit · 0.5°C", tempEnabled && !tempHigh, .orange),
-                                ("11-bit · 0.06°C", tempEnabled && tempHigh, .green)
+                                ("0.5 °C", tempEnabled && !tempHigh, .orange),
+                                ("0.0625 °C", tempEnabled && tempHigh, .green)
                             ]
                         }()
 
@@ -152,8 +145,8 @@ struct MissionInspectorView: View {
                                 let rhHigh = status.humidityHighResolution
                                 let rhOptions: [(label: String, isSelected: Bool, tint: Color)] = [
                                     ("Off", !rhEnabled, .red),
-                                    ("8-bit · 0.6%", rhEnabled && !rhHigh, .orange),
-                                    ("12-bit · 0.04%", rhEnabled && rhHigh, .green)
+                                    ("0.6 %RH", rhEnabled && !rhHigh, .orange),
+                                    ("0.04 %RH", rhEnabled && rhHigh, .green)
                                 ]
 
                                 sectionDivider
