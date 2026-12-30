@@ -309,19 +309,22 @@ struct MissionInspectorView: View {
     }
 
     private func rolloverRow(status: DS1923Status) -> some View {
-        let label: String
-        let color: Color
-        if status.rolloverOccurred {
-            label = "Occurred"
-            color = .red
-        } else if status.rolloverEnabled {
-            label = "On"
-            color = .orange
-        } else {
-            label = "Off"
-            color = .green
+        let onLabel = status.rolloverOccurred ? "Occurred" : "On"
+        let onSelected = status.rolloverEnabled || status.rolloverOccurred
+        let onTint: Color = status.rolloverOccurred ? .red : .orange
+
+        return HStack(alignment: .center, spacing: 8) {
+            Text("Rollover")
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            resolutionPillIndicator([
+                ("Off", !onSelected, .green),
+                (onLabel, onSelected, onTint)
+            ])
+            .frame(width: 128)
         }
-        return kvRow("Rollover", label, valueColor: color)
+        .padding(.vertical, 3.5)
     }
 
     private func resolutionPillIndicator(_ options: [(label: String, isSelected: Bool, tint: Color)]) -> some View {

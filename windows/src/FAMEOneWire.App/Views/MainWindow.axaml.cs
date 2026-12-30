@@ -427,30 +427,10 @@ public partial class MainWindow : Window
         InspectorRate.Text = $"Every {st.SampleRateSeconds}s";
         InspectorStart.Text = st.MissionStartDate?.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—";
         InspectorFirstSample.Text = st.FirstSampleTimestamp?.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—";
-        if (st.RolloverOccurred)
-        {
-            InspectorRolloverText.Text = "Occurred";
-            InspectorRolloverText.Foreground = Brush.Parse("#FF453A");
-            InspectorRolloverIcon.Data = FindIcon("IconDownloadRestart");
-            InspectorRolloverIcon.Foreground = Brush.Parse("#FF453A");
-            InspectorRolloverPill.Background = Brush.Parse("#28FF453A");
-        }
-        else if (st.RolloverEnabled)
-        {
-            InspectorRolloverText.Text = "On";
-            InspectorRolloverText.Foreground = Brush.Parse("#FF9F0A");
-            InspectorRolloverIcon.Data = FindIcon("IconDownloadRestart");
-            InspectorRolloverIcon.Foreground = Brush.Parse("#FF9F0A");
-            InspectorRolloverPill.Background = Brush.Parse("#28FF9F0A");
-        }
-        else
-        {
-            InspectorRolloverText.Text = "Off";
-            InspectorRolloverText.Foreground = Brush.Parse("#30D158");
-            InspectorRolloverIcon.Data = FindIcon("IconLockShield");
-            InspectorRolloverIcon.Foreground = Brush.Parse("#30D158");
-            InspectorRolloverPill.Background = Brush.Parse("#2430D158");
-        }
+        bool rolloverOn = st.RolloverEnabled || st.RolloverOccurred;
+        RolloverOnText.Text = st.RolloverOccurred ? "Occurred" : "On";
+        StyleResolutionPill(RolloverOffPill, RolloverOffText, !rolloverOn, "#30D158");
+        StyleResolutionPill(RolloverOnPill, RolloverOnText, rolloverOn, st.RolloverOccurred ? "#FF453A" : "#FF9F0A");
         InspectorTrigger.Text = st.SutaEnabled ? (st.IsWaitingForTemperatureAlarm ? "SUTA (Waiting)" : "SUTA") : "Immediate";
 
         // Channel Resolution Pill Switchers

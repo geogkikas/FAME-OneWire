@@ -718,11 +718,15 @@
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Rollover" FontSize="12.5" Foreground="#98989D" VerticalAlignment="Center" />
-                    <Border Grid.Column="1" Name="InspectorRolloverPill" Background="#2430D158" CornerRadius="6" Padding="6,1">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <PathIcon Name="InspectorRolloverIcon" Data="{StaticResource IconLockShield}" Width="9" Height="9" Foreground="#30D158" />
-                        <TextBlock Name="InspectorRolloverText" Text="Off" FontSize="11" FontWeight="SemiBold" Foreground="#30D158" />
-                      </StackPanel>
+                    <Border Grid.Column="1" Width="128" Background="#47000000" BorderBrush="#1AFFFFFF" BorderThickness="0.5" CornerRadius="7" Padding="2">
+                      <Grid ColumnDefinitions="*,*">
+                        <Border Grid.Column="0" Name="RolloverOffPill" CornerRadius="5.5" Padding="4,3" Margin="0,0,2,0">
+                          <TextBlock Name="RolloverOffText" Text="Off" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Grid.Column="1" Name="RolloverOnPill" CornerRadius="5.5" Padding="4,3">
+                          <TextBlock Name="RolloverOnText" Text="On" FontSize="10.5" FontFamily="Consolas,Menlo,monospace" HorizontalAlignment="Center" />
+                        </Border>
+                      </Grid>
                     </Border>
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
