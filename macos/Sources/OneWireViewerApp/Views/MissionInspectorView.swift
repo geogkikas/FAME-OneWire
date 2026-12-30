@@ -69,9 +69,7 @@ struct MissionInspectorView: View {
                                     Text("\(status.sampleCount) / \(capacity) (\(fillPercent)%)")
                                         .font(.caption.monospacedDigit().weight(.medium))
                                 }
-                                ProgressView(value: fillFraction)
-                                    .progressViewStyle(.linear)
-                                    .tint(memoryTint)
+                                slimBar(fraction: fillFraction, tint: memoryTint)
                                 if status.isMissionActive && remainingSamples > 0 {
                                     Text("~\(formatRemaining(remainingSeconds)) \(status.rolloverEnabled ? "until rollover" : "until full")")
                                         .font(.caption2.monospacedDigit())
@@ -238,9 +236,7 @@ struct MissionInspectorView: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(tint)
                 }
-                ProgressView(value: remainingFraction)
-                    .progressViewStyle(.linear)
-                    .tint(tint)
+                slimBar(fraction: remainingFraction, tint: tint)
                 HStack {
                     Text("Samples")
                         .font(.caption)
@@ -290,6 +286,24 @@ struct MissionInspectorView: View {
             color = .green
         }
         return kvRow("Rollover", label, valueColor: color)
+    }
+
+    private func slimBar(fraction: Double, tint: Color) -> some View {
+        let clamped = max(0.0, min(1.0, fraction))
+        return GeometryReader { geo in
+            let fillW = clamped > 0 ? max(4.0, geo.size.width * clamped) : 0.0
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.12) : Color.primary.opacity(0.12))
+                    .frame(height: 4)
+                if fillW > 0 {
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: fillW, height: 4)
+                }
+            }
+        }
+        .frame(height: 4)
     }
 
     private func kvRow(_ label: String, _ value: String, valueColor: Color? = nil) -> some View {

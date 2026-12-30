@@ -39,6 +39,7 @@ struct MissionKPIRowView: View {
 
             samplesColumn
         }
+        .fixedSize(horizontal: false, vertical: true)
         .background(AppTheme.canvas(colorScheme))
     }
 
@@ -56,6 +57,7 @@ struct MissionKPIRowView: View {
             sdText: sd,
             breachCount: summary.tempAlarmBreachCount,
             tint: Color(red: 239.0 / 255.0, green: 68.0 / 255.0, blue: 68.0 / 255.0),
+            hasData: summary.tempMin != nil && summary.tempMax != nil,
             barStart: range.start,
             barEnd: range.end,
             leftMeta: leftMeta,
@@ -83,6 +85,7 @@ struct MissionKPIRowView: View {
             sdText: sd,
             breachCount: summary.rhAlarmBreachCount,
             tint: Color(red: 56.0 / 255.0, green: 189.0 / 255.0, blue: 248.0 / 255.0),
+            hasData: summary.rhMin != nil && summary.rhMax != nil,
             barStart: range.start,
             barEnd: range.end,
             leftMeta: leftMeta,
@@ -104,6 +107,7 @@ struct MissionKPIRowView: View {
             sdText: nil,
             breachCount: 0,
             tint: colorScheme == .dark ? Color.white.opacity(0.60) : Color.secondary,
+            hasData: status.sampleCount > 0,
             barStart: 0.0,
             barEnd: fillFraction,
             leftMeta: meta,
@@ -118,6 +122,7 @@ struct MissionKPIRowView: View {
         sdText: String?,
         breachCount: Int,
         tint: Color,
+        hasData: Bool,
         barStart: Double,
         barEnd: Double,
         leftMeta: String,
@@ -162,8 +167,10 @@ struct MissionKPIRowView: View {
                 let w = geo.size.width
                 let start = max(0.0, min(1.0, barStart))
                 let end = max(start, min(1.0, barEnd))
-                let segWidth = end > start ? max(6.0, w * (end - start)) : 0.0
-                let xOff = min(max(0.0, w * start), max(0.0, w - segWidth))
+                let rawWidth = w * (end - start)
+                let segWidth = hasData ? max(10.0, rawWidth) : 0.0
+                let centerX = w * ((start + end) * 0.5)
+                let xOff = min(max(0.0, centerX - segWidth * 0.5), max(0.0, w - segWidth))
 
                 ZStack(alignment: .leading) {
                     Capsule()
