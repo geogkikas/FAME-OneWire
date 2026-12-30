@@ -132,6 +132,11 @@ build_and_prepare() {
     if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
         cp "$ROOT_DIR/Resources/AppIcon.icns" "$DEV_APP_BUNDLE/Contents/Resources/AppIcon.icns"
     fi
+    for img in empty_no_adapter.jpg empty_place_ibutton.jpg; do
+        if [[ -f "$ROOT_DIR/Resources/$img" ]]; then
+            cp "$ROOT_DIR/Resources/$img" "$DEV_APP_BUNDLE/Contents/Resources/$img"
+        fi
+    done
 
     cat > "$DEV_APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

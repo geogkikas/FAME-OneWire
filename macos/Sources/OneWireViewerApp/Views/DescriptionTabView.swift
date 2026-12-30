@@ -16,7 +16,7 @@ struct DescriptionTabView: View {
     private var waitingForSensorView: some View {
         VStack {
             Spacer()
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(.green)
@@ -29,31 +29,18 @@ struct DescriptionTabView: View {
                 .padding(.vertical, 4)
                 .background(Color.green.opacity(colorScheme == .dark ? 0.16 : 0.12), in: Capsule())
 
-                ZStack {
-                    Circle()
-                        .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.10))
-                        .frame(width: 56, height: 56)
-                    Image(systemName: "sensor.tag.radiowaves.forward")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                }
+                OnboardingArtworkView(imageName: "empty_place_ibutton")
 
                 VStack(spacing: 6) {
                     Text("Place an iButton on the Probe")
                         .font(.title3.weight(.semibold))
-                    Text("Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text("Scanning 1-Wire bus automatically…")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Scanning for iButton…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Divider()
@@ -68,8 +55,8 @@ struct DescriptionTabView: View {
                         .textSelection(.enabled)
                 }
             }
-            .padding(28)
-            .frame(maxWidth: 460)
+            .padding(20)
+            .frame(maxWidth: 540)
             .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 16))
             .overlay(
                 RoundedRectangle(cornerRadius: 16)

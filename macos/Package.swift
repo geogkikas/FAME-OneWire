@@ -33,7 +33,10 @@ let package = Package(
         .executableTarget(
             name: "OneWireViewerApp",
             dependencies: ["OneWireCore"],
-            path: "Sources/OneWireViewerApp"
+            path: "Sources/OneWireViewerApp",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "OneWireCoreTests",

@@ -9,6 +9,21 @@
         Width="1280" Height="820"
         MinWidth="1020" MinHeight="650"
         Background="#28282A">
+  <Window.Styles>
+    <Style Selector="Border.artwork-pulse">
+      <Setter Property="BorderBrush" Value="#300A84FF" />
+      <Style.Animations>
+        <Animation Duration="0:0:2.2" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.93" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1.0" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Window.Styles>
 
   <DockPanel>
     <!-- Top Toolbar -->
@@ -204,37 +219,21 @@
 
       <!-- Empty State 1: No USB Adapter -->
       <Border IsVisible="{Binding ShowNoAdapterScreen}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="28" Width="460">
+              Classes="card" Padding="20" Width="540">
         <StackPanel Spacing="16" HorizontalAlignment="Center">
-          <Image Source="/Assets/AppIcon.png" Width="60" Height="60" HorizontalAlignment="Center" />
-          <StackPanel Spacing="4">
-            <TextBlock Text="No USB Adapter Connected" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <TextBlock Text="Connect your DS9490R# 1-Wire USB adapter (via Maxim 1-Wire Drivers / IBFS64.dll) to read and configure iButton data loggers."
-                       TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
+          <Border Classes="artwork-pulse" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500">
+            <Image Source="/Assets/empty_no_adapter.jpg" Stretch="Uniform" />
+          </Border>
+          <StackPanel Spacing="6" HorizontalAlignment="Center">
+            <TextBlock Text="Connect USB Reader" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
+              <TextBlock Text="Listening for DS9490R# USB adapter…" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+            </StackPanel>
           </StackPanel>
           <TextBlock Text="{Binding ErrorMessage}"
                      IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Foreground="#FF9F0A" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" />
-          <Border Classes="elevated" Padding="12" HorizontalAlignment="Stretch">
-            <StackPanel Spacing="8">
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <Border Width="20" Height="20" CornerRadius="10" Background="#4A4A4E">
-                  <TextBlock Text="1" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Text="Plug the DS9490R# adapter into a USB port" FontSize="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <Border Width="20" Height="20" CornerRadius="10" Background="#4A4A4E">
-                  <TextBlock Text="2" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Text="Seat a DS1923, DS1922L/T/E, DS1921G/H/Z, or DS1925 iButton on the probe" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-            <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
-            <TextBlock Text="Listening for USB adapter automatically…" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
-          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
             <Button Command="{Binding ReconnectTransportCommand}" Padding="12,6">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -250,7 +249,7 @@
 
       <!-- Empty State 2: Adapter Connected, Waiting for iButton -->
       <Border IsVisible="{Binding IsWaitingForSensor}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Classes="card" Padding="28" Width="460">
+              Classes="card" Padding="20" Width="540">
         <StackPanel Spacing="16" HorizontalAlignment="Center">
           <Border Background="#1B3B2B" CornerRadius="12" Padding="10,4" HorizontalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -258,17 +257,15 @@
               <TextBlock Text="DS9490R# Connected" Foreground="#30D158" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
-          <Border Width="52" Height="52" CornerRadius="26" Background="#1E3A5F" HorizontalAlignment="Center">
-            <PathIcon Data="{StaticResource IconRecordCircle}" Width="24" Height="24" Foreground="#0A84FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border Classes="artwork-pulse" CornerRadius="12" ClipToBounds="True" BorderThickness="1" Width="500">
+            <Image Source="/Assets/empty_place_ibutton.jpg" Stretch="Uniform" />
           </Border>
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="6" HorizontalAlignment="Center">
             <TextBlock Text="Place an iButton on the Probe" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <TextBlock Text="Ready for DS1923 Hygrochron, DS1922L/T/E, DS1921G/H/Z, and DS1925 Thermochron loggers."
-                       TextWrapping="Wrap" TextAlignment="Center" Foreground="#AEAEB2" FontSize="13" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-            <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
-            <TextBlock Text="Scanning 1-Wire bus automatically…" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <ProgressBar IsIndeterminate="True" MinWidth="24" Width="24" Height="4" VerticalAlignment="Center" />
+              <TextBlock Text="Scanning for iButton…" FontSize="12" Foreground="#98989D" VerticalAlignment="Center" />
+            </StackPanel>
           </StackPanel>
           <Separator Background="#3E3E42" HorizontalAlignment="Stretch" />
           <TextBlock Text="{Binding AdapterIdText}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center" />

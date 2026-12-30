@@ -331,40 +331,19 @@ struct MainWindowView: View {
         } else {
             VStack {
                 Spacer()
-                VStack(spacing: 18) {
-                    ZStack {
-                        Circle()
-                            .fill(Color.secondary.opacity(colorScheme == .dark ? 0.16 : 0.10))
-                            .frame(width: 56, height: 56)
-                        Image(systemName: "cable.connector.slash")
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
+                VStack(spacing: 16) {
+                    OnboardingArtworkView(imageName: "empty_no_adapter")
 
                     VStack(spacing: 6) {
-                        Text("No USB Adapter Connected")
+                        Text("Connect USB Reader")
                             .font(.title3.weight(.semibold))
-                        Text("Connect your DS9490R# 1-Wire USB adapter to read and configure iButton data loggers.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        emptyStateStepRow(number: "1", text: "Plug the DS9490R# adapter into a USB port")
-                        emptyStateStepRow(number: "2", text: "Seat a DS1923, DS1922L/T/E, DS1921G/H/Z, or DS1925 iButton on the probe")
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 10))
-
-                    HStack(spacing: 6) {
-                        ProgressView()
-                            .controlSize(.mini)
-                        Text("Listening for USB adapter automatically…")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.mini)
+                            Text("Listening for DS9490R# USB adapter…")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     HStack(spacing: 10) {
@@ -387,8 +366,8 @@ struct MainWindowView: View {
                         #endif
                     }
                 }
-                .padding(28)
-                .frame(maxWidth: 460)
+                .padding(20)
+                .frame(maxWidth: 540)
                 .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)

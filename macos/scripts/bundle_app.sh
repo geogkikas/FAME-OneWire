@@ -35,6 +35,11 @@ mkdir -p "$APP_BUNDLE/Contents/Resources"
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
+for img in empty_no_adapter.jpg empty_place_ibutton.jpg; do
+    if [[ -f "$ROOT_DIR/Resources/$img" ]]; then
+        cp "$ROOT_DIR/Resources/$img" "$APP_BUNDLE/Contents/Resources/$img"
+    fi
+done
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$EXECUTABLE_NAME"
 cp "$LIBUSB_DYLIB" "$APP_BUNDLE/Contents/Frameworks/libusb-1.0.0.dylib"
