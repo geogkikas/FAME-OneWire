@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OnboardingSetupView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var vm: OneWireViewModel
     let adapterROM: ROMAddress?
 
@@ -51,7 +52,7 @@ struct OnboardingSetupView: View {
             }
             .frame(maxWidth: 920)
             .padding(24)
-            .animation(.easeInOut(duration: 0.3), value: isAdapterConnected)
+            .animation(AppTheme.fluidSpring(reduceMotion: reduceMotion, duration: 0.36), value: isAdapterConnected)
 
             Spacer()
         }
@@ -89,6 +90,7 @@ struct OnboardingSetupView: View {
                 kind: .connectUSBReader,
                 mode: isAdapterConnected ? .seated : .animating
             )
+            .accessibilityHidden(true)
 
             HStack(spacing: 6) {
                 if let rom = adapterROM {
@@ -138,6 +140,7 @@ struct OnboardingSetupView: View {
                 (isAdapterConnected ? Color.green.opacity(0.14) : Color.secondary.opacity(0.12)),
                 in: Circle()
             )
+        .accessibilityHidden(true)
     }
 
     private var step2Card: some View {
@@ -168,6 +171,7 @@ struct OnboardingSetupView: View {
                 kind: .placeIButton,
                 mode: isAdapterConnected ? .animating : .poised
             )
+            .accessibilityHidden(true)
 
             HStack(spacing: 6) {
                 if isAdapterConnected {

@@ -4,7 +4,7 @@ import OneWireCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private final class AtomicSkipFlag: @unchecked Sendable {
+private struct AtomicSkipFlag: Sendable {
     private let lock = OSAllocatedUnfairLock(initialState: false)
     func set(_ value: Bool) { lock.withLock { $0 = value } }
     func get() -> Bool { lock.withLock { $0 } }

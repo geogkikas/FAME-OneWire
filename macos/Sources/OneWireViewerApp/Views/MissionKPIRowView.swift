@@ -153,6 +153,7 @@ struct MissionKPIRowView: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(value)
                     .font(.system(size: 24, weight: .semibold).monospacedDigit())
+                    .tracking(-0.5)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if let unitText {

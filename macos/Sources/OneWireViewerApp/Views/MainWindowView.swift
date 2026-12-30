@@ -42,6 +42,11 @@ struct MainWindowView: View {
             .overlay(alignment: .bottom) {
                 transientStatusOverlay
             }
+            .animation(statusAnimation, value: vm.errorMessage)
+            .animation(statusAnimation, value: vm.statusBanner)
+            .task {
+                await vm.runLifecycle()
+            }
             .frame(minWidth: 1020, minHeight: 650)
             .navigationTitle(windowTitle)
             .toolbar {
@@ -70,6 +75,7 @@ struct MainWindowView: View {
                         .padding(.horizontal, 6)
                     }
                     .fixedSize()
+                    .accessibilityLabel("\(toolbarDeviceLabel), \(adapterTitle)")
                     #if DEBUG
                     .help("Select 1-Wire sensor, rename alias, or toggle Simulator Mode")
                     #else
@@ -258,7 +264,7 @@ struct MainWindowView: View {
                                 in: RoundedRectangle(cornerRadius: 7)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactilePressButtonStyle())
                     }
                 }
             }
@@ -410,6 +416,7 @@ struct MainWindowView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(vm.isBusy)
+                .accessibilityLabel("Refresh live spot-check reading")
                 .help("Read instantaneous Temperature & Humidity")
             }
 
@@ -454,7 +461,7 @@ struct MainWindowView: View {
     }
 
     private var statusAnimation: Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 1.0)
+        AppTheme.fluidSpring(reduceMotion: reduceMotion, duration: 0.30)
     }
 
     private var statusTransition: AnyTransition {

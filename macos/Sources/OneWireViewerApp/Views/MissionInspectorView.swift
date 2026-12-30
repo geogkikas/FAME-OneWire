@@ -1,8 +1,16 @@
 import OneWireCore
 import SwiftUI
 
+private struct PillOption: Identifiable {
+    var id: String { label }
+    let label: String
+    let isSelected: Bool
+    let tint: Color?
+}
+
 struct MissionInspectorView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let status: DS1923Status?
     let summary: DS1923MissionSummary?
     let battery: DS1923BatteryEstimate?
@@ -125,15 +133,15 @@ struct MissionInspectorView: View {
                         collapsibleSection(title: "CHANNELS & ALARMS", isExpanded: $showChannelsSection) {
                             let tempEnabled = status.tempLoggingEnabled
                             let tempHigh = status.tempHighResolution
-                            let tempOptions: [(label: String, isSelected: Bool, tint: Color?)] = {
+                            let tempOptions: [PillOption] = {
                                 if status.deviceModel.isDS1921 {
                                     let label = status.deviceModel == .ds1921G ? "0.5 °C" : "0.125 °C"
-                                    return [(label, true, nil)]
+                                    return [PillOption(label: label, isSelected: true, tint: nil)]
                                 }
                                 return [
-                                    ("Off", !tempEnabled, nil),
-                                    ("0.5 °C", tempEnabled && !tempHigh, nil),
-                                    ("0.0625 °C", tempEnabled && tempHigh, nil)
+                                    PillOption(label: "Off", isSelected: !tempEnabled, tint: nil),
+                                    PillOption(label: "0.5 °C", isSelected: tempEnabled && !tempHigh, tint: nil),
+                                    PillOption(label: "0.0625 °C", isSelected: tempEnabled && tempHigh, tint: nil)
                                 ]
                             }()
 
@@ -156,10 +164,10 @@ struct MissionInspectorView: View {
                                 if status.deviceModel.supportsHumidity {
                                     let rhEnabled = status.humidityLoggingEnabled
                                     let rhHigh = status.humidityHighResolution
-                                    let rhOptions: [(label: String, isSelected: Bool, tint: Color?)] = [
-                                        ("Off", !rhEnabled, nil),
-                                        ("0.6 %RH", rhEnabled && !rhHigh, nil),
-                                        ("0.04 %RH", rhEnabled && rhHigh, nil)
+                                    let rhOptions: [PillOption] = [
+                                        PillOption(label: "Off", isSelected: !rhEnabled, tint: nil),
+                                        PillOption(label: "0.6 %RH", isSelected: rhEnabled && !rhHigh, tint: nil),
+                                        PillOption(label: "0.04 %RH", isSelected: rhEnabled && rhHigh, tint: nil)
                                     ]
 
                                     sectionDivider
@@ -263,14 +271,15 @@ struct MissionInspectorView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.easeInOut(duration: 0.16)) {
+                withAnimation(AppTheme.fluidSpring(reduceMotion: reduceMotion, duration: 0.26)) {
                     isExpanded.wrappedValue.toggle()
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
+                    Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded.wrappedValue ? 0 : -90))
                         .frame(width: 11)
                     Text(title)
                         .font(.system(size: 11.5, weight: .semibold))
@@ -297,7 +306,9 @@ struct MissionInspectorView: View {
                 .padding(.vertical, 10)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactilePressButtonStyle())
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(isExpanded.wrappedValue ? "Double-click to collapse" : "Double-click to expand")
 
             if isExpanded.wrappedValue {
                 content()
@@ -338,7 +349,8 @@ struct MissionInspectorView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle())
+        .accessibilityLabel("Battery health \(Int(round(100.0 - bat.estimatedUsedPercent))) percent, \(bat.tier.label)")
         .help("Click for Battery Health Estimate details")
         .popover(isPresented: $showBatteryPopover, arrowEdge: .leading) {
             VStack(alignment: .leading, spacing: 8) {
@@ -370,17 +382,17 @@ struct MissionInspectorView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             resolutionPillIndicator([
-                ("Off", !onSelected, nil),
-                (onLabel, onSelected, onTint)
+                PillOption(label: "Off", isSelected: !onSelected, tint: nil),
+                PillOption(label: onLabel, isSelected: onSelected, tint: onTint)
             ])
             .frame(width: 128)
         }
         .padding(.vertical, 3.5)
     }
 
-    private func resolutionPillIndicator(_ options: [(label: String, isSelected: Bool, tint: Color?)]) -> some View {
+    private func resolutionPillIndicator(_ options: [PillOption]) -> some View {
         HStack(spacing: 2) {
-            ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
+            ForEach(options) { opt in
                 let activeFill: Color = opt.tint.map { $0.opacity(colorScheme == .dark ? 0.22 : 0.14) }
                     ?? (colorScheme == .dark ? Color.white.opacity(0.14) : Color.primary.opacity(0.10))
                 let activeBorder: Color = opt.tint.map { $0.opacity(0.50) }
@@ -414,6 +426,8 @@ struct MissionInspectorView: View {
             RoundedRectangle(cornerRadius: 7)
                 .stroke(AppTheme.hairline(colorScheme), lineWidth: 0.5)
         )
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue(options.first(where: \.isSelected)?.label ?? "")
     }
 
     private func slimBar(fraction: Double, tint: Color) -> some View {

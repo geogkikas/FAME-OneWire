@@ -24,8 +24,10 @@ struct MemoryTabView: View {
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(vm.selectedMemoryBank == bank ? Color.accentColor : Color.clear)
-                            .cornerRadius(4)
+                            .background(
+                                vm.selectedMemoryBank == bank ? Color.accentColor : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 4)
+                            )
                         }
                         .buttonStyle(.plain)
                     }

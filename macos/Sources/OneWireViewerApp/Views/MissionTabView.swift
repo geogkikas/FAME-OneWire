@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MissionTabView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var vm: OneWireViewModel
 
     var body: some View {
@@ -48,15 +49,19 @@ struct MissionTabView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if vm.showInspector {
-                    Rectangle()
-                        .fill(AppTheme.hairline(colorScheme))
-                        .frame(width: 1)
+                    HStack(spacing: 0) {
+                        Rectangle()
+                            .fill(AppTheme.hairline(colorScheme))
+                            .frame(width: 1)
 
-                    inspectorPane
-                        .frame(width: 300)
-                        .frame(maxHeight: .infinity)
+                        inspectorPane
+                            .frame(width: 300)
+                            .frame(maxHeight: .infinity)
+                    }
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            .animation(AppTheme.fluidSpring(reduceMotion: reduceMotion, duration: 0.32), value: vm.showInspector)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(AppTheme.workbenchCanvas(colorScheme))
@@ -189,6 +194,7 @@ struct MissionTabView: View {
             HStack(spacing: 8) {
                 Text(vm.displayName(for: rom))
                     .font(.system(size: 18, weight: .bold))
+                    .tracking(-0.3)
                     .lineLimit(1)
 
                 Button {
@@ -208,8 +214,9 @@ struct MissionTabView: View {
                     .padding(.vertical, 5)
                     .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 6))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactilePressButtonStyle())
                 .fixedSize()
+                .accessibilityLabel("Copy ROM address \(rom.hexString)")
                 .help("Click to copy full ROM: \(rom.hexString)")
             }
         }
@@ -303,8 +310,8 @@ struct MissionTabView: View {
     private var combinedChartView: some View {
         let status = vm.missionData?.status
         CombinedMissionChartView(
-            tempPoints: temperaturePoints,
-            rhPoints: vm.supportsHumidity ? humidityPoints : [],
+            tempPoints: vm.cachedTempPoints,
+            rhPoints: vm.supportsHumidity ? vm.cachedHumidityPoints : [],
             tempUnit: vm.temperatureUnit,
             tempAlarmLow: status?.tempAlarmLow.map { vm.temperatureUnit.convert(fromCelsius: $0) },
             tempAlarmHigh: status?.tempAlarmHigh.map { vm.temperatureUnit.convert(fromCelsius: $0) },
@@ -319,30 +326,5 @@ struct MissionTabView: View {
             onExportCombined: vm.supportsHumidity ? { vm.exportCSV(.combined) } : nil,
             onExportTemplateXLSX: { vm.exportCSV(.templateXLSX) }
         )
-    }
-
-    private var temperaturePoints: [MissionChartPoint] {
-        (vm.missionData?.samples ?? []).compactMap { sample in
-            guard let tC = sample.calibratedTemperatureC else { return nil }
-            return MissionChartPoint(
-                id: sample.index,
-                date: sample.timestamp,
-                value: vm.temperatureUnit.convert(fromCelsius: tC)
-            )
-        }
-    }
-
-    private var humidityPoints: [MissionChartPoint] {
-        guard let data = vm.missionData else { return [] }
-        let evals = data.evaluatedHumidityValues(
-            factoryCalibrated: vm.factoryHumidityCalibration,
-            tempCompensated: vm.tempCompensatedHumidity,
-            saturationDriftCompensated: vm.saturationDriftCompensated,
-            limitSaturationDrift: vm.limitSaturationDrift
-        )
-        return data.samples.enumerated().compactMap { idx, sample in
-            guard let rh = evals[idx]?.value else { return nil }
-            return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
-        }
     }
 }

@@ -50,4 +50,19 @@ enum AppTheme {
     static func hairline(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.09) : Color.primary.opacity(0.10)
     }
+
+    static func fluidSpring(reduceMotion: Bool, duration: Double = 0.30) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: duration, bounce: 0.0)
+    }
+}
+
+struct TactilePressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.82 : 1.0)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
 }

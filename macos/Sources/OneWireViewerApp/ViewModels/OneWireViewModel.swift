@@ -88,16 +88,17 @@ final class OneWireViewModel {
     var searchMode: SearchMode = .normal {
         didSet { Task { await pollDevices() } }
     }
-    var pollingIntervalSeconds: Double = 5.0 {
-        didSet { restartPollingTimer() }
-    }
+    var pollingIntervalSeconds: Double = 5.0
 
     var devices: [ROMAddress] = []
     var selectedROM: ROMAddress? {
         didSet {
             if selectedROM != oldValue {
                 ensureValidSelectedTab()
-                Task { await loadSelectedDeviceData() }
+                loadDeviceTask?.cancel()
+                loadDeviceTask = Task { [weak self] in
+                    await self?.loadSelectedDeviceData()
+                }
             }
         }
     }
@@ -126,7 +127,9 @@ final class OneWireViewModel {
     }
 
     // Device state
-    var missionData: DS1923MissionData?
+    var missionData: DS1923MissionData? {
+        didSet { rebuildDerivedMissionCache() }
+    }
     var realTimeReading: DS1923RealTimeReading?
     var liveTempHistory: [MissionChartPoint] = []
     var liveHumidityHistory: [MissionChartPoint] = []
@@ -138,11 +141,26 @@ final class OneWireViewModel {
     var selectedMemoryBank: MemoryBank = .registerControl
 
     // Mission view controls (matching Windows Section C + DS1923.pdf 3-stage calibration)
-    var temperatureUnit: TemperatureUnit = .celsius
-    var factoryHumidityCalibration: Bool = true
-    var tempCompensatedHumidity: Bool = true
-    var saturationDriftCompensated: Bool = true
-    var limitSaturationDrift: Bool = true
+    var temperatureUnit: TemperatureUnit = .celsius {
+        didSet { rebuildDerivedMissionCache() }
+    }
+    var factoryHumidityCalibration: Bool = true {
+        didSet { rebuildDerivedMissionCache() }
+    }
+    var tempCompensatedHumidity: Bool = true {
+        didSet { rebuildDerivedMissionCache() }
+    }
+    var saturationDriftCompensated: Bool = true {
+        didSet { rebuildDerivedMissionCache() }
+    }
+    var limitSaturationDrift: Bool = true {
+        didSet { rebuildDerivedMissionCache() }
+    }
+
+    // Cached derived mission analytics & chart series
+    private(set) var missionSummary: DS1923MissionSummary?
+    private(set) var cachedTempPoints: [MissionChartPoint] = []
+    private(set) var cachedHumidityPoints: [MissionChartPoint] = []
 
     // UI state
     private(set) var isBusy: Bool = false
@@ -162,9 +180,14 @@ final class OneWireViewModel {
     var showOverwriteMissionAlert: Bool = false
     var showTurnaroundSheet: Bool = false
 
-    var missionSummary: DS1923MissionSummary? {
-        guard let data = missionData else { return nil }
-        return DS1923MissionSummary(
+    private func rebuildDerivedMissionCache() {
+        guard let data = missionData else {
+            missionSummary = nil
+            cachedTempPoints = []
+            cachedHumidityPoints = []
+            return
+        }
+        missionSummary = DS1923MissionSummary(
             data: data,
             unit: temperatureUnit,
             factoryCalibrated: factoryHumidityCalibration,
@@ -172,6 +195,28 @@ final class OneWireViewModel {
             saturationDriftCompensated: saturationDriftCompensated,
             limitSaturationDrift: limitSaturationDrift
         )
+        cachedTempPoints = data.samples.compactMap { sample in
+            guard let tC = sample.calibratedTemperatureC else { return nil }
+            return MissionChartPoint(
+                id: sample.index,
+                date: sample.timestamp,
+                value: temperatureUnit.convert(fromCelsius: tC)
+            )
+        }
+        if data.status.deviceModel.supportsHumidity {
+            let evals = data.evaluatedHumidityValues(
+                factoryCalibrated: factoryHumidityCalibration,
+                tempCompensated: tempCompensatedHumidity,
+                saturationDriftCompensated: saturationDriftCompensated,
+                limitSaturationDrift: limitSaturationDrift
+            )
+            cachedHumidityPoints = data.samples.enumerated().compactMap { idx, sample in
+                guard let rh = evals[idx]?.value else { return nil }
+                return MissionChartPoint(id: sample.index, date: sample.timestamp, value: rh)
+            }
+        } else {
+            cachedHumidityPoints = []
+        }
     }
 
     var batteryEstimate: DS1923BatteryEstimate? {
@@ -228,7 +273,7 @@ final class OneWireViewModel {
     }
 
     @ObservationIgnored private var transport: OneWireTransport
-    @ObservationIgnored private var pollingTask: Task<Void, Never>?
+    @ObservationIgnored private var loadDeviceTask: Task<Void, Never>?
 
     func displayName(for rom: ROMAddress) -> String {
         if let custom = sensorAliases.alias(for: rom.hexString) {
@@ -252,7 +297,11 @@ final class OneWireViewModel {
         statusDismissTask?.cancel()
         statusBanner = message
         statusDismissTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(max(0.5, seconds) * 1_000_000_000))
+            do {
+                try await Task.sleep(for: .seconds(max(0.5, seconds)))
+            } catch {
+                return
+            }
             guard !Task.isCancelled else { return }
             self?.statusBanner = nil
         }
@@ -267,13 +316,22 @@ final class OneWireViewModel {
         if isMinimalMode {
             self.selectedMainTab = .mission
         }
-        Task {
-            await reconnectTransport()
+    }
+
+    func runLifecycle() async {
+        await reconnectTransport()
+        async let updateCheck: Void = checkForUpdatesSilently()
+        while !Task.isCancelled {
+            let interval = max(1.0, pollingIntervalSeconds)
+            do {
+                try await Task.sleep(for: .seconds(interval))
+            } catch {
+                break
+            }
+            if Task.isCancelled { break }
+            await pollDevices()
         }
-        Task {
-            await checkForUpdatesSilently()
-        }
-        restartPollingTimer()
+        await updateCheck
     }
 
     func availableTabs(for rom: ROMAddress) -> [MainTab] {
@@ -349,6 +407,7 @@ final class OneWireViewModel {
             errorMessage = nil
             await pollDevices()
         } catch {
+            if error is CancellationError { return }
             isAdapterConnected = false
             adapterStatusText = isSimulatorMode ? "Simulator Error" : "DS9490R# Not Connected"
             errorMessage = isSimulatorMode ? error.localizedDescription : nil
@@ -379,7 +438,8 @@ final class OneWireViewModel {
             devices = found
             let currentIsSupported = selectedROM.map { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 } ?? false
             let preferredLogger = found.first(where: { $0.familyCode == 0x41 || $0.familyCode == 0x21 || $0.familyCode == 0x53 })
-            if selectedROM == nil || !found.contains(selectedROM!) || (!currentIsSupported && preferredLogger != nil) {
+            let currentMissing = selectedROM.map { !found.contains($0) } ?? true
+            if currentMissing || (!currentIsSupported && preferredLogger != nil) {
                 selectedROM = preferredLogger ?? found.first
             }
         } catch {
@@ -453,6 +513,7 @@ final class OneWireViewModel {
                     showStatus("Loaded \(data.samples.count) samples from \(data.rom.hexString)")
                 }
             } catch {
+                if error is CancellationError { return }
                 if !silent {
                     errorMessage = error.localizedDescription
                 }
@@ -478,6 +539,7 @@ final class OneWireViewModel {
                 await refreshMissionResults(driver: driver)
                 await refreshClock(driver: driver)
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -495,6 +557,7 @@ final class OneWireViewModel {
                 await refreshMissionResults(driver: driver)
                 await refreshClock(driver: driver)
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -518,6 +581,7 @@ final class OneWireViewModel {
                 showStatus("Live reading updated.")
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -562,6 +626,7 @@ final class OneWireViewModel {
                 deviceClockSyncedAt = Date()
                 isClockRunning = state.isRunning
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -579,6 +644,7 @@ final class OneWireViewModel {
                 showStatus("Real-Time Clock synchronized with Mac system time.")
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -594,6 +660,7 @@ final class OneWireViewModel {
                 showStatus("Real-Time Clock halted (low-power battery preservation mode).")
                 await refreshMissionResults(driver: driver)
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -613,6 +680,7 @@ final class OneWireViewModel {
                 }
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -627,6 +695,7 @@ final class OneWireViewModel {
                 statusBanner = "Committed page \(page) to User Data Memory."
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -643,6 +712,7 @@ final class OneWireViewModel {
             do {
                 passwordStatus = try await driver.readPasswordStatus()
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -674,6 +744,7 @@ final class OneWireViewModel {
                 statusBanner = "Device passwords updated."
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -688,6 +759,7 @@ final class OneWireViewModel {
                 statusBanner = enabled ? "Device passwords enabled." : "Device passwords disabled."
                 errorMessage = nil
             } catch {
+                if error is CancellationError { return }
                 errorMessage = error.localizedDescription
             }
         }
@@ -973,21 +1045,10 @@ final class OneWireViewModel {
                 self?.updateStatusText = msg
             }
         } catch {
+            if error is CancellationError { return }
             errorMessage = "Update failed: \(error.localizedDescription)"
             isUpdating = false
             updateStatusText = nil
-        }
-    }
-
-    private func restartPollingTimer() {
-        pollingTask?.cancel()
-        let intervalNs = UInt64(max(1.0, pollingIntervalSeconds) * 1_000_000_000)
-        pollingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: intervalNs)
-                if Task.isCancelled { break }
-                await self?.pollDevices()
-            }
         }
     }
 }
