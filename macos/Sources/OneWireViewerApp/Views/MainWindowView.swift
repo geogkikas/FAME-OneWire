@@ -68,8 +68,6 @@ struct MainWindowView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .buttonStyle(CapsuleToolbarButtonStyle())
-                    .controlSize(.regular)
                     .fixedSize()
                     #if DEBUG
                     .help("Select 1-Wire sensor, rename alias, or toggle Simulator Mode")
@@ -81,77 +79,69 @@ struct MainWindowView: View {
                     }
                 }
 
-                ToolbarItem(placement: .automatic) {
-                    HStack(spacing: 10) {
-                        Button {
-                            Task {
-                                await vm.refreshMissionResults()
-                                await vm.refreshClock()
-                            }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.clockwise")
-                                Text("Refresh")
-                            }
+                ToolbarItemGroup(placement: .automatic) {
+                    Button {
+                        Task {
+                            await vm.refreshMissionResults()
+                            await vm.refreshClock()
                         }
-                        .fixedSize()
-                        .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
-                        .help("Refresh Mission & Clock")
-
-                        if vm.supportsHumidity {
-                            Button {
-                                vm.showCalibrationPopover.toggle()
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "slider.horizontal.3")
-                                    Text("Calibration")
-                                }
-                            }
-                            .fixedSize()
-                            .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
-                            .help("Humidity Calibration Settings")
-                            .popover(isPresented: $vm.showCalibrationPopover, arrowEdge: .bottom) {
-                                calibrationPopoverContent
-                            }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.clockwise")
+                            Text("Refresh")
                         }
-
-                        Button {
-                            vm.showLiveCheckPopover.toggle()
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "thermometer.and.ellipsis")
-                                Text("Live Check")
-                            }
-                        }
-                        .fixedSize()
-                        .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
-                        .help("Take an instant spot-check Temperature & Humidity reading")
-                        .popover(isPresented: $vm.showLiveCheckPopover, arrowEdge: .bottom) {
-                            liveCheckPopoverContent
-                        }
-
-                        Divider()
-                            .frame(height: 16)
-                            .padding(.horizontal, 2)
-
-                        Button {
-                            withAnimation(statusAnimation) {
-                                vm.showInspector.toggle()
-                            }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "sidebar.right")
-                                Text("Inspector")
-                            }
-                        }
-                        .fixedSize()
-                        .buttonStyle(CapsuleToolbarButtonStyle(isActive: vm.showInspector && vm.selectedDS1923Driver != nil))
-                        .disabled(vm.selectedDS1923Driver == nil)
-                        .help(vm.showInspector ? "Hide Mission Inspector" : "Show Mission Inspector")
                     }
                     .fixedSize()
-                    .buttonStyle(CapsuleToolbarButtonStyle())
-                    .controlSize(.regular)
+                    .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
+                    .help("Refresh Mission & Clock")
+
+                    if vm.supportsHumidity {
+                        Button {
+                            vm.showCalibrationPopover.toggle()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "slider.horizontal.3")
+                                Text("Calibration")
+                            }
+                        }
+                        .fixedSize()
+                        .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
+                        .help("Humidity Calibration Settings")
+                        .popover(isPresented: $vm.showCalibrationPopover, arrowEdge: .bottom) {
+                            calibrationPopoverContent
+                        }
+                    }
+
+                    Button {
+                        vm.showLiveCheckPopover.toggle()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "thermometer.and.ellipsis")
+                            Text("Live Check")
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(vm.isBusy || vm.selectedDS1923Driver == nil)
+                    .help("Take an instant spot-check Temperature & Humidity reading")
+                    .popover(isPresented: $vm.showLiveCheckPopover, arrowEdge: .bottom) {
+                        liveCheckPopoverContent
+                    }
+                }
+
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        withAnimation(statusAnimation) {
+                            vm.showInspector.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "sidebar.right")
+                            Text("Inspector")
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(vm.selectedDS1923Driver == nil)
+                    .help(vm.showInspector ? "Hide Mission Inspector" : "Show Mission Inspector")
                 }
             }
             .sheet(isPresented: $showDiagnosticsSheet) {
@@ -589,62 +579,5 @@ struct MainWindowView: View {
             return "FAME OneWire - \(vm.displayName(for: rom)) (\(rom.hexString))"
         }
         return "FAME OneWire - \(vm.adapterStatusText)"
-    }
-}
-
-private struct CapsuleToolbarButtonStyle: ButtonStyle {
-    var isActive: Bool = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        CapsuleToolbarButtonBody(configuration: configuration, isActive: isActive)
-    }
-}
-
-private struct CapsuleToolbarButtonBody: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered = false
-
-    let configuration: ButtonStyle.Configuration
-    let isActive: Bool
-
-    private var backgroundColor: Color {
-        if isActive && isEnabled {
-            return Color.accentColor.opacity(configuration.isPressed ? 0.30 : (isHovered ? 0.26 : 0.22))
-        }
-        if colorScheme == .dark {
-            if configuration.isPressed { return Color.white.opacity(0.16) }
-            if isHovered && isEnabled { return Color.white.opacity(0.12) }
-            return Color.white.opacity(0.07)
-        } else {
-            if configuration.isPressed { return Color.black.opacity(0.10) }
-            if isHovered && isEnabled { return Color.black.opacity(0.07) }
-            return Color.black.opacity(0.04)
-        }
-    }
-
-    private var borderColor: Color {
-        if isActive && isEnabled {
-            return Color.accentColor.opacity(0.45)
-        }
-        if colorScheme == .dark {
-            return Color.white.opacity(isHovered && isEnabled ? 0.24 : 0.14)
-        } else {
-            return Color.black.opacity(isHovered && isEnabled ? 0.18 : 0.12)
-        }
-    }
-
-    var body: some View {
-        configuration.label
-            .font(.callout.weight(.medium))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(backgroundColor))
-            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 0.75))
-            .contentShape(Capsule())
-            .opacity(isEnabled ? 1.0 : 0.42)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-            .onHover { isHovered = $0 }
     }
 }
