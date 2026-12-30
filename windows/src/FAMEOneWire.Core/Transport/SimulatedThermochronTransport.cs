@@ -55,7 +55,7 @@ public sealed class SimulatedThermochronTransport : IOneWireTransport
     {
         RomAddress rom = !string.IsNullOrWhiteSpace(report.RomWireBytesHex)
             ? new RomAddress(Convert.FromHexString(report.RomWireBytesHex.Trim()))
-            : RomAddress.FromHex(report.RomHex);
+            : RomAddress.FromHexString(report.RomHex);
         var rawPages = report.PreSnapshot?.RawPages ?? report.PostSnapshot?.RawPages ?? new Dictionary<string, string>();
         ThermochronModel model = rom.FamilyCode switch
         {
