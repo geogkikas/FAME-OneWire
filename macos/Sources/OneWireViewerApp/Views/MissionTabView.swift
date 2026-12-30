@@ -131,7 +131,8 @@ struct MissionTabView: View {
             actionButtonsBar
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
+        .frame(minHeight: 56)
         .background(AppTheme.workbenchBar(colorScheme))
     }
 
@@ -155,11 +156,11 @@ struct MissionTabView: View {
                     .fill(tint)
                     .frame(width: 6, height: 6)
                 Text(label)
-                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(tint)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3.5)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
             .background(tint.opacity(colorScheme == .dark ? 0.16 : 0.12), in: RoundedRectangle(cornerRadius: 6))
             .fixedSize()
         }
@@ -170,7 +171,7 @@ struct MissionTabView: View {
         if let rom = vm.selectedROM {
             HStack(spacing: 8) {
                 Text(vm.displayName(for: rom))
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                     .lineLimit(1)
 
                 Button {
@@ -180,14 +181,14 @@ struct MissionTabView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(rom.hexString)
-                            .font(.caption2.monospaced())
+                            .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                         Image(systemName: "doc.on.doc")
-                            .font(.system(size: 9))
+                            .font(.system(size: 10))
                             .foregroundStyle(.tertiary)
                     }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
                     .background(AppTheme.elevated(colorScheme), in: RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
@@ -207,7 +208,7 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.blue)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .help("Download CSVs, verify on disk, sync clock, and start next mission")
                 .fixedSize()
             }
@@ -220,7 +221,7 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .help("Configure and start a new mission")
                 .fixedSize()
             }
@@ -233,7 +234,7 @@ struct MissionTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .help("Stop the currently active mission")
                 .fixedSize()
             }
